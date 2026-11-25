@@ -11,6 +11,7 @@ import {paintHeroPortrait,paintLobby} from './lobby-art.js';
 import {openHeroCreator} from './hero-creator.js';
 import {randomLook} from './hero-look.js';
 import {whenCutoutReady} from './cutout.js';
+import {whenPaintedKnightReady} from './painted-knight.js';
 import {createFrameMeter} from './perf/meter.js';
 import {loadSceneArt,drawForest,drawSlime,sceneStatus} from './scene-art.js';
 import {cameraPosition} from './arena.js';
@@ -516,8 +517,8 @@ loadWeaponArt().then(()=>{needsRender=true;});
 if(artStyle==='painted')loadMonsters().then(()=>{needsRender=true;});
 // ?debug exposes the live run for browser checks of later stages and weapon tiers.
 if(new URLSearchParams(location.search).has('debug'))window.tilmoDebug=()=>run;
-// The cutout knight loads its part pictures after start: redraw the class cards when they arrive.
-whenCutoutReady.then(()=>{needsRender=true;portraitKey='';if(document.querySelector('.awakening'))renderAwakening(!started);else if($('characterSlots')&&$('start'))bindIntro();});
+// The cutout heroes and the painted knight load their part pictures after start: redraw the class cards when they arrive.
+for(const loaded of [whenCutoutReady,whenPaintedKnightReady])loaded.then(()=>{needsRender=true;portraitKey='';if(document.querySelector('.awakening'))renderAwakening(!started);else if($('characterSlots')&&$('start'))bindIntro();});
 (artStyle==='painted'?loadSprites():Promise.resolve()).then(()=>{needsRender=true;if(spriteStatus.ready&&document.querySelector(".awakening"))renderAwakening(!started);});
 
 (artStyle==='painted'?loadSceneArt():Promise.resolve()).then(()=>{needsRender=true;canvas.dataset.arena=sceneStatus.ground?"forest":"fallback";canvas.dataset.slime=sceneStatus.slime?"painted":"fallback";});

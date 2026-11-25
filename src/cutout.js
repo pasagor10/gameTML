@@ -217,7 +217,7 @@ function poseFor(o) {
   return P;
 }
 
-function poseRaw({time, moving, phase, attacking, pose, swing, job}) {
+export function poseRaw({time, moving, phase, attacking, pose, swing, job}) {
   const P = {};
   const set = (b, r = 0, x = 0, y = 0) => {P[b] = {r, x, y};};
   const flex = (f, b = f) => {P.flex = [f, b];};
@@ -322,7 +322,7 @@ function face({pose, attacking, time, back}, look) {
 
 // Blade trail: a crescent swept by the sword tip from where the strike began to where the arm is
 // now, thickest at the leading edge, fading out over the follow-through.
-function smear(c, at, {from, to, k, q, R = 64}, tint) {
+export function smear(c, at, {from, to, k, q, R = 64}, tint) {
   if (k <= 0 || q > .85) return;
   const fade = q < .55 ? 1 : 1 - (q - .55) / .3, n = 16;
   const shape = (outer, inner) => {
@@ -424,7 +424,7 @@ export function drawCutoutHero(c, o) {
 
 // Skill effects in rig space (forward is +x, feet at 0).
 // `behind` is the pass drawn before the body: only rings have a part there (their far half).
-function effect(c, e, world, tint, behind) {
+export function effect(c, e, world, tint, behind) {
   if (!(e.a > 0) || (behind && e.type !== 'ring')) return;
   const glow = tint || '#9fd8ff';
   c.save();c.globalAlpha *= Math.min(1, e.a);

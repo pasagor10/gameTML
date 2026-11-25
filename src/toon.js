@@ -6,6 +6,7 @@ import {ARENA_SIZE, ARENA_HALF, ARENA_POLYGON} from './arena.js';
 import {RUN_STRIDE} from './sprite-layout.js';
 import {TIERS, drawWeapon} from './weapons.js';
 import {cutoutReady, drawCutoutHero} from './cutout.js';
+import {paintedKnightReady, drawPaintedKnight} from './painted-knight.js';
 
 const OUT = '#2b2133';
 // Default outline width; the hero raises it while drawing so it reads as a bold sticker-like chibi.
@@ -91,7 +92,8 @@ export function drawToonHero(c, x, y, o = {}) {
   if (CUTOUT_JOBS.includes(job) && cutoutReady()) {
     c.save();c.scale(S, S);if (auraLv >= 1) auraBack(c, auraLv, auraCol, time);c.restore();
     if (inv > 0 && Math.floor(inv * 15) % 2) c.globalAlpha *= .45;
-    drawCutoutHero(c, {time, moving, phase, attacking, swing, pose, left, back, tier, plus, job, size: CUTOUT_SIZE,
+    const draw = job === 'knight' && paintedKnightReady() ? drawPaintedKnight : drawCutoutHero;
+    draw(c, {time, moving, phase, attacking, swing, pose, left, back, tier, plus, job, size: CUTOUT_SIZE,
       look, appearance, scarf: job === 'novice' ? '#e0505e' : accent});
     if (auraLv >= 3) {c.save();c.scale(S, S);auraMotes(c, auraLv, auraCol, time);c.restore();}
     c.restore();LW = 1.4;SHADE = false;return;
