@@ -4,6 +4,11 @@ export function paintHeroPortrait(canvas,hero={}){
  c.fillStyle='#4b9e9580';c.beginPath();c.ellipse(90,154,52,12,0,0,Math.PI*2);c.fill();
  c.translate(90,139);c.scale(1.45,1.45);drawToonHero(c,0,0,{job:hero.job||'novice',appearance:hero.appearance||'a',look:hero.look,time:0,tier:0,direction:'se'});c.restore();
 }
+// Head and shoulders for dialogue boxes, drawn at the canvas's own resolution.
+export function paintBustPortrait(canvas,hero={}){
+ const c=canvas.getContext('2d'),s=canvas.width/180;c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(s,s);
+ c.translate(92,262);c.scale(2.5,2.5);drawToonHero(c,0,0,{job:hero.job||'novice',appearance:hero.appearance||'a',look:hero.look,time:0,tier:hero.tier||0,armor:hero.armor??-1,helmet:hero.helmet??-1,direction:'se'});c.restore();
+}
 export function paintLobby(canvas,hero={}){
  const c=canvas.getContext('2d');
  c.clearRect(0,0,960,720);
