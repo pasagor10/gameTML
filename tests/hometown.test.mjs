@@ -84,7 +84,9 @@ test('the city camera follows the hero and limits the map in view on wide screen
     const market = townCamera({x:360,y:-185},width,height);
     assert.ok(width/home.z<TOWN_BOUNDS.right-TOWN_BOUNDS.left);
     assert.ok(height/home.z<TOWN_BOUNDS.bottom-TOWN_BOUNDS.top);
-    assert.ok(market.x-home.x>500);
+    assert.ok(market.x-home.x>400);
+    // wide enough to see a good part of the town, not one house
+    if (width>=1280) assert.ok(width/home.z>=1100);
     assert.ok(home.y-market.y>300);
   }
 });

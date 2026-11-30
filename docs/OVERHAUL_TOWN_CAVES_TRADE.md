@@ -170,3 +170,13 @@ The user's verdict on `?preview=lanna-canvas`: very poor. Findings from playing 
 10. NPC name labels get cut off at the screen edge ("นายเฝ้าประตู").
 
 **Done when**: screenshots at desktop 1280×800 and phone 390×844 show a full, colourful Lanna town in the same painted style as the lobby, the hero correctly in front of or behind every building and the gate, one quest line and one shortcut bar, and the work is committed. Send those screenshots with the next review.
+
+## Review 1 fixes (Claude)
+
+- Town redrawn as a Lanna town (`src/town-art.js`): teak houses on white plinths with hip and steep gable roofs, กาแล, gold eave curls, lanterns, a วิหาร with ช่อฟ้า and two gilded chedi behind the square, a brick square with an octagonal crystal well, laterite roads, ตุง flags that sway, market stalls, a spirit house, a laterite city wall with a pavilion gate, the moat and bridge, flowering trees and bamboo. Still drawn in code (no painted town picture exists in the repo); everything static is cached.
+- Depth: houses, walls, gate, trees, lamps, stalls and flags are drawn in foot order with the people. The player's own hero is also drawn faintly on top so it stays visible behind a roof. Names are drawn last.
+- Camera: shows up to about 1300×860 world units (was 840×560). `tests/hometown.test.mjs` updated to match.
+- Walking speed in town back to 185.
+- UI: the banner is the town name plus one quest line; the gate button moved into the shortcut bar; the walking hints are gone in town; the NPC name only shows when near.
+- New solids (`TOWN_SOLIDS` in `src/safe-town.js`): two stalls and the spirit house block walking and are part of the route search.
+- Not done here: caves (Phase 2) and trading (Phase 3) are still to do as written above; the Green Meadow field was left as Codex built it.

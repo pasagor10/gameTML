@@ -112,3 +112,8 @@ body[data-town=true] #atmosphere { opacity:.3; }
   #safe-town-ui .refuge-dock small { display: none; }
   #safe-town-ui .refuge-interact { bottom: 137px; }
 }
+
+/* One quest line on top, one shortcut bar below: the general walking hint is not repeated in town. */
+body[data-town=true] footer .hint{display:none}
+#safe-town-ui .refuge-banner{padding:10px 22px;min-width:0;text-align:center}
+#safe-town-ui .refuge-banner .main-quest-hud{display:block;margin-top:2px;font-size:12px;color:#f6e2b0}
