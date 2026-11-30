@@ -1,7 +1,9 @@
+import {hasCustomLook} from './hero-look.js';
 // TILMO's code-drawn cartoon style: hero, monsters and arenas are drawn with canvas paths so
 // the whole game shares one look (soft fills, warm dark outlines), class outfits and stage
 // themes change instantly, and nothing waits on generated art. Collision sizes and combat
 // timing are untouched: this file only draws.
+import {drawJcack, JCACK_SCALE} from './jcack.js';
 import {ARENA_SIZE, ARENA_HALF, ARENA_POLYGON} from './arena.js';
 import {RUN_STRIDE} from './sprite-layout.js';
 import {TIERS, drawWeapon} from './weapons.js';
@@ -60,13 +62,16 @@ function glowDot(c, x, y, r, color) {
 const SKIN = '#ffe4cc', SKIN_DARK = '#f6b99a';
 // Bright, saturated outfits in the style of the TILMO key art.
 const OUTFIT = {
+  archer:{top:'#499260',top2:'#28543e',pants:'#394a36',boots:'#765434',cape:'#387d50',sleeve:'#71b477'},
+  assassin:{top:'#5e456f',top2:'#30253f',pants:'#31273e',boots:'#46334f',cape:'#65457e',sleeve:'#8c659f'},
+  cleric:{top:'#f5e8c4',top2:'#c8ad74',pants:'#6d867e',boots:'#93784a',cape:'#f1dda7',sleeve:'#fff1d2'},
   novice: {top: '#b07a48', top2: '#6e4a2c', pants: '#3a4a8a', boots: '#7a4e30', cape: '#e8434f', sleeve: '#b07a48'},
   knight: {top: '#3f74d0', top2: '#24479a', pants: '#2c3c78', boots: '#9aa8c2', cape: '#e8434f', sleeve: '#dfe9f6', plate: '#eef4fb', plate2: '#9fb0c8'},
   mage: {top: '#7b55da', top2: '#43298c', pants: '#33246a', boots: '#56389a', cape: '#7b55da', sleeve: '#8c66e6', hat: '#6a46cc', hat2: '#33207a'},
   gunner: {top: '#25a896', top2: '#13685c', pants: '#4a3a2a', boots: '#7a4e30', cape: '#25a896', sleeve: '#25a896', vest: '#a8683a', hat: '#a8683a', hat2: '#683e1e'}
 };
 const HAIR = {a: ['#f4f6fd', '#8e9cc4'], b: ['#fbe8f3', '#b68ab8']};
-const EYE = {mage: ['#4a2aa8', '#a98cff'], gunner: ['#0e6a5e', '#4fe0c4'], other: ['#1a4fa8', '#5cc6ff']};
+const EYE = {archer:['#28663d','#9bdf8d'],assassin:['#6f2257','#ec8fba'],cleric:['#9b742e','#ffe6a1'],mage: ['#4a2aa8', '#a98cff'], gunner: ['#0e6a5e', '#4fe0c4'], other: ['#1a4fa8', '#5cc6ff']};
 export const HERO_TOON_SCALE = 1.45;
 // Chibi proportions: the head (and everything worn on it) is enlarged around the neck.
 const HEAD_SCALE = 1.3, NECK_Y = -32;
@@ -88,13 +93,29 @@ export function drawToonHero(c, x, y, o = {}) {
   E(c, 0, 1, 22, 7.5, '#10303055', null);
   const auraLv = job === 'novice' ? 0 : tier, auraCol = tier === 5 ? `hsl(${(time * 80) % 360} 95% 72%)` : accent;
   if (auraLv >= 2) groundAura(c, auraLv, auraCol, time);
+  const equippedGear = (armor >= 0 && armor < ARMOR_TOON.length) || (helmet >= 0 && helmet < TIERS.length);
+  if (job === 'drunkard' && !hasCustomLook(look) && !equippedGear) {
+    c.scale(S, S);
+    if (auraLv >= 1) auraBack(c, auraLv, auraCol, time);
+    if (inv > 0 && Math.floor(inv * 15) % 2) c.globalAlpha *= .45;
+    c.scale(JCACK_SCALE / S, JCACK_SCALE / S);
+    drawJcack(c, {time, phase, moving, direction, pose, attacking, accent, tier});
+    c.scale(S / JCACK_SCALE, S / JCACK_SCALE);
+    if (auraLv >= 3) auraMotes(c, auraLv, auraCol, time);
+    c.restore();LW = 1.4;SHADE = false;return;
+  }
   // The cutout rig (cutout.js) once its part pictures are loaded.
-  if (CUTOUT_JOBS.includes(job) && cutoutReady()) {
+  if ((CUTOUT_JOBS.includes(job) || job === 'drunkard') && cutoutReady()) {
     c.save();c.scale(S, S);if (auraLv >= 1) auraBack(c, auraLv, auraCol, time);c.restore();
     if (inv > 0 && Math.floor(inv * 15) % 2) c.globalAlpha *= .45;
-    const draw = job === 'knight' && paintedKnightReady() ? drawPaintedKnight : drawCutoutHero;
+    // The knight is drawn by the chibi rig like every other class (the painted V8 knight is retired).
+    const draw = drawCutoutHero;
     draw(c, {time, moving, phase, attacking, swing, pose, left, back, tier, plus, job, size: CUTOUT_SIZE,
-      look, appearance, scarf: job === 'novice' ? '#e0505e' : accent});
+      look, appearance, armor, helmet,
+      armorColour: ARMOR_TOON[armor]?.[0],
+      drawArmor: armor >= 0 && armor < ARMOR_TOON.length ? wornArmor : null,
+      drawHelmet: helmet >= 0 && helmet < TIERS.length ? wornHelmet : null,
+      scarf: job === 'novice' ? '#e0505e' : accent});
     if (auraLv >= 3) {c.save();c.scale(S, S);auraMotes(c, auraLv, auraCol, time);c.restore();}
     c.restore();LW = 1.4;SHADE = false;return;
   }
@@ -109,6 +130,7 @@ export function drawToonHero(c, x, y, o = {}) {
   else if (pk === 'slash') {ax = 19;ay = -36 + q * 18;wr = -2.1 + q * 3.4;lean = .14 * Math.sin(q * Math.PI);}
   else if (pk === 'thrust') {ax = 25;ay = -27;bx = -6;by = -22;wr = 1.35;lean = .16;}
   else if (pk === 'recoil') {ax = 13 - Math.sin(q * Math.PI) * 5;ay = -25;lean = -.12 * Math.sin(q * Math.PI);}
+  else if (pk === 'hug') {const k = Math.sin(q * Math.PI);ax = 21 - k * 4;ay = -25;bx = 18 - k * 4;by = -18;wr = 1.3;lean = .12 * k;}
   else if (pk === 'throw') {if (q < .5) {ax = 5;ay = -50;wr = -.7;} else {ax = 23;ay = -30;wr = 1.2;}lean = .1;}
   if (wr !== null && job === 'gunner') wr -= 1.4;
   if (pk === 'recoil') wr = -.35;
@@ -122,13 +144,13 @@ export function drawToonHero(c, x, y, o = {}) {
     c.save();c.translate(hx, hy);c.scale(1 / S, 1 / S);
     if (wr !== null) c.rotate(wr);
     else if (job === 'gunner') c.rotate(attacking ? -.18 : .05);
-    else c.rotate(attacking ? (job === 'mage' ? -.25 : -1.1) : (job === 'mage' ? .08 : .35));
+    else c.rotate(attacking ? (['mage','cleric','archer'].includes(job) ? -.25 : -1.1) : (['mage','cleric','archer'].includes(job) ? .08 : .35));
     drawWeapon(c, job, tier, time, {attacking, plus});c.restore();
   };
   if (back) weapon();
   // Cape / coat tails / long hair behind the body (in front of it when seen from behind).
   const behind = () => {
-    if (job === 'knight' || job === 'novice') P(c, [[-9, -31], [9, -31], [13 - flutter, -6], [3, -9], [-4, -5], [-14 - flutter, -8]], fit.cape);
+    if (['knight','novice','archer','assassin'].includes(job)) P(c, [[-9, -31], [9, -31], [13 - flutter, -6], [3, -9], [-4, -5], [-14 - flutter, -8]], fit.cape);
     if (job === 'gunner') P(c, [[-11, -18], [11, -18], [13 + flutter * .5, -3], [0, -6], [-13 + flutter * .5, -3]], fit.top2);
     if (back) P(c, [[-4, -31], [4, -31], [6 + flutter * .8, -13], [1, -16], [-3 + flutter * .8, -11]], scarf, scarfDark, 1.2);
     else P(c, [[-5, -33], [4, -33], [-12 - flutter * 1.2, -27], [-25 - flutter * 2, -24 + flutter * .6], [-17 - flutter, -31]], scarf, scarfDark, 1.2);
@@ -159,7 +181,7 @@ export function drawToonHero(c, x, y, o = {}) {
   const backArm = () => {limb(c, -10, -28, bx, by, fit.sleeve, 6.2);cuff(-10, -28, bx, by);E(c, bx, by + 1, 3.4, 3.4, glove);if (pk === 'raise') glowDot(c, bx, by, 9, `${accent}cc`);};
   if (!back) backArm();
   // Torso by class.
-  if (job === 'mage') {
+  else if (job === 'mage'||job==='cleric') {
     P(c, [[-11, -31], [11, -31], [15, -7], [0, -5], [-15, -7]], fit.top);
     P(c, [[-2, -31], [2, -31], [3, -6], [-3, -6]], accent, OUT, 1);
     L(c, -12, -16, 12, -16, fit.top2, 3);
@@ -168,6 +190,8 @@ export function drawToonHero(c, x, y, o = {}) {
     if (job === 'knight') {P(c, [[-9, -30], [9, -30], [8, -17], [0, -14], [-8, -17]], fit.plate);P(c, [[-2, -27], [2, -27], [1.4, -18], [-1.4, -18]], accent, OUT, 1);
       for (const s of [-1, 1]) P(c, [[s * 8, -33], [s * 15, -31], [s * 15, -25], [s * 9, -26]], fit.plate, OUT, 1.2);}
     if (job === 'gunner') {P(c, [[-9, -30], [-2, -30], [-3, -14], [-10, -14]], fit.vest);P(c, [[9, -30], [2, -30], [3, -14], [10, -14]], fit.vest);}
+    if(job==='archer'){L(c,-8,-30,8,-15,'#d3bb79',3);E(c,-6,-19,3,4,'#846143',OUT,1);}
+    if(job==='assassin'){L(c,-8,-29,7,-16,'#ac86b4',2);L(c,8,-29,-7,-16,'#ac86b4',2);}
     if (job === 'novice') P(c, [[-9, -31], [9, -31], [0, -24]], fit.top2, OUT, 1);
     L(c, -12, -14, 12, -14, '#5a3f2a', 3.5);E(c, 0, -14, 2.4, 2.2, accent, OUT, 1);
   }
@@ -217,7 +241,14 @@ export function drawToonHero(c, x, y, o = {}) {
   }
   // A worn helmet replaces the class headgear.
   if (helmet >= 0) wornHelmet(c, helmet, time, flutter, back);
-  else if (job === 'mage') {
+  else if(job==='archer'){
+    P(c,[[-20,-54],[-12,-68],[4,-71],[18,-56]],fit.top2);L(c,-15,-56,14,-56,'#e3cd7f',2);P(c,[[10,-63],[21,-78],[18,-62]],'#a8e59b');
+  }else if(job==='assassin'){
+    P(c,[[-20,-54],[-14,-68],[0,-75],[15,-67],[20,-54],[13,-58],[0,-64],[-13,-58]],fit.top2);
+    if(!back)P(c,[[-14,-43],[14,-43],[10,-36],[-10,-36]],fit.top2);
+  }else if(job==='cleric'){
+    L(c,-17,-57,17,-57,'#d5b465',4);P(c,[[0,-66],[4,-59],[0,-53],[-4,-59]],'#fff6b6');E(c,0,-74,12,3,null,'#efd891',2);
+  }else if (job === 'mage') {
     P(c, [[-21, -55], [21, -55], [16, -52], [-16, -52]], fit.hat2);
     P(c, [[-13, -55], [13, -55], [5, -72], [10 + flutter * .4, -84], [-3, -74], [-9, -64]], fit.hat);
     L(c, -12, -57, 12, -57, accent, 2.4);
@@ -339,9 +370,10 @@ function auraMotes(c, lv, col, time) {
 const ARMOR_TOON = [['#c9b48a', '#8a6a44'], ['#a8683a', '#5a3418'], ['#d8e2ee', '#6a7a92'], ['#9fe6ff', '#2a7ab8'], ['#d4473e', '#6a1418'], ['#fff0ff', '#a05ac8'],
   ['#7af0c4', '#137a5a'], ['#d6f6ff', '#2a6f9a'], ['#5a46c8', '#c4b4ff'], ['#ff8ac8', '#8a1a5a'], ['#ffe58a', '#8a6a10'],
   ['#fffbe0', '#a8862a'], ['#ff9a5a', '#7a2a0a'], ['#8ae4ff', '#0a4a8a'], ['#c8ff7a', '#3a7a0a'], ['#ffc4f4', '#5a1a8a']];
-function wornArmor(c, t, time) {
+function wornArmor(c, t, time, back = false) {
   const [body, trim] = ARMOR_TOON[t];
   P(c, [[-12, -31], [12, -31], [12, -16], [0, -14], [-12, -16]], body, OUT, 1.3);
+  if (back) {L(c, 0, -30, 0, -17, trim, 1.5);L(c, -10, -18, 10, -18, trim, 1.9);return;}
   if (t === 0) {L(c, -11, -18, 11, -18, trim, 2.6);E(c, 0, -26, 1.4, 1.4, trim, null);E(c, 0, -22, 1.4, 1.4, trim, null);}
   else if (t === 1) {L(c, -10, -30, 8, -17, trim, 2.2);L(c, 10, -30, -8, -17, trim, 2.2);E(c, 0, -23.5, 2.2, 2.2, '#d4a64a', OUT, .8);}
   else {for (const s of [-1, 1]) {P(c, [[s * 7, -34], [s * 17, -32], [s * 17, -24], [s * 9, -25]], body, OUT, 1.2);if (t >= 2) L(c, s * 9, -30, s * 16, -29, trim, 1.4);}
@@ -353,6 +385,11 @@ function wornArmor(c, t, time) {
 }
 // Helmets on the head (centre 0,-46; crown at about y -62).
 function wornHelmet(c, t, time, flutter, back = false) {
+  if (back && (t === 1 || t === 2 || t === 4)) {
+    const colors = t === 1 ? ['#a8683a','#5a3418'] : t === 2 ? ['#d8e2ee','#6a7a92'] : ['#d4473e','#6a1418'];
+    P(c,[[-18,-51],[18,-51],[17,-41],[13,-35],[0,-32],[-13,-35],[-17,-41]],colors[0],OUT,1.25);
+    L(c,0,-50,0,-34,colors[1],1.2);
+  }
   if (t === 0) {L(c, -17, -53, 17, -53, OUT, 5);L(c, -17, -53, 17, -53, '#d4473e', 3.4);P(c, [[-16, -53], [-25, -48 + flutter * .5], [-22, -45], [-15, -50]], '#d4473e', OUT, 1);return;}
   if (t === 1) {c.beginPath();c.moveTo(-18, -50);c.quadraticCurveTo(-17, -68, 0, -68);c.quadraticCurveTo(17, -68, 18, -50);c.closePath();c.fillStyle = '#a8683a';c.fill();c.strokeStyle = OUT;c.lineWidth = 1.4;c.stroke();P(c, [[-20, -51], [20, -51], [22, -48], [-22, -48]], '#5a3418', OUT, 1);return;}
   if (t === 2) {c.beginPath();c.moveTo(-19, -46);c.quadraticCurveTo(-19, -70, 0, -70);c.quadraticCurveTo(19, -70, 19, -46);if (back) c.lineTo(-19, -46);else {c.lineTo(14, -46);c.lineTo(13, -52);c.lineTo(-13, -52);c.lineTo(-14, -46);}c.closePath();c.fillStyle = '#d8e2ee';c.fill();c.strokeStyle = OUT;c.lineWidth = 1.4;c.stroke();
@@ -405,6 +442,9 @@ export function drawToonMonster(c, e, time, player) {
   if (e.rage) c.translate(Math.sin(time * 40) * (e.berserk ? 3 : 1.6), 0);
   if (e.berserk) c.scale(1.12, 1.12);
   if (VARIANT[th.id]?.[e.type]) VARIANT[th.id][e.type](c, th, f, t, e);
+  else if (e.type === 'bramble') bramble(c, th, f, t);
+  else if (e.type === 'emberbat') emberBat(c, th, f, t, e);
+  else if (e.type === 'frostmite') frostMite(c, th, f, t, e);
   else if (e.type === 'runner') runner(c, th, f, t, e);
   else if (e.type === 'brute') brute(c, th, f, t, e);
   else if (e.type === 'bomber') bomber(c, th, f, t, e);
@@ -422,6 +462,48 @@ export function drawToonMonster(c, e, time, player) {
   hpBar(c, e, e.type === 'elite' ? -82 : e.type === 'brute' ? -80 : e.type === 'imp' ? -48 : e.type === 'spitter' ? -66 : -e.r * 3.4);
   c.restore();
 }
+// Field creatures have distinct silhouettes and keep the shared hit/slow effects.
+function bramble(c, th, f, t) {
+  const stride = Math.sin(t * 12) * 4;
+  for (const s of [-1, 1]) limb(c, 8 * s, -10, (11 + stride) * s, -2, f('#63452d'), 5);
+  c.translate(0, -Math.abs(stride) * .5);
+  for (const [x,y] of [[-15,-16],[-10,-30],[2,-33],[14,-27],[18,-14]]) {
+    P(c, [[x - 5,y + 5],[x,y - 9],[x + 6,y + 4]], f('#548b43'));
+  }
+  E(c, 0, -17, 17, 12, f('#7ea74e'));
+  E(c, 6, -15, 11, 8, f('#dcc38d'), OUT, 1.2);
+  eyes(c, 8, -16, 1.8, 3.5, th, f, true);
+  E(c, -5, -26, 6, 3, f('#b9df77'), null);
+  for(const x of [-11,-6]) E(c,x,-15,2,2.4,f('#d26a59'),OUT,.7);
+}
+function emberBat(c, th, f, t, e) {
+  c.translate(0, -22 + Math.sin(t * 6) * 4);
+  const flap = Math.sin(t * 16) * .52;
+  for (const s of [-1, 1]) {
+    c.save();c.scale(s,1);c.rotate(flap);
+    P(c, [[4,3],[14,-11],[29,-9],[24,3],[17,1],[13,12],[7,8]], f('#984e51'));
+    L(c, 8, 4, 25, -7, f('#e99461'), 1.4);
+    c.restore();
+  }
+  E(c, 0, 1, 11, 10, f('#432f4c'));
+  for (const s of [-1,1]) P(c, [[s*3,-5],[s*8,-15],[s*9,-4]], f('#6b3b56'));
+  E(c, 1, 6, 5.4, 4.4, f('#ed854c'), OUT, 1.1);
+  if (e.warn) glowDot(c, 1, 6, 24, '#ff943d88');
+  eyes(c, 2, -1, 1.9, 3.6, th, f);
+}
+function frostMite(c, th, f, t, e) {
+  for (const s of [-1,1]) for (let i=0;i<3;i++) {
+    const x=(6+i*5)*s,step=Math.sin(t*12+i*2)*3;
+    limb(c, x, -10, x+step,-1,f('#426888'),4);
+  }
+  E(c, 0, -13, 19, 12, f('#7fb6db'));
+  for (const [x,y] of [[-11,-21],[-3,-25],[6,-23]]) {
+    P(c, [[x-5,y+5],[x-1,y-7],[x+5,y-2],[x+5,y+5]], f(e.warn?'#ffffff':'#bcefff'), '#496780',1);
+    L(c,x-1,y-5,x-1,y+3,f('#efffff'),1.3);
+  }
+  E(c, 10, -12, 10, 7, f('#426888'));
+  eyes(c, 13, -13, 1.7, 3.8, th, f, true);
+}
 // ---- World-specific monsters: each map dresses the shared behaviours in its own creatures.
 const lift = e => e.warn ? Math.min(1, (1 - e.warn.t) / .6) : 0;
 const armed = (e, t) => e.warn && Math.sin(t * 30) > 0;
@@ -434,6 +516,7 @@ function treant(c, th, f, t, e) {
   P(c, [[-15, -8], [15, -8], [13, -48], [-13, -48]], bark);for (const x of [-7, 6]) L(c, x, -12, x + 2, -40, '#5a3a20', 1.6);
   limb(c, -12, -38, -22, -22, bark, 6);L(c, -22, -22, -28, -18, OUT, 2);L(c, -22, -22, -24, -14, OUT, 2);
   E(c, 0, -60, 23, 15, f('#4f8a3a'));E(c, -12, -54, 12, 9, f('#5fa046'));E(c, 12, -56, 13, 9, f('#6ab84e'));E(c, 4, -68, 10, 6, f('#7fd35a'), null);
+  for(const [x,y] of [[-10,-64],[4,-73],[13,-56]])E(c,x,y,3,3,f('#efb068'),'#375338',1);
   for (const x of [1, 10]) E(c, x, -34, 3.2, 4.2, '#1a1008', null);glowEyes(c, 5.5, -34, 4.5, 1.6, th.glow);
   P(c, [[-1, -24], [12, -24], [10, -20], [7, -23], [4, -20], [1, -23]], '#1a1008', null);
   swingArm(c, 12, -40, lift(e), bark, 6, () => {for (const k of [-1, 0, 1]) L(c, 0, 0, k * 6, 8, OUT, 2.4);E(c, -2, -4, 6, 4, f('#5fa046'), OUT, 1);});
@@ -443,6 +526,7 @@ function sporePuff(c, th, f, t, e) {
   c.translate(0, -hop);E(c, 0, -8, 7, 8, f('#f1d5b0'));eyes(c, 2, -9, 1.8, 3.2, th, f);blush(c, 2, -5, 1.4, 4.5);
   c.save();c.translate(0, -16);c.scale(pulse, pulse);
   c.beginPath();c.moveTo(-17, 2);c.bezierCurveTo(-17, -20, 17, -20, 17, 2);c.closePath();c.fillStyle = armed(e, t) ? '#ff4a3a' : f('#9a4ac8');c.fill();c.strokeStyle = OUT;c.lineWidth = 1.4;c.stroke();
+  c.beginPath();c.moveTo(-13,1);c.quadraticCurveTo(0,-5,13,1);c.strokeStyle=f('#6f338e');c.lineWidth=1.4;c.stroke();
   for (const [x, y, r] of [[-8, -6, 3], [5, -10, 3.6], [10, -2, 2.4], [-2, -1, 2]]) E(c, x, y, r, r * .8, '#f4e4ff', null);c.restore();
   for (let i = 0; i < 4; i++) {const ph = (t * .8 + i / 4) % 1;c.globalAlpha = 1 - ph;glowDot(c, Math.sin(i * 3 + t) * 10, -30 - ph * 18, 5, '#c8ff8a88');}c.globalAlpha = 1;
 }
@@ -661,6 +745,12 @@ function slime(c, th, f, t, e) {
   c.quadraticCurveTo(w * 1.02, 0, w * .7, 0);c.lineTo(-w * .7, 0);c.quadraticCurveTo(-w * 1.02, 0, -w, -h * .12);c.closePath();
   const g = c.createRadialGradient(-w * .3, -h * .75, 1, 0, -h * .4, w * 1.3);g.addColorStop(0, f('#ffffff'));g.addColorStop(.25, f(th.slime[0]));g.addColorStop(1, f(th.slime[1]));
   c.fillStyle = g;c.fill();c.strokeStyle = OUT;c.lineWidth = 1.9;c.stroke();
+  // Translucent bubbles and a low rim keep the jelly readable on busy ground.
+  c.beginPath();c.ellipse(0,-h*.19,w*.76,h*.11,0,.15,Math.PI-.15);
+  c.strokeStyle=f(th.slime[1]);c.lineWidth=2;c.stroke();
+  for (const [dx,dy,r] of [[-.53,-.28,.09],[.53,-.67,.07],[.64,-.26,.053]]) {
+    E(c,w*dx,h*dy,w*r,w*r,'#ffffff38','#ffffff75',.7);
+  }
   // Glossy shine.
   c.beginPath();c.ellipse(-w * .45, -h * .62, w * .2, h * .12, -.6, 0, Math.PI * 2);c.fillStyle = '#ffffffd0';c.fill();
   E(c, -w * .18, -h * .78, w * .06, w * .06, '#ffffffd0', null);
@@ -693,6 +783,8 @@ function runner(c, th, f, t, e) {
   P(c, [[-12, -18], [-24, -26 + Math.sin(t * 8) * 3], [-26, -18], [-14, -13]], tail);
   E(c, 0, -17, 14, 8.5, f(th.body));
   E(c, 3, -14, 8, 4, f('#ffffff40'), null);
+  P(c, [[-10,-22],[-5,-26],[4,-24],[1,-18],[-5,-17]], f(th.body2), OUT, 1);
+  L(c,-7,-23,-1,-23,f(th.accent),1.7);
   // head + ears
   E(c, 13, -24, 8, 7.5, f(th.body));
   const ear = th.id === 'ice' ? 12 : 7;
@@ -710,6 +802,8 @@ function caster(c, th, f, t, e) {
   if (th.id === 'forest') {E(c, 0, -34, 17, 10, f('#d24a3a'));for (const [x, y] of [[-8, -37], [5, -39], [10, -33]]) E(c, x, y, 2.4, 1.8, '#ffe4be', null);E(c, 0, -26, 9, 7, f('#f1d5b0'));}
   else {P(c, [[-12, -24], [12, -24], [6, -42], [0, -46], [-6, -42]], f(th.body));E(c, 0, -28, 8, 6.5, f(th.id === 'ice' ? '#dff4ff' : '#2b2133'), OUT, 1);}
   eyes(c, 1, -28, 1.9, 3.4, th, f);blush(c, 1, -24, 1.6, 5.5);
+  P(c, [[-10,-13],[-4,-17],[1,-13],[-4,-9]], f(th.accent), OUT, .8);
+  L(c,-8,-6,8,-6,f(th.accent),1.6);
   // Orb.
   const ox = 13, oy = -20, r = 4 + charge * 2 + Math.sin(t * 8) * .6;
   limb(c, 6, -16, ox - 2, oy + 2, f(th.body2), 3);
@@ -994,6 +1088,31 @@ function groundCluster(c, th, look, x, y, rng) {
 // shows past the map square); the live layer adds the portal glow and drifting particles.
 // SCALE/AREA keep decoration density and landmark positions from the original 2200 map.
 const EXTENT = ARENA_SIZE * 1.3, arenaCache = new Map(), SCALE = ARENA_SIZE / 2200, AREA = SCALE * SCALE;
+// Small landmark groups around the spawn and farther out; paths and the plaza stay open.
+const LANDMARKS = [[-270,-208],[270,-176],[-337,93],[295,234],[-238,326],[454,-338],[-523,-392],[547,338],[-507,476],[705,-96]];
+function arenaLandmarks(c, th, look, rng) {
+  for (let i=0;i<LANDMARKS.length;i++) {
+    const [x,y]=LANDMARKS[i];
+    E(c,x,y+8,67,29,th.ground2,null);
+    groundCluster(c,th,look,x+34,y+16,rng);
+    if (th.id==='forest'||th.id==='ice'||th.id==='sakura')
+      prop(c,th,x-16,y,.82,()=> .25);
+    if (i%3===1) {
+      for (const [dx,dy,r] of [[-15,14,12],[11,8,17],[27,20,9]]) {
+        E(c,x+dx,y+dy,r,r*.55,th.rim,null);
+        E(c,x+dx-2,y+dy-3,r*.82,r*.4,th.stone,null);
+      }
+      P(c,[[x-7,y+8],[x-6,y-23],[x+5,y-29],[x+10,y-20],[x+9,y+8]],th.stone,th.rim,2);
+      P(c,[[x-2,y-14],[x+3,y-20],[x+7,y-13],[x+2,y-8]],th.portal,th.rim,1);
+    } else if (th.id==='forest') {
+      for (const [dx,dy] of [[24,16],[36,9],[43,21]]) {
+        L(c,x+dx,y+dy,x+dx,y+dy-8,'#d0be8c',2.8);
+        E(c,x+dx,y+dy-8,5.5,3.4,'#c9684f','#714839',1);
+        E(c,x+dx-1,y+dy-9,1.3,1,'#ffe5bb',null);
+      }
+    } else prop(c,th,x-10,y+7,.53,rng);
+  }
+}
 function paintArena(th, pixels) {
   const canvas = document.createElement('canvas');canvas.width = canvas.height = pixels;
   const c = canvas.getContext('2d'), k = pixels / EXTENT, rng = seeded(th.id.length * 7919 + 17);
@@ -1025,6 +1144,7 @@ function paintArena(th, pixels) {
   for (let i = 0; i < 34 * AREA; i++) {const at = spot();if (at) groundCluster(c, th, look, at[0], at[1], rng);}
   // Grass/ground tufts in two tones.
   for (let i = 0; i < 520 * AREA; i++) {const x = (rng() - .5) * ARENA_SIZE, y = (rng() - .5) * ARENA_SIZE;if (Math.hypot(x, y * 1.6) < 250) continue;L(c, x - 3, y, x - 5, y - 9, look.tuft, 2.2);L(c, x, y, x, y - 12, look.tuft2, 2.4);L(c, x + 3, y, x + 6, y - 8, look.tuft, 2.2);}
+  arenaLandmarks(c, th, look, seeded(1087));
   // Inner shade along the boundary so the clearing reads as a bowl.
   clip();c.strokeStyle = '#00000026';c.lineWidth = 220;c.stroke();c.strokeStyle = '#0000001c';c.lineWidth = 110;c.stroke();
   c.restore();
@@ -1639,3 +1759,4 @@ const NEW_CLUSTERS = {
   sakura(c, th, look, x, y, rng) {for (let i = 0; i < 12; i++) {const a = rng() * 6.3, d = rng() * 50, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * .5;c.save();c.translate(px, py);c.rotate(rng() * 6);E(c, 0, 0, 3.4, 2, ['#ffb4d0', '#ffd4e4', '#ff8ab4'][i % 3], null);c.restore();}},
   void(c, th, look, x, y, rng) {for (let i = 0; i < 6; i++) {const px = x + (rng() - .5) * 80, py = y + (rng() - .5) * 30;star5(c, px, py, 2 + rng() * 3, ['#ffe27a', '#ffffff', '#b4a8ff'][i % 3], null);}glowDot(c, x, y, 30, '#8a7aff30');}
 };
+

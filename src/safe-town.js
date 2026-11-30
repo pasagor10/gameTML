@@ -1,0 +1,99 @@
+import {explorationZoom} from './arena.js';
+// Shared refuge layout. No combat or rewards run while a hero is in town.
+export function townCamera(player,width,height) {
+ const z=explorationZoom(width,height,840,560,.76);
+ const halfWidth=width/(2*z),halfHeight=height/(2*z);
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ return {
+  z,
+  x:clamp(player.x,-895+halfWidth,886-halfWidth),
+  y:clamp(player.y+18,-776+halfHeight,690-halfHeight),
+  cy:height/2,
+ };
+}
+export const TOWN_SPAWN={x:0,y:245};
+export const TOWN_HOME={x:-345,y:54,w:220,h:172};
+export const HOME_START={x:-225,y:260};
+export const GATE_RETURN={x:0,y:355};
+export function atTownGate({x,y}) {return Math.abs(x)<60&&y>=410;}
+export const TOWN_FOUNTAIN={x:0,y:-112,radius:76};
+export const TOWN_SOUTH_WALL={y:326,opening:84};
+export const TOWN_BOUNDS={left:-740,right:740,top:-446,bottom:465};
+export const TOWN_BUILDINGS=[{x:-460,y:-447,w:346,h:225},{x:126,y:-447,w:348,h:225},{x:-690,y:-143,w:330,h:241},{x:340,y:-143,w:324,h:241},TOWN_HOME];
+export const TOWN_NPCS=[
+ {id:'arms',name:'บรอนน์ · ร้านอาวุธ',short:'ร้านอาวุธ',x:-280,y:-162,service:'gear',job:'knight',tier:3,icon:'⚔'},
+ {id:'potions',name:'มีรา · ร้านยา',short:'ร้านยา',x:305,y:-162,service:'supply',job:'mage',tier:1,icon:'⚗'},
+ {id:'forge',name:'โบลต์ · ช่างตีบวก',short:'ช่างตีบวก',x:-510,y:135,service:'forge',job:'knight',tier:0,icon:'⚒'},
+ {id:'pets',name:'ลูน่า · สัตว์เลี้ยง',short:'สัตว์เลี้ยง',x:510,y:135,service:'pet',job:'gunner',tier:1,icon:'♧'},
+ {id:'guard',name:'นายเฝ้าประตู',short:'นายเฝ้าประตู',x:145,y:286,service:'quest',job:'knight',tier:0,icon:'✦'},
+ {id:'gate',name:'ประตูผจญภัย',short:'ไปยังประตูหมู่บ้าน',x:0,y:425,service:'exit',icon:'➜'},
+];
+export function constrainTown(point,radius=18){
+ let x=Math.max(TOWN_BOUNDS.left+radius,Math.min(TOWN_BOUNDS.right-radius,point.x)),y=Math.max(TOWN_BOUNDS.top+radius,Math.min(TOWN_BOUNDS.bottom-radius,point.y));
+ if(Math.abs(x)>TOWN_SOUTH_WALL.opening)y=Math.min(y,TOWN_SOUTH_WALL.y-radius);
+ for(const b of TOWN_BUILDINGS){const l=b.x-radius,r=b.x+b.w+radius,t=b.y-radius,d=b.y+b.h+radius;if(x>l&&x<r&&y>t&&y<d){const options=[{n:x-l,x:l,y},{n:r-x,x:r,y},{n:y-t,x,y:t},{n:d-y,x,y:d}].sort((a,b)=>a.n-b.n);({x,y}=options[0]);}}
+ // Leave the crystal fountain clear.
+ const fountain=TOWN_FOUNTAIN;
+ const dx=x-fountain.x,dy=y-fountain.y,d=Math.hypot(dx,dy);
+ if(d<fountain.radius+radius){const a=d?Math.atan2(dy,dx):Math.PI/2;x=fountain.x+Math.cos(a)*(fountain.radius+radius);y=fountain.y+Math.sin(a)*(fountain.radius+radius);}
+ return{x,y};
+}
+export function nearestTownNPC(p,range=115){let best=null,distance=range;for(const n of TOWN_NPCS){const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<distance){best=n;distance=d;}}return best;}
+function clearTownSegment(a,b){
+ const distance=Math.hypot(b.x-a.x,b.y-a.y),steps=Math.max(1,Math.ceil(distance/16));
+ for(let i=1;i<=steps;i++){
+  const point={x:a.x+(b.x-a.x)*i/steps,y:a.y+(b.y-a.y)*i/steps};
+  const safe=constrainTown(point);
+  if(Math.hypot(point.x-safe.x,point.y-safe.y)>1)return false;
+ }
+ return true;
+}
+
+function townRoute(from,to){
+ if(clearTownSegment(from,to))return [to];
+ const corners=[...TOWN_BUILDINGS,{x:TOWN_FOUNTAIN.x-TOWN_FOUNTAIN.radius,y:TOWN_FOUNTAIN.y-TOWN_FOUNTAIN.radius,w:2*TOWN_FOUNTAIN.radius,h:2*TOWN_FOUNTAIN.radius}].flatMap(b=>
+  [b.x-30,b.x+b.w+30].flatMap(x=>[b.y-30,b.y+b.h+30].map(y=>({x,y})))
+ );
+ const nodes=[from,to,{x:0,y:284},...corners.filter(p=>clearTownSegment(p,p))];
+ const cost=nodes.map(()=>Infinity),previous=nodes.map(()=>-1),visited=new Set();
+ cost[0]=0;
+ while(visited.size<nodes.length){
+  let index=-1,best=Infinity;
+  for(let i=0;i<nodes.length;i++)if(!visited.has(i)&&cost[i]<best){index=i;best=cost[i];}
+  if(index===-1)return [];
+  if(index===1){
+   const route=[];
+   for(let i=1;i!==0;i=previous[i])route.unshift(nodes[i]);
+   return route;
+  }
+  visited.add(index);
+  for(let i=1;i<nodes.length;i++){
+   if(visited.has(i))continue;
+   const distance=best+Math.hypot(nodes[i].x-nodes[index].x,nodes[i].y-nodes[index].y);
+   if(distance<cost[i]&&clearTownSegment(nodes[index],nodes[i])){cost[i]=distance;previous[i]=index;}
+  }
+ }
+ return [];
+}
+
+export function stepTown(run,dt,input){
+ run.townTime=(run.townTime||0)+dt;const p=run.p;let x=Number(input.x)||0,y=Number(input.y)||0;
+ if(Math.hypot(x,y)>.1){run.townGoal=null;run.townNavigation=null;}
+ else if(run.townGoal){
+  const target=constrainTown(run.townGoal);
+  if(!run.townNavigation||Math.hypot(target.x-run.townNavigation.target.x,target.y-run.townNavigation.target.y)>18){
+   run.townNavigation={target,steps:townRoute(p,target)};
+  }
+  const steps=run.townNavigation.steps;
+  while(steps.length&&Math.hypot(steps[0].x-p.x,steps[0].y-p.y)<10)steps.shift();
+  if(steps.length){
+   const dx=steps[0].x-p.x,dy=steps[0].y-p.y,d=Math.hypot(dx,dy);
+   x=dx/d;y=dy/d;
+  }else{run.townGoal=null;run.townNavigation=null;}
+ }else run.townNavigation=null;
+ const len=Math.hypot(x,y),scale=dt*145/Math.max(1,len),before={x:p.x,y:p.y};
+ const next=constrainTown({x:p.x+x*scale,y:p.y+y*scale});p.x=next.x;p.y=next.y;
+ run.moving=Math.hypot(p.x-before.x,p.y-before.y)>.1;run.motionDistance+=Math.hypot(p.x-before.x,p.y-before.y);
+ if(run.moving){run.direction=Math.abs(y)<.35?(x<0?'w':'e'):Math.abs(x)<.35?(y<0?'n':'s'):(y<0?'n':'s')+(x<0?'w':'e');if(x)run.facing=Math.sign(x);}
+ run.swing=0;run.pose=null;
+}

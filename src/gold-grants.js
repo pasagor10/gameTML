@@ -1,3 +1,4 @@
+import {CURRENT_ROSTER,LEGACY_ROSTER} from './characters.js';
 // A durable local delivery journal bridges server-paid gems to the existing local game save.
 export function mergeGoldGrants(target,character,storage){
  const applied=new Set(target.paidGrants||[]);let added=0;
@@ -8,7 +9,7 @@ export function mergeGoldGrants(target,character,storage){
  target.paidGrants=[...applied];return added;
 }
 export function deliverGoldGrant(grant,storage){
- const roster=JSON.parse(storage.getItem('tilmo-characters-v1')||'null');if(!roster?.slots?.some(s=>s.id===grant.character))throw Error('ไม่พบตัวละครปลายทางในเครื่องนี้ · กรุณาเปิดจากเบราว์เซอร์ที่มีตัวละครเดิม');
+ const roster=JSON.parse(storage.getItem(CURRENT_ROSTER) ?? storage.getItem(LEGACY_ROSTER)??'null');if(!roster?.slots?.some(s=>s.id===grant.character))throw Error('ไม่พบตัวละครปลายทางในเครื่องนี้ · กรุณาเปิดจากเบราว์เซอร์ที่มีตัวละครเดิม');
  storage.setItem('tilmo-gold-grant:'+grant.id,JSON.stringify({id:grant.id,character:grant.character,gold:grant.gold}));
  const key=grant.character+':tilmo-save',save=JSON.parse(storage.getItem(key)||'null');
  if(save?.run){mergeGoldGrants(save.run,grant.character,storage);storage.setItem(key,JSON.stringify(save));}

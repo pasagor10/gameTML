@@ -7,9 +7,10 @@ for (const type of ['gesturestart', 'gesturechange', 'gestureend']) document.add
 document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 || (e.scale && e.scale !== 1)) stop(e); }, { passive: false });
 let lastTouchEnd = 0;
 document.addEventListener('touchend', (e) => {
+  // Suppress double-tap zoom on the playfield while allowing rapid menu taps.
+  if (e.target.id !== 'world') return;
   const now = Date.now();
-  // A second tap within 300ms would zoom; inputs keep normal behaviour so text can still be selected.
-  if (now - lastTouchEnd < 300 && !e.target.closest?.('input,textarea,select,[contenteditable]')) stop(e);
+  if (now - lastTouchEnd < 300) stop(e);
   lastTouchEnd = now;
 }, { passive: false });
 document.addEventListener('dblclick', stop, { passive: false });

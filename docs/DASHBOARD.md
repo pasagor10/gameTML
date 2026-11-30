@@ -1,6 +1,6 @@
 # TILMO dashboard and legacy redirect
 
-Live dashboard: https://tilmo.pikad.online/dashboard. Public aggregate-only statistics, matching the previous game's public dashboard access. No player names, chat messages, IP addresses or raw visitor identifiers are exposed by the API.
+Live dashboard: https://tilmo.pikad.online/dashboard. Public dashboard statistics with existing in-game display-name lists. No chat messages, IP addresses or raw visitor identifiers are exposed. Player-behavior insights are aggregate-only; see PLAYER_INSIGHTS.md.
 
 - GET /api/dashboard?days=7 (also 30 or 90): live online browsers, active parties, class/level/stage distribution and daily visitor/start/character/playtime aggregates.
 - POST /api/analytics: browser telemetry for visit, start/resume, character creation and visible gameplay heartbeats. Browser identifiers are hashed before persistence. Requests are size/rate limited and cross-origin requests are rejected.

@@ -22,10 +22,10 @@ export function petPerks(p) {return [`โจมตี ${Math.round(p.atk * 100)}
 // The chick is always for sale; everything else comes from eggs.
 export const PET_PRICE = 600;
 // Hatch odds by tier (Common → Mythic). Every PITY eggs without Legendary or better guarantees one.
-export const EGG_RATES = [.46, .3, .155, .065, .017, .003];
+export const EGG_RATES = [.82, .1, .155 / 3, .065 / 3, .017 / 3, .003 / 3];
 export const PITY = 60;
 export function eggPrice(stage) {return Math.round(800 * priceScale(stage) / 10) * 10;}
-// A duplicate turns into gold: a share of the egg price that grows with the tier.
+// A duplicate at max level turns into gold: a share of the egg price that grows with the tier.
 export function dupeRefund(tier, stage) {return Math.round(eggPrice(stage) * .2 * (tier + 1) / 10) * 10;}
 export function rollEgg(rng, pity) {
   let tier;

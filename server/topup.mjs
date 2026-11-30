@@ -37,6 +37,8 @@ export class TopupStore{
  close(){this.db.close();}
 }
 const cookie=(req,key)=>{const s=String(req.headers.cookie||'').split('; ').find(x=>x.startsWith(key+'='));return s?.slice(key.length+1)||'';};
+// True when the request carries a live admin session (shared by the feedback inbox).
+export function topupAdminCheck(store){return req=>{try{return !!store.db.prepare('SELECT secret FROM admin_sessions WHERE secret=? AND expires>?').get(hash(cookie(req,'tilmo_admin')),Date.now());}catch{return false;}};}
 export function topupRoutes(store,{password=process.env.TOPUP_ADMIN_PASSWORD||'',secure=true}={}){
  const limits=new Map();return async(req,res)=>{
  const url=new URL(req.url,'http://localhost');if(!url.pathname.startsWith('/api/topup'))return false;

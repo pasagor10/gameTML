@@ -26,3 +26,23 @@ test('pets keep fetching crystals even with monsters next to the hero',()=>{
   for(let i=0;i<4;i++){r.addEnemy('brute',60,i*1.5);const e=r.enemies[r.enemies.length-1];e.hp=e.max=1e9;e.speed=0;}
   r.gems=[{x:r.p.x+260,y:r.p.y+40,value:5},{x:r.p.x-240,y:r.p.y-60,value:5}];
   for(let i=0;i<200&&r.gems.length;i++){r.p.inv=9;r.update(.05);}assert.equal(r.gems.length,0,'both far crystals were fetched');});
+
+test('duplicate eggs level the original pet once per duplicate, with refunds at max level',()=>{
+  const r=new Run(()=>.1);
+  r.supplies.egg=12;
+  const first=r.hatchEggs(2,{free:true});
+  assert.equal(first[0].fresh,true);
+  assert.equal(first[1].lv,2);
+  assert.deepEqual(r.pets,['chick']);
+  assert.equal(r.gold,0);
+  const more=r.hatchEggs(10,{free:true});
+  assert.deepEqual(more.slice(0,8).map(result=>result.lv),[3,4,5,6,7,8,9,10]);
+  assert.ok(more.slice(8).every(result=>result.refund>0));
+  assert.equal(r.petLevel('chick'),10);
+  assert.equal(r.supplies.egg,0);
+  assert.equal(Run.restore(r.serialize()).petLevel('chick'),10);
+  const before=r.gold;
+  r.gold+=eggPrice(r.stage);
+  const [paid]=r.hatchEggs(1);
+  assert.equal(r.gold,before+paid.refund);
+});

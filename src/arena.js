@@ -41,3 +41,8 @@ export function cameraPosition(player,width,height,zoom,offsetY=35){
   const clamp=(n,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,n));
   return {x:clamp(player.x,-ARENA_HALF+halfWidth,ARENA_HALF-halfWidth),y:clamp(player.y,-ARENA_HALF+top,ARENA_HALF-bottom)};
 }
+
+// Keep the visible world bounded as the browser window grows.
+export function explorationZoom(width,height,maxWidth,maxHeight,minimum) {
+  return Math.max(minimum,width/maxWidth,height/maxHeight);
+}

@@ -38,9 +38,9 @@ export const RING = [
   {name:'แหวนศักดิ์สิทธิ์', dmg:.98}, {name:'แหวนปฐมกาล', dmg:1.16}, {name:'แหวนดาราศักดิ์', dmg:1.36}, {name:'แหวนกำเนิดโลก', dmg:1.58}, {name:'แหวนอนันต์', dmg:1.85}
 ];
 export const BAG_MAX = 60, MAX_PLUS = 10;
-// Normal monsters rarely drop; elites always drop one piece and guardians a better one.
-export const DROP_CHANCE = {slime:.012, runner:.015, archer:.02, elite:1, boss:1};
-export const GOLD_DROP = {slime:1, runner:1, archer:2, elite:25, boss:120,brute:5,bomber:2,imp:1,spitter:3};
+// Bosses guarantee milestone gear. Field and elite drops are rarer.
+export const DROP_CHANCE = {slime:.012, runner:.015, archer:.02, bramble:.015, emberbat:.018, frostmite:.02, elite:1, boss:1};
+export const GOLD_DROP = {slime:1, runner:1, archer:2, elite:25, boss:120,brute:5,bomber:2,imp:1,spitter:3,bramble:2,emberbat:2,frostmite:3};
 const BASE_TIER = {elite:1, boss:2};
 const SELL = [8, 30, 100, 260, 650, 1400, 2600, 4200, 6500, 10000, 15000, 22000, 32000, 46000, 66000, 95000];
 
@@ -50,12 +50,33 @@ export function rollTier(type, level, rng) {
   const swing = rng() < .2 ? 1 : rng() < .3 ? -1 : 0;
   return Math.max(0, Math.min(TIERS.length - 1, base + swing));
 }
+// Bonus rolls belong to individual monster drops, never the base shop template.
+export function rollCritBonus(kind,tier,rng){
+ const chance=kind==='ring'?.30:kind==='weapon'?.22:kind==='helmet'?.15:0;
+ if(!chance||tier<2||(kind==='helmet'&&tier<4)||rng()>=chance)return 0;
+ const max=kind==='ring'?Math.min(10,3+Math.floor(tier/2)):kind==='weapon'?Math.min(7,2+Math.floor(tier/3)):Math.min(4,1+Math.floor(tier/4));
+ const min=Math.max(1,Math.floor(max/2));return (min+Math.floor(rng()*(max-min+1)))/100;
+}
+// Normal drops stay within 10%; world boss pieces may reach CRIT_CAP.
+export const CRIT_CAP=.15;
+export function itemCrit(item){return Number.isFinite(item?.crit)?Math.max(0,Math.min(CRIT_CAP,item.crit)):0;}
+// World boss gear always carries crit, starting at a normal drop's best roll and reaching higher:
+// rings up to 15%, weapons up to 11%, helmets up to 7%, armour 2-4%.
+export function rollRaidCrit(kind,tier,rng){
+ const t=Math.max(0,Math.min(TIERS.length-1,tier|0));
+ const normal=kind==='ring'?Math.min(10,3+Math.floor(t/2)):kind==='weapon'?Math.min(7,2+Math.floor(t/3)):kind==='helmet'?Math.min(4,1+Math.floor(t/4)):1;
+ const top=kind==='ring'?15:kind==='weapon'?11:kind==='helmet'?7:4,max=Math.min(top,normal+(kind==='armor'?2:4)),min=Math.max(kind==='armor'?2:2,normal);
+ return (min+Math.floor(rng()*(Math.max(min,max)-min+1)))/100;
+}
+// Highest tier a hero of this level can wear.
+export function levelTier(level){let t=0;for(let i=0;i<REQ_LEVEL.length;i++)if(level>=REQ_LEVEL[i])t=i;return t;}
 // Before awakening no weapons drop: there is no class weapon to find yet.
 export function rollDrop(type, level, job, rng) {
-  if (rng() >= (DROP_CHANCE[type] ?? 0)) return null;
+  if (rng() >= (DROP_CHANCE[type] ?? 0) / (type === 'boss' ? 1 : 3)) return null;
   const tier = rollTier(type, level, rng), v = rng();
   const kind = job !== 'novice' && v < .35 ? 'weapon' : v < .6 ? 'armor' : v < .8 ? 'helmet' : 'ring';
-  return {kind, tier, job: kind === 'weapon' ? job : null};
+  const crit=rollCritBonus(kind,tier,rng);
+  return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{})};
 }
 export function itemName(item) {
   const base = item.kind === 'weapon' ? weaponName(item.job, item.tier) : (item.kind === 'armor' ? ARMOR : item.kind === 'helmet' ? HELMET : RING)[item.tier].name;
@@ -66,16 +87,16 @@ export function sellPrice(item) {return Math.round(SELL[item.tier] * (1 + .5 * (
 export function enhanceCost(item) {return Math.round(25 * (item.tier + 1) ** 2 * 1.55 ** (item.plus || 0));}
 // What a piece gives, in the units the model applies.
 export function itemStats(item) {
-  const plus = item.plus || 0;
-  if (item.kind === 'weapon') return {power: TIERS[item.tier].power * (1 + .08 * plus)};
-  if (item.kind === 'armor') return {hp: ARMOR[item.tier].hp + 10 * plus, guard: ARMOR[item.tier].guard};
-  if (item.kind === 'helmet') return {hp: HELMET[item.tier].hp + 6 * plus};
-  return {dmg: RING[item.tier].dmg + .015 * plus};
+  const plus = item.plus || 0,crit=itemCrit(item),bonus=crit?{crit}:{};
+  if (item.kind === 'weapon') return {power: TIERS[item.tier].power * (1 + .08 * plus),...bonus};
+  if (item.kind === 'armor') return {hp: ARMOR[item.tier].hp + 10 * plus, guard: ARMOR[item.tier].guard,...bonus};
+  if (item.kind === 'helmet') return {hp: HELMET[item.tier].hp + 6 * plus,...bonus};
+  return {dmg: RING[item.tier].dmg + .015 * plus,...bonus};
 }
 export function statText(item) {
-  const s = itemStats(item);
-  if (item.kind === 'weapon') return `พลังโจมตี ×${s.power.toFixed(2)}`;
-  if (item.kind === 'armor') return `HP +${s.hp} · ลดดาเมจ ${Math.round(s.guard * 100)}%`;
-  if (item.kind === 'helmet') return `HP +${s.hp}`;
-  return `ดาเมจ +${Math.round(s.dmg * 100)}%`;
+  const s = itemStats(item),extra=s.crit?` · CRI +${Math.round(s.crit*100)}%`:'';
+  if (item.kind === 'weapon') return `พลังโจมตี ×${s.power.toFixed(2)}${extra}`;
+  if (item.kind === 'armor') return `HP +${s.hp} · ลดดาเมจ ${Math.round(s.guard * 100)}%${extra}`;
+  if (item.kind === 'helmet') return `HP +${s.hp}${extra}`;
+  return `ดาเมจ +${Math.round(s.dmg * 100)}%${extra}`;
 }

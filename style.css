@@ -395,6 +395,7 @@ body[data-screen=intro] .skill-hud,body[data-screen=armory] .skill-hud{visibilit
 .raid-result{width:min(620px,100%)}.raid-table{list-style:none;margin:8px 0;padding:6px;border-radius:12px;background:#0a1828aa;max-height:40vh;overflow-y:auto}.raid-table small{opacity:.7;width:44px}
 .raid-rewards{margin-top:8px}.rr-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.rr{display:flex;flex-direction:column;align-items:center;gap:4px;width:110px;padding:8px 4px;border-radius:12px;background:#0c1a3a;border:2px solid var(--rar,#79d6fa55);text-align:center}
 .rr canvas{width:56px;height:56px}.rr .rr-ico{font-size:30px;line-height:56px}.rr .rr-ico svg{width:44px;height:44px}.rr.miss{width:auto;flex:1;justify-content:center;opacity:.75}.rr.gear{box-shadow:0 0 16px var(--rar)}
+.rr.gear{width:150px}.rr .rr-stat{color:#cfe3ff;font-size:11px}.rr .rr-crit{color:#ffd94a;font-size:12px}.rr .rr-req{color:#9fb3d6;font-size:11px}
 @media(max-width:700px){.raid-board{top:auto;bottom:150px;width:170px}}
 #game .raid-chip[hidden]{display:none}
 .raid-table .rb-name{text-align:left}.raid-result .rb-name{padding-left:4px}
@@ -453,6 +454,9 @@ body[data-screen=intro] #raidBoard,body[data-screen=intro] #skillHud,body[data-s
 #game .sk-slot .ai-skill{width:42px;height:42px}
 #game .sk-tile.locked .ai-skill{filter:grayscale(.9) brightness(.65)}
 
+/* A rolled crit bonus is visible before opening its detail card. */
+.inv-cell .item-crit-badge{position:absolute;left:2px;top:2px;z-index:2;padding:2px 3px;border-radius:4px;background:#462715ed;border:1px solid #f3ca6b;color:#ffe19a;font:700 8px/1.2 sans-serif;pointer-events:none}
+
 /* Leaderboard chip and panel. NPC rivals always carry a visible NPC tag. */
 #game .rank-chip{display:flex;align-items:center;gap:6px;padding:4px 10px 4px 6px;border-radius:12px;border:1px solid #d8a83a;background:#3a2a0ce6;color:#fff0c8;pointer-events:auto;text-align:left;width:auto;height:auto;cursor:pointer}
 #game .rank-chip .rc-ico{font-size:18px}#game .rank-chip b{display:block;font-size:12px}#game .rank-chip small{display:block;font-size:10.5px;opacity:.85;white-space:nowrap}
@@ -465,8 +469,39 @@ body[data-screen=intro] #raidBoard,body[data-screen=intro] #skillHud,body[data-s
 .on-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5ce07a;margin-left:5px;vertical-align:middle;box-shadow:0 0 6px #5ce07a}
 .rank-h{font-size:13px;margin:10px 0 6px;color:#ffe08a}
 
+/* Refuge: warm, quiet space for shopping and meeting people. */
+#safe-town-ui{position:fixed;inset:0;z-index:6;pointer-events:none;color:#fff1cc;font-family:'Chakra Petch',sans-serif}
+#safe-town-ui[hidden]{display:none}
+.refuge-banner{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:20px;padding:12px 18px;border:1px solid #e2d09a;border-radius:15px;background:#173f35ed;box-shadow:0 5px 20px #122c2940;pointer-events:auto}
+.refuge-banner h2{font-size:22px;margin:1px 0;color:#fff0bf}.refuge-tag{font-size:10px;letter-spacing:1px;color:#9dd9a7}.refuge-banner p{font-size:11px;margin:2px 0;color:#cae0c3;white-space:nowrap}
+.refuge-banner button{padding:9px 12px;border:1px solid #b7c99c;border-radius:9px;background:#496b45;color:#fff0bc;font:600 12px inherit;white-space:nowrap;cursor:pointer}
+.refuge-dock{position:absolute;bottom:92px;left:50%;transform:translateX(-50%);display:flex;padding:5px;gap:5px;background:#193b31eb;border:1px solid #d4c596;border-radius:13px;pointer-events:auto;box-shadow:0 4px 20px #12332b55}
+.refuge-dock button{min-width:84px;padding:8px 10px;border:1px solid #98b08355;border-radius:9px;background:#3c5d45;color:#f5e5b9;cursor:pointer;font:600 12px 'Chakra Petch',sans-serif}.refuge-dock button:hover{background:#56734c;border-color:#eedc9f}.refuge-dock b{display:block;font-size:21px;line-height:1.1;margin-bottom:5px}
+.refuge-interact{position:absolute;bottom:188px;left:50%;transform:translateX(-50%);text-align:center;width:min(520px,90vw)}.refuge-interact span{display:block;font-size:12px;color:#fff2cc;text-shadow:0 2px 4px #143027,0 0 4px #143027}.refuge-interact button{margin-top:7px;padding:10px 20px;border:1px solid #ffe1a1;border-radius:10px;background:#a77935;color:#fff8dc;font:700 15px 'Chakra Petch',sans-serif;pointer-events:auto;cursor:pointer}
+body[data-town=true] #stagePlate,body[data-town=true] #bossbar,body[data-town=true] #skillHud,body[data-town=true] #potionBtn,body[data-town=true] #magnet,body[data-town=true] #auto,body[data-town=true] #next,body[data-town=true] #raidBtn,body[data-town=true] .objective{display:none!important}
+body[data-town=true] #game .auto-toggle{display:none!important}
+@media(max-width:700px){.refuge-banner{top:105px;gap:8px;padding:8px 12px;width:calc(100vw - 28px);box-sizing:border-box;justify-content:space-between}.refuge-banner h2{font-size:18px}.refuge-banner p{font-size:10px;white-space:normal}.refuge-banner button{font-size:10px;padding:7px}.refuge-dock{bottom:89px;gap:3px;max-width:calc(100vw - 16px);padding:4px}.refuge-dock button{min-width:0;width:calc((100vw - 38px)/5);padding:7px 2px;font-size:9px}.refuge-dock b{font-size:18px}.refuge-interact{bottom:169px}.refuge-interact span{font-size:10px}.refuge-interact button{font-size:13px;padding:8px 14px}}
+
 /* Restore-code box on the pause screen. */
 .restore-box{margin-top:12px;text-align:left;font-size:13px}.restore-box summary{cursor:pointer;opacity:.8;text-align:center}.restore-box .party-code-in{margin-top:8px}
+
+/* Six awakening paths and native illustrated skill plates. */
+.class-skill-art{position:relative;display:inline-flex;align-items:center;justify-content:center;overflow:hidden;border:1px solid #adcf9c;border-radius:9px;background:radial-gradient(circle at 35% 25%,#8ad5a1,#163b2b 70%);box-shadow:inset 0 0 0 2px #091c24,inset 0 0 12px #b1e7aa55;color:#ecffe1;text-shadow:0 2px 2px #102819}
+.class-skill-art.assassin{background:radial-gradient(circle at 35% 25%,#a471b9,#30213f 70%);border-color:#bca0d4;color:#f4ddff}
+.class-skill-art.cleric{background:radial-gradient(circle at 35% 25%,#f5d994,#5e5032 70%);border-color:#e4ca8e;color:#fff5d3}
+.class-skill-art.drunkard{background:radial-gradient(circle at 35% 25%,#ffc94a,#6a3a12 70%);border-color:#ffd98a;color:#fff6d8}
+.class-skill-art i{font-style:normal;font-size:1.5em}.class-skill-art small{position:absolute;right:3px;bottom:1px;font-size:9px;line-height:1;color:#fff;opacity:.8}
+.awakening{max-height:94dvh;overflow:auto}.awakening .cards{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:640px){.awakening .cards{grid-template-columns:repeat(2,minmax(0,1fr))}.awakening .class-card canvas{max-height:125px}.awakening .class-card p{font-size:11px}}
+
+@media(min-width:641px){.awakening .class-card{min-height:0;padding:0 12px 12px}.awakening .class-card canvas{height:115px}.awakening .class-card p{margin:6px 0;font-size:11px}.awakening .class-card small{font-size:9px}.awakening .cards{gap:10px}.awakening .appearance-picker{margin:12px}.awakening h2{margin:10px 0}}
+.party-who{margin-top:12px;text-align:left}.party-search{display:flex;gap:8px;margin:6px 0}.party-search input{flex:1;min-width:0;font:600 15px inherit;padding:8px 10px;border-radius:10px;border:2px solid #3a5a8a;background:#0c1830;color:#fff}
+.who-list{max-height:min(36vh,280px);overflow-y:auto}
+#inviteCard{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 70px);transform:translateX(-50%);z-index:60;width:min(340px,calc(100vw - 32px));padding:12px 14px;border-radius:14px;background:#13234a;border:2px solid #ffd94a;box-shadow:0 8px 30px #0009;color:#fff;display:flex;flex-direction:column;gap:6px;text-align:left}
+#inviteCard[hidden]{display:none}#inviteCard b span{font-size:12px;opacity:.75;font-weight:600}#inviteCard small{opacity:.85}#inviteCard .row{display:flex;gap:8px;justify-content:flex-end}#inviteCard .row button{flex:1 1 0;width:auto;min-width:0;margin:0;white-space:nowrap;min-height:40px;padding:6px 12px;font-size:15px}
+.raid-result .shop-actions button{flex:1 1 0;min-width:0;white-space:nowrap}
+@media (max-width:420px){.rr{width:calc(50% - 4px)}.rr.gear{width:100%}}
+/* Phone HUD: keep the stage plate left of the party/rank/world-boss chip column so they never overlap */
 @media(max-width:600px){
   #game{--chip-col:104px}
   #game .party-chip,#game .rank-chip,#game .raid-chip{width:var(--chip-col);padding:3px 6px 3px 4px;gap:4px}
@@ -793,3 +828,156 @@ html,body{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adju
 #game .skill-svg>svg{width:100%;height:100%;display:block}
 #game .skill-slot .ic.skill-svg{width:100%;height:100%;border:0;border-radius:9px}
 #game .sk-icon.big.skill-svg{width:72px;height:72px;border-radius:13px;border-color:#ffe4a6}
+
+/* Prologue and skill routes */
+.tilmo-dialog{box-sizing:border-box;width:min(520px,calc(100% - 28px));max-height:calc(100dvh - 32px);overflow:auto;margin:auto;padding:24px;border:1px solid #9d8355;border-radius:16px;background:#232820;color:#f9efda;box-shadow:0 20px 70px #0008;text-align:left}
+.tilmo-dialog::backdrop{background:#101610c9}
+.tilmo-dialog h1,.tilmo-dialog h2{margin:0 0 12px;color:#ffe1a3}
+.tilmo-dialog p{margin:0 0 14px;line-height:1.55}
+.tilmo-dialog button:focus-visible{outline:2px solid #ffe1a3;outline-offset:3px}
+.prologue-dialog{width:min(720px,calc(100% - 28px));padding:0;background:#232820 url('/assets/scenes/forest/ground.webp') center top/cover}
+.prologue-copy{padding:clamp(20px,5vw,36px);background:linear-gradient(90deg,#10170ff5,#10170fd6)}
+.prologue-copy>span{display:block;margin-bottom:8px;color:#f3c475;font-size:.86rem}
+.prologue-copy form{margin-top:20px}
+.build-choices{display:grid;gap:8px}
+.build-choices button{display:grid;gap:4px;text-align:left;padding:10px 14px;border:1px solid #77664a;border-radius:9px;background:#32372a;color:#ffedce}
+.build-choices button small{color:#ddd0b9}
+.build-choices button[aria-pressed=true]{border-color:#ffce74;background:#4a4230}
+.dialog-actions{display:flex;justify-content:space-between;gap:8px;margin-top:16px}
+
+.prologue-copy video{display:block;width:100%;height:auto;aspect-ratio:16 / 9;border-radius:8px;background:#111d1e}
+.prologue-transcript{margin-top:12px;color:#e5d8bb}
+.prologue-transcript summary{cursor:pointer}
+.prologue-transcript p{margin:8px 0}
+
+/* Entering the game: the opening clip fills the screen like a cinematic, with only a skip button. */
+.opening-scene{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;background:#000}
+.opening-scene::backdrop{background:#000}
+.opening-scene .prologue-copy{position:relative;height:100%;padding:0;background:#000}
+.opening-scene .prologue-copy>span,.opening-scene h1,.opening-scene .prologue-transcript{display:none}
+.opening-scene video{width:100%;height:100%;max-height:none;aspect-ratio:auto;border-radius:0;object-fit:contain;background:#000}
+.opening-scene form{position:absolute;top:max(14px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));margin:0}
+.opening-scene #prologueContinue{min-height:38px;padding:8px 16px;border-radius:999px;background:#0b1214b8;border:1px solid #f3c47599;color:#ffedce;backdrop-filter:blur(4px)}
+
+.helmet-display{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0;color:#e2eff9;font-weight:700;font-size:12px}
+.helmet-display select{min-width:0;max-width:75%;min-height:36px;padding:4px 8px;color:#e2eff9;background:#16374c;border:1px solid #79d6fa80;border-radius:8px;font:inherit}
+.helmet-display select:focus-visible{outline:2px solid #ffd56a;outline-offset:2px}
+
+/* Crystal Frontier lobby */
+#overlay[data-screen=intro]{background:radial-gradient(ellipse at 12% 15%,#19434a 0,transparent 48%),linear-gradient(145deg,#102b37,#09141f 72%);color:#ecf6ef;padding:clamp(14px,3vw,42px);align-items:start}
+.survivor-lobby{width:min(1160px,100%);height:auto;max-height:none;color:#e6f2ed}
+.survivor-lobby .lobby-heading{margin-bottom:16px}
+.survivor-lobby .lobby-wordmark{color:#f7f4db;font-size:30px;letter-spacing:.1em}
+.survivor-lobby .lobby-wordmark img{border:1px solid #83d8c590;box-shadow:0 0 18px #4fe8c333}
+.survivor-lobby .lobby-wordmark small{color:#a4c9c5;letter-spacing:.11em;margin-top:4px}
+.survivor-lobby .lobby-body{grid-template-columns:minmax(0,1.16fr) minmax(0,1fr);gap:16px;align-items:stretch}
+.survivor-lobby .lobby-scene{position:relative;display:block;min-height:570px;border:1px solid #66b4ae80;border-radius:20px;background:linear-gradient(180deg,#09212bdc,#0a283946 44%,#0c2531b8 100%),url('/assets/brand/frontier-forest.webp') center 45%/cover;box-shadow:0 15px 35px #030b1766}
+.survivor-lobby .lobby-scene::after{content:"";position:absolute;inset:8px;border:1px solid #a1ecd344;border-radius:13px;pointer-events:none}
+.survivor-lobby .lobby-scene canvas{inset:0;width:100%;height:100%;object-fit:cover;object-position:center}
+.survivor-lobby .scene-caption{display:block;padding:28px 30px}
+.survivor-lobby .scene-caption h1{max-width:12ch;margin:0;font-size:clamp(36px,4.5vw,66px);line-height:1.12;letter-spacing:-.025em;color:#f8f5d5;text-shadow:0 4px 18px #061923}
+.survivor-lobby .roster-panel{padding:clamp(16px,2.7vw,28px);gap:8px;border:1px solid #47787f;border-radius:20px;background:linear-gradient(150deg,#1a3745,#122632 73%);box-shadow:0 15px 35px #030b1766}
+.survivor-lobby .roster-title h2{color:#edfaf6;margin:0 0 5px;font-size:25px}
+.survivor-lobby .character-slots{max-height:240px;min-height:60px;padding:2px 2px 6px}
+.survivor-lobby .hero-slot{background:#102431;border:1px solid #375e67;box-shadow:none;color:#ecf6ef}
+.survivor-lobby .hero-slot[aria-pressed=true]{background:linear-gradient(110deg,#254b50,#193442);border-color:#79deba;box-shadow:inset 3px 0 #8cf2bf}
+.survivor-lobby .hero-slot small,.survivor-lobby .hero-slot em,.survivor-lobby .lobby-play>small{color:#a8c4c6}
+.survivor-lobby .hero-slot i{color:#9af4d1}
+.survivor-lobby .create-character{min-height:42px;margin:0;padding:8px;border:1px solid #55818a;background:#142b38;color:#c5ebdf}
+.survivor-lobby .create-character:hover{background:#214552}
+.survivor-lobby .lobby-play{padding-top:6px}
+.survivor-lobby .lobby-play .primary{background:linear-gradient(105deg,#a9f3cf,#6fddb9);border:1px solid #9bffd5;color:#0b322e;box-shadow:0 3px 0 #33897a;margin:5px 0 1px}
+.survivor-lobby .lobby-topup{color:#f5dda1;border-color:#a28751;background:#302e2b;margin:2px 0}
+.survivor-lobby .intro-links{margin:6px 0 0;gap:4px 12px;flex-wrap:wrap}
+.survivor-lobby .intro-links .preview-link{color:#c4dfdf;border-color:#5c858b;min-height:32px}
+.survivor-lobby .local-save-note{color:#a0babe;margin:0}
+.survivor-lobby .pager{color:#c5e4df}
+.survivor-lobby .pager button{background:#163441;border-color:#58858c;color:#e2faf4}
+.survivor-lobby button:focus-visible,.survivor-lobby a:focus-visible{outline:2px solid #f9db8a;outline-offset:2px}
+@media(max-width:760px){
+ #overlay[data-screen=intro]{padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+ .survivor-lobby{max-height:none}
+ .survivor-lobby .lobby-heading{margin-bottom:8px}
+ .survivor-lobby .lobby-wordmark{font-size:23px}
+ .survivor-lobby .lobby-wordmark img{height:36px;width:36px}
+ .survivor-lobby .lobby-body{gap:9px}
+ .survivor-lobby .lobby-scene{min-height:126px;height:min(155px,23dvh);background-position:center,center 17%;border-radius:13px}
+ .survivor-lobby .lobby-scene canvas{inset:auto -3% -18% auto;width:64%;height:154%;object-fit:contain;object-position:center}
+ .survivor-lobby .scene-caption{padding:18px 14px;width:49%}
+ .survivor-lobby .scene-caption h1{font-size:clamp(18px,5.8vw,28px);max-width:8ch;line-height:1.18}
+ .survivor-lobby .roster-panel{padding:10px;gap:6px;border-radius:14px}
+ .survivor-lobby .roster-title h2{font-size:20px;margin:0}
+ .survivor-lobby .character-slots{min-height:0;max-height:118px}
+ .survivor-lobby .hero-slot{min-height:52px}
+ .survivor-lobby .create-character{min-height:36px;padding:6px}
+ .survivor-lobby .lobby-play{padding-top:0}
+ .survivor-lobby .lobby-play .primary{padding:10px 12px;margin:4px 0 0}
+}
+
+#game .hud .sp-rift{border-color:#d4b6ff;background:linear-gradient(#9254ce,#57298d);color:#fff;box-shadow:0 3px 0 #351452;margin-left:4px}
+#stageMode[data-mode=rift]{background:#733da6;color:#f8e8ff}
+#stagePlate[data-mode=rift] #quotaFill{background:linear-gradient(90deg,#a766f2,#c5dbff)}
+.rift-result{width:min(490px,100%);padding:20px;border:1px solid #b896e6;background:radial-gradient(ellipse at 50% 0,#49366e,#172035 72%);color:#f4edff}
+.rift-result h2{margin:0;color:#f1deff}
+.rift-result p{margin:7px 0 15px;color:#d6c5e9}
+.rift-choices{display:grid;gap:8px}
+.rift-choices button{display:grid;grid-template-columns:46px 1fr;grid-template-rows:auto auto;align-items:center;gap:2px 12px;padding:8px 12px;text-align:left;color:#f1eaff;background:#292842;border:1px solid #795fa0;border-radius:12px;cursor:pointer}
+.rift-choices button:hover,.rift-choices button:focus-visible{border-color:#e9c7ff;background:#3e3158;outline:2px solid #e9c7ff;outline-offset:2px}
+.rift-choices button>canvas,.rift-choices button>span{grid-row:span 2;width:42px;height:42px;display:grid;place-items:center}
+.rift-choices button>span canvas{width:38px;height:38px}
+.rift-choices button .rift-stones{display:flex}
+.rift-stones .ri{width:20px;height:20px}
+.rift-choices small{color:#d4c5e6;font-size:12px}
+@media(max-width:600px){#game .hud .sp-rift{margin-left:0}.rift-result{padding:14px}}
+
+#game .hud .sp-explore{background:linear-gradient(#356c66,#23565b);color:#ddfff0;border-color:#90edcf;box-shadow:0 3px 0 #143c3e;margin-left:4px}
+.frost-combo{margin:4px 0;padding:6px 9px;border:1px solid #6899aa;border-radius:8px;background:#203948;color:#d5e7f2;font-size:11px;line-height:1.45}
+.frost-combo.active{border-color:#8de9e6;color:#bdfcff;background:#164954}
+
+#dodgeBtn{position:absolute;z-index:10;right:18px;bottom:176px;display:grid;place-content:center;gap:0;width:66px;height:66px;border:2px solid #b4ffdd;border-radius:50%;background:linear-gradient(#267c70,#133d48);color:#f1fff3;box-shadow:0 4px 0 #123738,0 0 14px #54f6c66b;font:800 11px 'Chakra Petch',sans-serif;cursor:pointer;touch-action:manipulation}
+#dodgeBtn > b{font-size:25px;line-height:1.05}
+#dodgeBtn:disabled{filter:saturate(.4);opacity:.74;cursor:default}
+#dodgeBtn.counter{border-color:#ffe19a;box-shadow:0 0 18px #ffd265b9}
+#dodgeBtn[hidden],body:not([data-screen=playing]) #dodgeBtn,body[data-town=true] #dodgeBtn{display:none}
+#dodgeBtn:focus-visible{outline:2px solid #ffd882;outline-offset:3px}
+@media(max-width:600px){#dodgeBtn{right:10px;bottom:calc(178px + env(safe-area-inset-bottom));width:60px;height:60px}}
+
+/* Turn-based bot arena */
+#overlay[data-screen=duel]{z-index:30;padding:12px;background:radial-gradient(ellipse at 50% 20%,#293a4a,#101921 65%)}
+.duel-panel{width:min(590px,100%);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:clamp(12px,3vw,22px);border:1px solid #936e47;border-radius:16px;background:#182536;color:#f5e9d1;text-align:left;box-shadow:0 16px 60px #0006}
+.duel-header{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:8px;border-bottom:1px solid #9a775755}
+.duel-header small,.duel-score-title{color:#f2ca8b;letter-spacing:0}
+.duel-header h2{margin:2px 0;color:#fff3d5;font-size:clamp(21px,5vw,30px)}
+.duel-close{min-width:40px;min-height:40px;border:1px solid #a78156;border-radius:9px;background:#263243;color:#fff0cd}
+.duel-lede,.duel-panel p{margin:8px 0;font-size:13px;line-height:1.5;color:#d6e1ed}
+.duel-daily,.duel-turn{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border:1px solid #6d654f;border-radius:8px;background:#29303a;color:#f8d893;font-size:12px}
+.duel-rivals,.duel-moves{display:grid;gap:8px;margin-top:10px}
+.duel-rivals button,.duel-moves button,.duel-result-actions button{min-width:0;border:1px solid #5b748d;border-radius:10px;background:#22384c;color:#f8f0df;text-align:left}
+.duel-rivals button{display:flex;align-items:center;gap:12px;padding:4px 12px}
+.duel-rivals button canvas{flex:none;width:70px;height:72px;background:radial-gradient(ellipse at 50% 72%,#32535c88,transparent 70%)}
+.duel-rivals button span,.duel-moves button{display:grid;gap:3px}
+.duel-rivals small,.duel-moves small,.duel-intent small,.duel-stage small,.duel-scores small{letter-spacing:0;color:#c8d6e4;font-size:11px}
+.duel-rivals em{font-size:11px;font-style:normal;color:#ffe0a7}
+.duel-turn{margin-top:8px}
+.duel-stage{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.duel-stage>div{display:grid;justify-items:center;min-width:0;padding:6px;background:radial-gradient(ellipse at 50% 66%,#3a535fa6,#162433 72%);border:1px solid #405366;border-radius:10px}
+.duel-stage>div>b{font-size:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.duel-stage canvas{width:auto;height:clamp(70px,17dvh,134px)}
+.duel-stage meter{width:90%;height:12px;accent-color:#ff8588}
+.duel-intent{display:grid;gap:3px;border-left:3px solid #f2bb76;padding:6px 9px;background:#44313c;color:#ffe6ba}
+.duel-intent[data-intent=guard],.duel-intent[data-intent=rest]{border-color:#84d9b2;background:#263c42}
+.duel-panel .duel-log{min-height:18px;font-size:12px;margin:6px 0;color:#f3ce98}
+.duel-moves{grid-template-columns:1fr 1fr;margin-top:5px}
+.duel-moves button{padding:8px;min-height:56px}
+.duel-moves button:disabled{opacity:.43;cursor:default}
+.duel-rivals button:hover,.duel-moves button:not(:disabled):hover,.duel-result-actions button:hover{border-color:#e1ba80;background:#314e60}
+.duel-result{margin:10px 0;padding:10px;border-radius:10px;background:#324146}
+.duel-result strong{font-size:22px;color:#ffda93}
+.duel-score-title{margin:12px 0 6px;font-size:14px}
+.duel-scores{list-style:none;margin:0;padding:0;display:grid;gap:5px}
+.duel-scores li{display:grid;grid-template-columns:24px 1fr auto;gap:7px;align-items:center;padding:7px 8px;background:#233549;border-radius:7px}
+.duel-scores li.me{outline:1px solid #f5c788}
+.duel-scores li>strong{color:#ffe3a7}
+.duel-result-actions{display:flex;gap:8px;margin-top:12px}
+.duel-result-actions button{padding:9px 11px}
+.survivor-lobby .intro-links #lobbyDuel{color:#ffe0a5;font-weight:800}

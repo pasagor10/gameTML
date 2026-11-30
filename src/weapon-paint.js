@@ -188,15 +188,89 @@ const GUNS = [
   }
 ];
 function trainingSword(c) {
-  blade(c, 38, 4.75, '#e8c89a', '#c49a64', '#8a6238');
-  fillPath(c, [[-8, -4], [8, -4], [8, -1], [-8, -1]], '#7a5636');wrap(c, 0, -1, 9, 2, '#5b4632', '#3a2a1c');
+  blade(c, 40, 5.1, '#fff3ce', '#d4bd91', '#8e775b', {tip:.72});
+  fillPath(c, [[-10,-6],[-6,-3],[6,-3],[10,-6],[9,0],[0,2],[-9,0]], '#b18849');
+  wrap(c, 0, -1, 9, 2.2, '#60413a', '#33212a');
+  diamond(c, 0, -4, 3.2, 4.8, '#8ed8d1', '#28656b');
 }
 
 // Bounds of each class's weapon in local units, used to size the cached bitmap.
-export const PAINT_BOUNDS = {novice: [-14, -44, 28, 58], knight: [-26, -70, 52, 94], mage: [-24, -98, 48, 120], gunner: [-24, -26, 76, 42]};
+export const PAINT_BOUNDS = {novice: [-14, -44, 28, 58], knight: [-26, -70, 52, 94], mage: [-24, -98, 48, 120], gunner: [-24, -26, 76, 42], archer: [-30,-65,60,88], assassin: [-28,-58,56,80], cleric: [-25,-92,50,115], drunkard: [-16,-50,62,74]};
 export function paintWeapon(c, job, tier) {
   if (job === 'knight') SWORDS[tier](c);
   else if (job === 'mage') STAFFS[tier](c);
   else if (job === 'gunner') GUNS[tier](c);
+  else if(['archer','assassin','cleric'].includes(job)) {
+    const colors=['#c7a576','#72c9f2','#b794f4','#ffd16a','#ed7888','#f6b5e8'],color=colors[Math.min(5,tier)];
+    c.save();c.lineJoin='round';c.lineCap='round';
+    if(job==='archer'){
+      c.strokeStyle='#302637';c.lineWidth=8;c.beginPath();c.moveTo(1,-57);c.bezierCurveTo(-34,-39,-34,-2,1,15);c.stroke();
+      c.strokeStyle=color;c.lineWidth=5;c.stroke();c.strokeStyle='#f9edcd';c.lineWidth=1.3;c.beginPath();c.moveTo(1,-57);c.lineTo(9,-20);c.lineTo(1,15);c.stroke();
+      fillPath(c,[[-8,-24],[7,-24],[7,-18],[-8,-18]],'#755036');
+      fillPath(c,[[0,-63],[7,-54],[-4,-50]],color);
+    }else if(job==='assassin'){
+      for(const sign of [-1,1]){c.save();c.translate(sign*9,-5);c.rotate(sign*.24);blade(c,39,5,color,'#f0ecff','#706080');wrap(c,0,-1,10,2,'#4c335a','#251c30');fillPath(c,[[-9,-5],[9,-5],[7,-1],[-7,-1]],'#d3ae69');c.restore();}
+    }else{
+      c.strokeStyle='#493441';c.lineWidth=8;c.beginPath();c.moveTo(0,12);c.lineTo(0,-66);c.stroke();c.strokeStyle='#d5b566';c.lineWidth=5;c.stroke();
+      fillPath(c,[[-6,-84],[6,-84],[6,-70],[18,-70],[18,-60],[6,-60],[6,-47],[-6,-47],[-6,-60],[-18,-60],[-18,-70],[-6,-70]],color);
+      fillPath(c,[[0,-74],[5,-65],[0,-56],[-5,-65]],'#fff7d1');
+    }c.restore();
+  }
+  else if (job === 'drunkard') beerMug(c, tier);
   else trainingSword(c);
+}
+
+// Drunkard: a glass beer mug held by its handle (the grip is the origin), foam heaped over the
+// rim. Higher tiers get coloured bands, a gold rim and, at Mythic, a glowing brew.
+function beerMug(c, tier) {
+  const band = ['#c7a576', '#72c9f2', '#b794f4', '#ffd16a', '#ed7888', '#f6b5e8'][Math.min(5, tier)];
+  c.save();c.scale(1.25, 1.25);c.lineJoin = 'round';c.lineCap = 'round';
+  // Handle: a thick C on the left that the hand wraps around.
+  c.strokeStyle = OUT;c.lineWidth = 7;c.beginPath();c.moveTo(6, -13);c.bezierCurveTo(-6, -14, -6, 6, 6, 5);c.stroke();
+  c.strokeStyle = '#e4f3f8';c.lineWidth = 4;c.stroke();
+  // Glass body and the beer inside.
+  fillPath(c, [[5, -20], [27, -20], [26, 9], [6, 9]], '#e9f6fb');
+  const beer = c.createLinearGradient(0, -18, 0, 8);beer.addColorStop(0, tier >= 5 ? '#ffe680' : '#ffcf4a');beer.addColorStop(1, tier >= 5 ? '#ff9ad6' : '#e98a16');
+  c.fillStyle = beer;c.fillRect(7.5, -16, 17, 23);
+  c.fillStyle = '#ffffff70';c.fillRect(9.5, -14, 2.5, 19);c.fillRect(21.5, -14, 1.2, 19);
+  c.fillStyle = '#fff6d0';for (const [x, y, r] of [[15, 2, 1.1], [18, -4, .9], [13, -8, .8], [20, 4, .7], [16, -12, .7]]) {c.beginPath();c.arc(x, y, r, 0, Math.PI * 2);c.fill();}
+  // Tier bands at the top and bottom of the glass.
+  if (tier >= 1) {fillPath(c, [[5.5, -4], [26.6, -4], [26.5, -1], [5.6, -1]], band, OUT, 1);}
+  fillPath(c, [[5, 6], [27, 6], [26.8, 10], [5.2, 10]], tier >= 3 ? '#ffd56a' : '#cfe4ec', OUT, 1.2);
+  // Foam: puffy blobs over the rim with a drip down the front.
+  c.fillStyle = '#fffdf2';c.strokeStyle = OUT;c.lineWidth = 1.5;
+  c.beginPath();c.moveTo(3.5, -18);
+  for (const [x, y] of [[8, -27], [14, -29], [20, -28.5], [26, -26]]) c.quadraticCurveTo(x - 3, y - 4, x, y);
+  c.quadraticCurveTo(31, -23, 28.5, -18);c.quadraticCurveTo(29.5, -12, 27, -10);c.quadraticCurveTo(25, -13, 25, -16);c.lineTo(3.5, -16);c.closePath();c.fill();c.stroke();
+  c.fillStyle = '#e8e0c4';c.beginPath();c.ellipse(16, -18.5, 10, 1.6, 0, 0, Math.PI * 2);c.fill();
+  c.fillStyle = '#ffffff';for (const [x, y] of [[9, -24], [17, -26], [24, -23]]) {c.beginPath();c.arc(x, y, 1.6, 0, Math.PI * 2);c.fill();}
+  if (tier >= 4) {c.fillStyle = band;for (const [x, y] of [[12, -31], [22, -32]]) {c.beginPath();c.arc(x, y, 1.6, 0, Math.PI * 2);c.fill();}}
+  c.restore();
+}
+
+// Decorative details share the same cached canvas as the weapon and stay in its grip space.
+export const RELIC_ANCHOR = {knight:[0,-23],mage:[0,-69],gunner:[28,-7],archer:[-18,-23],
+  assassin:[0,-28],cleric:[0,-65],drunkard:[20,-12]};
+export function paintRelic(c, job, tier, {color, glow, dark}) {
+  if (tier < 2 || !RELIC_ANCHOR[job]) return;
+  const [x,y] = RELIC_ANCHOR[job], radius = tier >= 9 ? 7.2 : tier >= 5 ? 5.5 : 3.25;
+  c.save();c.translate(x,y);
+  if (tier >= 4) {
+    const span = radius + (tier >= 10 ? 10 : 7);
+    for (const side of [-1,1]) {
+      c.save();c.scale(side,1);
+      fillPath(c, [[2,4],[span,-5],[span-3,4],[5,9]], lin(c,3,7,span,-5,[dark,color,'#f7e9c6']), OUT, 1.05);
+      fillPath(c, [[5,5],[span-3,-2],[span-5,5]], glow, null);
+      c.restore();
+    }
+  }
+  if (tier >= 7) {
+    c.strokeStyle = glow;c.lineWidth = 1.2;
+    for (let i=0;i<3;i++) {
+      const angle = Math.PI*2*i/3;
+      c.beginPath();c.ellipse(0,0,radius+5,radius+6,0,angle,angle+1.25);c.stroke();
+    }
+  }
+  diamond(c, 0, 0, radius, radius*1.25, glow, dark);
+  c.restore();
 }

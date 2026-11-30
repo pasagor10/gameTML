@@ -45,3 +45,45 @@ test('the relay speaks WebSocket',async()=>{
   b.send(JSON.stringify({t:'join',code}));await until(b,'party');b.send(JSON.stringify({t:'state',s:{name:'Bee',stage:3}}));
   const m=await until(a,'state');assert.equal(m.s.name,'Bee');a.close();b.close();await new Promise(f=>setTimeout(f,50));
   assert.equal(hub.parties.size,0);server.close();});
+
+const on=(hub,c,name,now=1000,extra={})=>hub.message(c,{t:'state',s:{name,job:'mage',lv:20,stage:5,...extra}},now);
+test('online list shows only players at the screen, searchable by name, without ips or codes',()=>{
+  const hub=new PartyHub(rng),me=client(hub),a=client(hub),b=client(hub),away=client(hub),ghost=client(hub);
+  on(hub,me,'Me');on(hub,a,'Aomsin',1000,{meadow:true});on(hub,b,'Bee');on(hub,away,'Afk',1000,{away:true});
+  hub.message(me,{t:'who'},2000);const all=me.box.at(-1);assert.equal(all.t,'who');assert.deepEqual(all.list.map(x=>x.name).sort(),['Aomsin','Bee'],'away, stateless and self are hidden');
+  assert.deepEqual(Object.keys(all.list[0]).sort(),['full','hard','id','job','lv','mate','meadow','name','raid','stage','town']);
+  assert.equal(all.list.find(x=>x.name==='Aomsin').meadow,true);
+  hub.message(me,{t:'who',q:'aom'},2500);assert.equal(me.box.at(-1).why,'rate','searches are rate limited');
+  hub.message(me,{t:'who',q:'aom'},3100);assert.deepEqual(me.box.at(-1).list.map(x=>x.name),['Aomsin']);
+  hub.message(me,{t:'who'},60000);assert.equal(me.box.at(-1).list.length,0,'stale players drop off');
+  hub.message(ghost,{t:'who'},2000);assert.equal(ghost.box.at(-1).t,'whoError');});
+
+test('invites create a party, the invited player accepts and joins without seeing the code',()=>{
+  const hub=new PartyHub(rng),a=client(hub),b=client(hub),c=client(hub);on(hub,a,'A');on(hub,b,'B');on(hub,c,'C');
+  hub.message(a,{t:'invite',to:b.id},1500);assert.ok(a.code,'inviting without a party makes one');
+  const inv=b.box.at(-1);assert.equal(inv.t,'invite');assert.equal(inv.name,'A');assert.equal(inv.from,a.id);assert.equal(JSON.stringify(inv).includes(a.code),false,'code not revealed');
+  assert.equal(a.box.at(-1).t,'invited');
+  hub.message(b,{t:'inviteReply',from:a.id,ok:true},2000);assert.equal(b.code,a.code);assert.equal(b.box.at(-1).t,'party');assert.ok(a.box.some(m=>m.t==='state'&&m.id===b.id),'host sees the new member');
+  hub.message(c,{t:'inviteReply',from:a.id,ok:true},2000);assert.equal(c.code,null,'cannot join uninvited');
+  hub.message(a,{t:'invite',to:b.id},2500);assert.equal(a.box.at(-1).why,'already');
+  hub.message(a,{t:'invite',to:c.id},3000);hub.message(c,{t:'inviteReply',from:a.id,ok:false},3100);assert.equal(a.box.at(-1).t,'inviteDeclined');
+  hub.message(a,{t:'invite',to:c.id},3200);assert.equal(a.box.at(-1).why,'rate','same target waits 30s');
+  hub.message(a,{t:'invite',to:c.id},40000);hub.message(c,{t:'inviteReply',from:a.id,ok:true},40000+61000);assert.equal(c.box.at(-1).why,'expired');});
+
+test('invites are rate limited and respect full parties and offline targets',()=>{
+  const hub=new PartyHub(rng),a=client(hub),xs=Array.from({length:6},()=>client(hub));on(hub,a,'A');xs.forEach((x,i)=>on(hub,x,'X'+i));
+  for(const x of xs)hub.message(a,{t:'invite',to:x.id},1000);assert.equal(a.box.filter(m=>m.t==='invited').length,3,'burst of 3');assert.equal(a.box.at(-1).why,'rate');
+  const away=client(hub);on(hub,away,'Z',1000,{away:true});hub.message(a,{t:'invite',to:away.id},90000);assert.equal(a.box.at(-1).why,'offline');
+  hub.message(a,{t:'invite',to:9999},90000);assert.equal(a.box.at(-1).why,'offline');
+  const h=new PartyHub(rng),host=client(h),m=Array.from({length:4},()=>client(h));on(h,host,'H');m.forEach((x,i)=>on(h,x,'M'+i));
+  for(let i=0;i<3;i++){h.message(host,{t:'invite',to:m[i].id},1000+i*20000);h.message(m[i],{t:'inviteReply',from:host.id,ok:true},1000+i*20000);}
+  on(h,host,'H',79000);on(h,m[3],'M3',79000);h.message(host,{t:'invite',to:m[3].id},80000);assert.equal(host.box.at(-1).why,'full');});
+
+test('the client lists online players and answers invites',()=>{
+  const sent=[];class Sock{constructor(){this.readyState=1;}send(x){sent.push(JSON.parse(x));}close(){}}
+  let t=1000;const p=new PartyLink({url:'ws://x/ws',Socket:Sock,store:null,now:()=>t});p.open();
+  assert.ok(p.who(' Bee '));assert.deepEqual(sent.at(-1),{t:'who',q:'Bee'});p.handle({t:'who',list:[{id:3,name:'Bee',lv:9}]});assert.equal(p.online[0].name,'Bee');
+  p.invite(3);assert.deepEqual(sent.at(-1),{t:'invite',to:3});p.handle({t:'inviteError',why:'rate'});assert.match(p.inviteNote,/ถี่/);
+  let got=null;p.oninvite=m=>{got=m;};p.handle({t:'invite',from:3,name:'Bee',job:'gunner',lv:9,size:1,ttl:60000});assert.equal(got.name,'Bee');assert.equal(p.pendingInvites().length,1);
+  t+=61000;assert.equal(p.pendingInvites().length,0,'invites expire');p.handle({t:'invite',from:3,name:'Bee',ttl:60000});
+  p.answer(3,true);assert.deepEqual(sent.at(-1),{t:'inviteReply',from:3,ok:true});assert.equal(p.invites.length,0);});

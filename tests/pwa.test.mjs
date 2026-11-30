@@ -74,8 +74,8 @@ test("service worker keeps live game and account traffic out of its cache", asyn
   await work;
   assert.deepEqual(Array.from(saved), [
     "/offline.html",
-    "/assets/brand/icon-192.png?v=toon2",
-    "/assets/brand/icon-512.png?v=toon2",
+    "/assets/brand/frontier-192.png",
+    "/assets/brand/frontier-512.png",
   ]);
   listeners.activate({ waitUntil: (p) => (work = p) });
   await work;

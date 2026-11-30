@@ -561,6 +561,83 @@
     "sash": {
       "file": "sash.svg",
       "frame": "torso"
+    },
+    "hair-front-side": {
+      "file": "hair-front-side.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-back-side": {
+      "file": "hair-back-side.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-front-bob": {
+      "file": "hair-front-bob.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-back-bob": {
+      "file": "hair-back-bob.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-front-curls": {
+      "file": "hair-front-curls.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-back-curls": {
+      "file": "hair-back-curls.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-front-buns": {
+      "file": "hair-front-buns.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-back-buns": {
+      "file": "hair-back-buns.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hood-bear-front": {
+      "file": "hood-bear-front.svg",
+      "frame": "head"
+    },
+    "hood-bear-back": {
+      "file": "hood-bear-back.svg",
+      "frame": "head"
+    },
+    "hood-rabbit-front": {
+      "file": "hood-rabbit-front.svg",
+      "frame": "head"
+    },
+    "hood-rabbit-back": {
+      "file": "hood-rabbit-back.svg",
+      "frame": "head"
+    },
+    "hood-fox-front": {
+      "file": "hood-fox-front.svg",
+      "frame": "head"
+    },
+    "hood-fox-back": {
+      "file": "hood-fox-back.svg",
+      "frame": "head"
+    },
+    "trailcoat": {
+      "file": "trailcoat.svg",
+      "frame": "torso",
+      "tint": "cloth"
+    },
+    "trailcoat-trim": {
+      "file": "trailcoat-trim.svg",
+      "frame": "torso"
+    },
+    "trailcoat-back": {
+      "file": "trailcoat-back.svg",
+      "frame": "torso"
     }
   },
   "parts": [
@@ -663,6 +740,18 @@
         "back": "hood-knight-back",
         "front": "hood-knight-front",
         "trim": "hood-knight-trim"
+      },
+      "bear": {
+        "front": "hood-bear-front",
+        "back": "hood-bear-back"
+      },
+      "rabbit": {
+        "front": "hood-rabbit-front",
+        "back": "hood-rabbit-back"
+      },
+      "fox": {
+        "front": "hood-fox-front",
+        "back": "hood-fox-back"
       }
     },
     "eyes": {
@@ -755,6 +844,22 @@
         "shine": "hair-front-pony-shine",
         "shade": "hair-front-pony-shade",
         "backShine": "hair-back-pony-shine"
+      },
+      "side": {
+        "front": "hair-front-side",
+        "back": "hair-back-side"
+      },
+      "bob": {
+        "front": "hair-front-bob",
+        "back": "hair-back-bob"
+      },
+      "curls": {
+        "front": "hair-front-curls",
+        "back": "hair-back-curls"
+      },
+      "buns": {
+        "front": "hair-front-buns",
+        "back": "hair-back-buns"
       }
     },
     "outfit": {
@@ -843,6 +948,19 @@
         "pants": "#31273e",
         "cloth": "#5e456f",
         "belt": false
+      },
+      "trailcoat": {
+        "headwear": "hair",
+        "torso": [
+          "trailcoat",
+          "trailcoat-trim"
+        ],
+        "pants": "#243249",
+        "belt": false,
+        "torsoBack": [
+          "trailcoat",
+          "trailcoat-back"
+        ]
       }
     }
   },
