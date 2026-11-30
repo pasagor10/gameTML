@@ -1,8 +1,8 @@
 import {explorationZoom} from './arena.js';
 // Shared refuge layout. No combat or rewards run while a hero is in town.
 export function townCamera(player,width,height) {
- // Show a good part of the town at once (about 1300×860 world units at most).
- const z=explorationZoom(width,height,1300,860,.5);
+ // Show a good part of the town at once (about 1700×1120 world units at most).
+ const z=explorationZoom(width,height,1700,1120,.45);
  const halfWidth=width/(2*z),halfHeight=height/(2*z);
  const span=(value,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,value));
  return {
@@ -42,6 +42,8 @@ export function constrainTown(point,radius=18){
  if(d<fountain.radius+radius){const a=d?Math.atan2(dy,dx):Math.PI/2;x=fountain.x+Math.cos(a)*(fountain.radius+radius);y=fountain.y+Math.sin(a)*(fountain.radius+radius);}
  return{x,y};
 }
+// The person under a click or tap: their body and name label count, not just their feet.
+export function townNPCAt({x,y}){let best=null,bd=Infinity;for(const n of TOWN_NPCS){if(n.service==='exit')continue;if(Math.abs(x-n.x)<48&&y>n.y-110&&y<n.y+24){const d=Math.abs(x-n.x)+Math.abs(y-n.y+40);if(d<bd){best=n;bd=d;}}}return best;}
 export function nearestTownNPC(p,range=115){let best=null,distance=range;for(const n of TOWN_NPCS){const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<distance){best=n;distance=d;}}return best;}
 function clearTownSegment(a,b){
  const distance=Math.hypot(b.x-a.x,b.y-a.y),steps=Math.max(1,Math.ceil(distance/16));
