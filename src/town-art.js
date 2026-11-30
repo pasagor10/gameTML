@@ -202,3 +202,5 @@ function spire(c,time){const {x,y}=TOWN_FOUNTAIN,bob=Math.sin(time*1.6)*8,cy=y-1
  poly(c,[[x,cy-110],[x+40,cy-20],[x+22,cy+60],[x,cy+80],[x-24,cy+56],[x-38,cy-24]],'#4cc3ea','#1f7fb0',4);
  poly(c,[[x,cy-110],[x+6,cy+10],[x-24,cy+56],[x-38,cy-24]],'#bff6ff');poly(c,[[x,cy-110],[x+40,cy-20],[x+6,cy+10]],'#86e6fb');
  for(let i=0;i<6;i++){const a=time*.9+i/6*TAU;oval(c,x+Math.cos(a)*90,cy+30+Math.sin(a)*26,4,4,'#e9fdffcc');}}
+// Shared with the meadow outside the gate so both islands read as one world.
+export {C as PALETTE,rnd,oval,poly,rr,line,glow,sprite,text,tree,crystalTip,lampPost};

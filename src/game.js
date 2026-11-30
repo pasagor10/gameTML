@@ -1,4 +1,4 @@
-import {drawMeadow} from './meadow-art.js';
+import {drawMeadow,meadowProps,drawMeadowProp} from './meadow-art.js';
 import{MEADOW_ENTRY,MEADOW_GATE,MEADOW_HABITATS,MEADOW_NAME,atMeadowGate}from'./meadow.js';
 import {openDuelArena} from './duel-ui.js';
 import{installPlayInsights,reportClientIssue}from'./play-insights.js';
@@ -710,29 +710,15 @@ poly([[g.x,y-h],[g.x+w,y],[g.x,y+h*.9],[g.x-w,y]],fill,rim);poly([[g.x,y-h],[g.x
 if(g.gold){for(let i=0;i<3;i++){const a=t*3+i*2.1,r=w*2;ctx.save();ctx.globalAlpha=.6+.4*Math.sin(t*8+i);ellipse(g.x+Math.cos(a)*r,y+Math.sin(a)*r*.6,2.2,2.2,'#fffbe0');ctx.restore();}}}
 function drawMeadowLandmarks(){
  ctx.save();
- const route=[MEADOW_GATE,MEADOW_ENTRY,...MEADOW_HABITATS];
- ctx.beginPath();
- ctx.moveTo(route[0].x,route[0].y);
- for(let i=1;i<route.length-1;i++){
-  const mark=route[i],next=route[i+1];
-  ctx.quadraticCurveTo(mark.x,mark.y,(mark.x+next.x)/2,(mark.y+next.y)/2);
- }
- ctx.lineTo(route.at(-1).x,route.at(-1).y);
- ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=48;ctx.strokeStyle='#86704e';ctx.stroke();
- ctx.lineWidth=39;ctx.strokeStyle='#d6ba79';ctx.stroke();
- ctx.lineWidth=32;ctx.strokeStyle='#e2c98d';ctx.stroke();
  const sign=(x,y,name,detail)=>{
   ctx.font='bold 18px "Chakra Petch",sans-serif';
   const width=Math.max(150,ctx.measureText(name).width+32);
+  ctx.fillStyle='#1c2c4a33';ctx.beginPath();ctx.ellipse(x,y+4,width*.45,8,0,0,Math.PI*2);ctx.fill();
   ctx.beginPath();ctx.roundRect(x-width/2,y-42,width,42,9);
-  ctx.fillStyle='#36281d';ctx.fill();ctx.strokeStyle='#f1cb7a';ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle='#36281dee';ctx.fill();ctx.strokeStyle='#f1cb7a';ctx.lineWidth=2;ctx.stroke();
   ctx.fillStyle='#fff4cf';ctx.textAlign='center';ctx.fillText(name,x,y-24);
   ctx.font='14px "Noto Sans Thai",sans-serif';ctx.fillText(detail,x,y-8);
  };
- const {x,y}=MEADOW_GATE;
- ctx.lineWidth=21;ctx.strokeStyle='#667773';ctx.beginPath();ctx.arc(x,y-20,50,Math.PI,0);ctx.lineTo(x+50,y+12);ctx.moveTo(x-50,y-20);ctx.lineTo(x-50,y+12);ctx.stroke();
- ctx.lineWidth=4;ctx.strokeStyle='#c5c9a8';ctx.stroke();
- sign(x,y-65,'ประตูเมืองลูมินา','เดินเข้าประตูเพื่อกลับเมือง');
  for(const mark of MEADOW_HABITATS)sign(mark.x,mark.y+112,mark.name,`ระดับแนะนำ ${mark.levels}`);
  ctx.restore();
 }
@@ -808,8 +794,11 @@ renderEnemies.length=0;
 const left=camera.x-w/(2*zoom)-170,right=camera.x+w/(2*zoom)+170,top=camera.y-(h/2+35)/zoom-170,bottom=camera.y+(h/2-35)/zoom+170;
 for(const enemy of run.enemies)if(enemy.x>=left&&enemy.x<=right&&enemy.y>=top&&enemy.y<=bottom)renderEnemies.push(enemy);
 renderEnemies.sort((a,b)=>a.y-b.y);let drawnHero=false;
-for(const enemy of renderEnemies){if(!drawnHero&&enemy.y>run.p.y){hero(run.p.x,run.p.y);drawnHero=true;}monster(enemy);}
-if(!drawnHero)hero(run.p.x,run.p.y);
+// Meadow trees, pillars and the gate sort with the actors; one standing in front of the hero turns see-through.
+const props=run.mode==='meadow'?meadowProps(left,right,top,bottom):[];let pi=0;
+const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];drawMeadowProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
+for(const enemy of renderEnemies){if(!drawnHero&&enemy.y>run.p.y){propsTo(run.p.y);hero(run.p.x,run.p.y);drawnHero=true;}propsTo(enemy.y);monster(enemy);}
+if(!drawnHero){propsTo(run.p.y);hero(run.p.x,run.p.y);}propsTo(Infinity);
 {const rb=run.raid&&run.enemies.find(e=>e.raid);if(rb){const list=run.raid.raiders.filter(x=>x.x!==undefined).slice(0,30);list.forEach((x,i)=>{const px=x.x,py=x.y;drawHero(ctx,px,py,{job:x.job,appearance:x.appearance,look:x.look,tier:x.tier,plus:x.plus|0,armor:x.armor,helmet:x.helmet,time:run.t+i*.7,moving:x.moving,attacking:!!x.atk,facing:x.face,direction:x.direction||'se'});ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#10203a';const tag=`${x.name} Lv.${x.lv}`;ctx.strokeText(tag,px,py-120);ctx.fillStyle='#bff0ff';ctx.fillText(tag,px,py-120);});}}
 for(const m of party.list()){if(!allyHere(m))continue;const s=m.s,a=m.ally||{},sw=a.swing>0;drawHero(ctx,m.x,m.y,{job:s.job,appearance:s.app,look:s.look,tier:s.tier,plus:s.plus|0,armor:s.armor,helmet:s.helmet,time:run.t+m.id*.9,moving:s.mv,attacking:s.atk||sw,facing:sw?a.face:s.face,direction:s.dir});const label=`${s.name} Lv.${s.lv}`;ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.lineWidth=3.5;ctx.strokeStyle='#0c2a18';ctx.strokeText(label,m.x,m.y-124);ctx.fillStyle='#8dffb0';ctx.fillText(label,m.x,m.y-124);ctx.fillStyle='#0c2a18';ctx.fillRect(m.x-24,m.y-118,48,6);ctx.fillStyle=s.hp>.35?'#5ce07a':'#ff5a5a';ctx.fillRect(m.x-23,m.y-117,46*s.hp,4);}
 if(run.petPos&&run.pet()){ctx.save();ctx.translate(run.petPos.x,run.petPos.y);ctx.scale(1.8,1.8);drawToonPet(ctx,run.petId,run.t,run.petPos.moving,run.petPos.face);if(run.petPos.bite>0){const k=run.petPos.bite/.15;ctx.globalAlpha=k;ctx.strokeStyle='#fff6c8';ctx.lineWidth=3;for(const o of [-5,0,5]){ctx.beginPath();ctx.arc(run.petPos.face*22,-14+o,11,-.9,.9);ctx.stroke();}ctx.globalAlpha=1;}ctx.restore();}
