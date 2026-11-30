@@ -1,6 +1,7 @@
 // Green Meadow: a floating island in the same sky as Lumina. The walkable area is ARENA_POLYGON
 // (unchanged); everything here is decoration. Flat ground is cached in chunks, tall things are
 // props that the game sorts by foot y together with the hero and monsters.
+import {MEADOW_FOREST_GATE} from './twilight.js';
 import {ARENA_POLYGON} from './arena.js';
 import {MEADOW_GATE,MEADOW_ENTRY,MEADOW_HABITATS} from './meadow.js';
 import {PALETTE as C,rnd,oval,poly,rr,line,glow,sprite,text,tree,crystalTip} from './town-art.js';
@@ -35,7 +36,7 @@ function rimPath(c,grow,dy=0){c.beginPath();const n=RIM.length,pts=RIM.map((_,i)
 function smooth(c,pts){c.beginPath();c.moveTo(...pts[0]);for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];c.quadraticCurveTo(pts[i][0],pts[i][1],...m);}c.lineTo(...pts.at(-1));}
 // Dirt roads: a main road from the gate through the habitats by level, and side roads to the others.
 const at=id=>H[id]?[H[id].x,H[id].y]:null;
-const ROUTES=[[[GATE.x,GATE.y],[MEADOW_ENTRY.x,MEADOW_ENTRY.y],at('slime'),at('runner'),at('bramble'),at('brute')],
+const ROUTES=[[[GATE.x,GATE.y],[MEADOW_ENTRY.x,MEADOW_ENTRY.y],at('slime'),at('runner'),at('bramble'),at('brute'),[MEADOW_FOREST_GATE.x,MEADOW_FOREST_GATE.y]],
  [at('slime'),[-820,360],at('west-slime')],[at('runner'),[-290,-210],at('north-bramble')]].map(r=>r.filter(Boolean)).filter(r=>r.length>1);
 function sampleCurve(pts,step=24){const out=[];const quad=(a,b,c,t)=>[(1-t)**2*a[0]+2*(1-t)*t*b[0]+t*t*c[0],(1-t)**2*a[1]+2*(1-t)*t*b[1]+t*t*c[1]];
  let from=pts[0];for(let i=1;i<pts.length-1;i++){const to=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2],n=Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/step);for(let k=0;k<n;k++)out.push(quad(from,pts[i],to,k/n));from=to;}
@@ -144,11 +145,6 @@ function blades(c,x,y,t){c.save();c.translate(x,y-160);c.rotate(t*.6);for(let i=
 function hay(c){oval(c,0,4,46,13,'#1c2c4a33');c.fillStyle='#e8c25a';c.beginPath();c.ellipse(0,-22,44,30,0,Math.PI,0);c.lineTo(44,0);c.lineTo(-44,0);c.closePath();c.fill();c.strokeStyle='#a9852e';c.lineWidth=2;c.stroke();for(let i=-3;i<=3;i++)line(c,i*11,-2,i*9,-44+Math.abs(i)*4,'#c99f3e',2);}
 function scarecrow(c){oval(c,0,4,26,8,'#1c2c4a33');rr(c,-4,-110,8,114,3,C.wood,C.woodDark,2);rr(c,-46,-86,92,8,3,C.wood,C.woodDark,2);poly(c,[[-30,-88],[30,-88],[22,-40],[-22,-40]],'#5b8fd9','#2f5aa0',2);
  oval(c,0,-112,18,18,'#f0d9a8');poly(c,[[-30,-120],[30,-120],[0,-150]],'#d9b45a','#9a7a2e',2);oval(c,-6,-112,2.5,2.5,'#333');oval(c,6,-112,2.5,2.5,'#333');for(const s of[-1,1])line(c,s*46,-82,s*54,-72,'#e8c25a',3);}
-function gateArt(c){oval(c,0,8,150,26,'#1c2c4a33');
- for(const s of[-1,1]){const x=s*98;rr(c,x-26,-172,52,178,6,C.stone,C.stoneDark,3);for(let y=-150;y<0;y+=34)line(c,x-22,y,x+22,y,C.stoneShade,2);rr(c,x-32,-182,64,16,4,C.stoneShade,C.stoneDark,2);
-  poly(c,[[x-36,-182],[x+36,-182],[x,-262]],C.roof,C.roofDark,3);crystalTip(c,x,-264,.6);}
- c.beginPath();c.moveTo(-72,-120);c.quadraticCurveTo(0,-220,72,-120);c.lineCap='butt';c.strokeStyle=C.stoneDark;c.lineWidth=28;c.stroke();c.strokeStyle=C.stone;c.lineWidth=22;c.stroke();
- rr(c,-72,-226,144,32,8,C.gold,C.goldDark,3);text(c,'กลับเมืองลูมินา',0,-210,15,'#5a3b10');}
 function signpost(c){oval(c,0,4,22,7,'#1c2c4a33');rr(c,-4,-92,8,96,3,C.wood,C.woodDark,2);
  for(const[y,dir,label]of[[-84,1,'ทุ่งดอกไม้'],[-58,-1,'เมือง'],[-32,1,'สระสไลม์']]){c.save();c.translate(0,y);c.scale(dir,1);poly(c,[[4,-10],[76,-10],[90,0],[76,10],[4,10]],'#c49a6c',C.woodDark,2);c.restore();c.font='bold 12px "Noto Sans Thai",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#4a2f18';c.fillText(label,dir*46,y);}}
 
@@ -174,9 +170,7 @@ function buildProps(){const list=[];
  add(list,MILL.x,MILL.y,150,240,millTower,(c,t)=>blades(c,MILL.x,MILL.y,t));
  for(const[dx,dy]of[[230,-60],[260,40],[-60,170]])add(list,FARM.x+dx,FARM.y+dy,100,70,hay);
  add(list,FARM.x+40,FARM.y-10,120,160,scarecrow);
- // The way home, and a signpost at the entrance.
- add(list,GATE.x,GATE.y+30,330,290,gateArt,(c,t)=>{c.save();c.globalAlpha=.35+.15*Math.sin(t*2.4);c.fillStyle='#bdf4ff';c.beginPath();c.ellipse(GATE.x,GATE.y-60,62,84,0,0,TAU);c.fill();c.restore();
-  for(let i=0;i<5;i++){const q=(t*.5+i/5)%1;oval(c,GATE.x-40+i*20,GATE.y-10-q*120,3,3,`rgba(255,255,255,${1-q})`);}});
+ // A signpost marks the trail just inside the gate.
  add(list,MEADOW_ENTRY.x+90,MEADOW_ENTRY.y-30,200,110,signpost);
  return list.sort((a,b)=>a.y-b.y);}
 

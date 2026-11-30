@@ -1,8 +1,8 @@
 import {explorationZoom} from './arena.js';
 // Shared refuge layout. No combat or rewards run while a hero is in town.
 export function townCamera(player,width,height) {
- // Show a good part of the town at once (about 1700×1120 world units at most).
- const z=explorationZoom(width,height,1700,1120,.45);
+ // Show a good part of the town at once (about 2050×1340 world units at most).
+ const z=explorationZoom(width,height,2050,1340,.40);
  const halfWidth=width/(2*z),halfHeight=height/(2*z);
  const span=(value,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,value));
  return {

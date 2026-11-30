@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {Run} from '../src/model.js';
 import {isInArena} from '../src/arena.js';
 import {QUEST_STEPS} from '../src/quests.js';
-import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HUNT_TARGET, atMeadowGate} from '../src/meadow.js';
+import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HUNT_TARGET, MEADOW_HABITATS, MEADOW_RESPAWN_SECONDS, atMeadowGate} from '../src/meadow.js';
 import {atTownGate, GATE_RETURN, HOME_START} from '../src/safe-town.js';
 
 test('the Lanna quest requires meeting the guard, hunting, and reporting back', () => {
@@ -18,7 +18,7 @@ test('the Lanna quest requires meeting the guard, hunting, and reporting back', 
   assert.equal(saved.meadowKills, MEADOW_HUNT_TARGET);
   assert.equal(saved.enterTown(GATE_RETURN), true);
   assert.equal(saved.progressQuest({type:'talk',npc:'guard'}), true);
-  assert.equal(saved.questStep, QUEST_STEPS.length);
+  assert.equal(QUEST_STEPS[saved.questStep].id, 'forest-hunt');
 });
 
 test('v4, v5 and v6 heroes wake at home with gear, pets and highest clear intact', () => {
@@ -65,16 +65,22 @@ test('meadow residents hold habitat positions, respawn, and restore at the saved
   const run = new Run(() => .5);
   run.enterMeadow();
   const group = run.enemies.filter(enemy => enemy.habitat==='slime');
-  assert.equal(group.length, 2);
-  for (const enemy of group) run.hit(enemy, enemy.hp + 1);
+  const population = MEADOW_HABITATS.reduce((total,habitat) => total+habitat.count,0);
+  assert.equal(group.length, 8);
+  assert.equal(run.enemies.length, 44);
+  assert.ok(run.enemies.every(enemy=>Math.hypot(enemy.x-run.p.x,enemy.y-run.p.y)>enemy.aggro));
+  run.hit(group[0], group[0].hp + 1);
   run.update(.05);
-  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 2);
+  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 7);
+  for(let elapsed=0;elapsed<MEADOW_RESPAWN_SECONDS+1.2;elapsed+=.05) run.update(.05);
+  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 8);
+  assert.equal(run.enemies.filter(enemy=>enemy.hp>0).length,population);
   Object.assign(run.p, {x:20,y:100});
   const restored = Run.restore(run.serialize());
   assert.equal(restored.mode, 'meadow');
   assert.equal(restored.p.x, 20);
   assert.equal(restored.p.y, 100);
-  assert.equal(restored.enemies.length, 8);
+  assert.equal(restored.enemies.length, population);
 });
 
 test('the city camera follows the hero and limits the map in view on wide screens', async () => {
@@ -89,4 +95,101 @@ test('the city camera follows the hero and limits the map in view on wide screen
     if (width>=1280) assert.ok(width/home.z>=1100);
     assert.ok(home.y-market.y>300);
   }
+});
+
+test('meadow monsters patrol their own habitats while the southern entrance stays clear', () => {
+  const run = new Run(() => .5);
+  run.enterMeadow();
+  const resident = run.enemies.find(enemy=>enemy.habitat==='slime');
+  const start = {...resident.home};
+  for(let i=0;i<120;i++)run.update(.05);
+  assert.ok(Math.hypot(resident.x-start.x,resident.y-start.y)>20);
+  assert.ok(Math.hypot(resident.x-start.x,resident.y-start.y)<65);
+  assert.ok(isInArena(resident,resident.r));
+  assert.equal(run.p.hp,run.maxHp);
+  Object.assign(resident,{x:start.x+390,y:start.y});
+  run.update(.05);
+  assert.equal(resident.returning,true);
+  assert.ok(resident.x<start.x+390);
+});
+
+test('twilight gate checks level, keeps forest progress on reload, and returns near the meadow gate',async()=>{
+  const {FOREST_HUNT_TARGET,FOREST_LEVEL,FOREST_MEADOW_GATE,MEADOW_FOREST_GATE,MEADOW_FOREST_RETURN}=await import('../src/twilight.js');
+  const run=new Run(()=>.5,{job:'knight'});
+  run.enterMeadow();
+  run.questStep=QUEST_STEPS.findIndex(step=>step.id==='forest-hunt');
+  run.level=FOREST_LEVEL-1;
+  assert.ok(isInArena(MEADOW_FOREST_GATE,20));
+  assert.ok(isInArena(FOREST_MEADOW_GATE,20));
+  Object.assign(run.p,MEADOW_FOREST_GATE);
+  assert.equal(run.crossOutdoorGate(),'locked');
+  run.level=FOREST_LEVEL;
+  assert.equal(run.crossOutdoorGate(),'forest');
+  assert.equal(run.stage,11);
+  assert.equal(run.enemies.length,36);
+  for(const enemy of run.enemies.slice(0,FOREST_HUNT_TARGET))run.hit(enemy,enemy.hp+1);
+  assert.equal(QUEST_STEPS[run.questStep].id,'valley-hunt');
+  assert.equal(run.meadowKills,0);
+  const restored=Run.restore(run.serialize(),()=>.5);
+  assert.equal(restored.outdoorRegion,'forest');
+  assert.equal(restored.forestKills,FOREST_HUNT_TARGET);
+  assert.equal(QUEST_STEPS[restored.questStep].id,'valley-hunt');
+  Object.assign(restored.p,FOREST_MEADOW_GATE);
+  assert.equal(restored.crossOutdoorGate(),'meadow');
+  assert.deepEqual({x:restored.p.x,y:restored.p.y},MEADOW_FOREST_RETURN);
+  assert.equal(restored.crossOutdoorGate(),null);
+});
+
+test('twilight landmarks heal on cooldown and the temple guardian pays out once',async()=>{
+  const {FOREST_LANDMARKS,FOREST_SPRING_COOLDOWN}=await import('../src/twilight.js');
+  const [spring,ruins]=FOREST_LANDMARKS;
+  const run=new Run(()=>.5,{job:'knight'});
+  run.enterOutdoor('forest',spring);
+  assert.equal(run.nearFieldMark().id,spring.id);
+  run.p.hp=25;
+  assert.equal(run.interactField().id,spring.id);
+  assert.equal(run.p.hp,run.maxHp);
+  assert.equal(run.interactField().remaining,FOREST_SPRING_COOLDOWN);
+  const resumed=Run.restore(run.serialize(),()=>.5);
+  assert.equal(resumed.interactField().remaining,FOREST_SPRING_COOLDOWN);
+  resumed.t+=FOREST_SPRING_COOLDOWN;
+  resumed.p.hp=10;
+  assert.equal(resumed.interactField().id,spring.id);
+  Object.assign(resumed.p,{x:ruins.x,y:ruins.y});
+  assert.equal(resumed.interactField().id,ruins.id);
+  assert.equal(resumed.interactField(),null);
+  const guardian=resumed.enemies.find(enemy=>enemy.forestGuardian);
+  const luck=resumed.supplies.luck;
+  resumed.hit(guardian,guardian.hp+1);
+  assert.equal(resumed.supplies.luck,luck+1);
+  assert.equal(resumed.fieldClaims[ruins.id],true);
+  resumed.hit(guardian,guardian.hp+1);
+  assert.equal(resumed.supplies.luck,luck+1);
+  const cleared=Run.restore(resumed.serialize(),()=>.5);
+  assert.equal(cleared.interactField(),null);
+});
+
+test('the bone valley route opens at level 21 and resumes with its own hunt and population',async()=>{
+  const {VALLEY,VALLEY_LEVEL,VALLEY_HUNT_TARGET,FOREST_VALLEY_GATE,FOREST_VALLEY_RETURN,VALLEY_FOREST_GATE}=await import('../src/bone-valley.js');
+  const run=new Run(()=>.5,{job:'knight'});
+  run.enterOutdoor('forest',FOREST_VALLEY_GATE);
+  assert.ok(isInArena(FOREST_VALLEY_GATE,20)&&isInArena(VALLEY_FOREST_GATE,20));
+  run.level=VALLEY_LEVEL-1;
+  assert.equal(run.crossOutdoorGate(),'locked');
+  run.level=VALLEY_LEVEL;
+  run.questStep=QUEST_STEPS.findIndex(step=>step.id==='valley-hunt');
+  assert.equal(run.crossOutdoorGate(),'valley');
+  assert.equal(run.stage,VALLEY.stage);
+  assert.equal(run.enemies.length,38);
+  for(const enemy of run.enemies.slice(0,VALLEY_HUNT_TARGET))run.hit(enemy,enemy.hp+1);
+  assert.equal(run.questStep,QUEST_STEPS.length);
+  const restored=Run.restore(run.serialize(),()=>.5);
+  assert.equal(restored.outdoorRegion,'valley');
+  assert.equal(restored.valleyKills,VALLEY_HUNT_TARGET);
+  assert.equal(restored.forestKills,0);
+  assert.equal(restored.questStep,QUEST_STEPS.length);
+  Object.assign(restored.p,VALLEY_FOREST_GATE);
+  assert.equal(restored.crossOutdoorGate(),'forest');
+  assert.deepEqual({x:restored.p.x,y:restored.p.y},FOREST_VALLEY_RETURN);
+  assert.equal(restored.crossOutdoorGate(),null);
 });

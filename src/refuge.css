@@ -144,3 +144,21 @@ body[data-town=true] #atmosphere { opacity:.3; }
 body[data-town=true] footer .hint{display:none}
 #safe-town-ui .refuge-banner{padding:10px 22px;min-width:0;text-align:center}
 #safe-town-ui .refuge-banner .main-quest-hud{display:block;margin-top:2px;font-size:12px;color:#f6e2b0}
+
+#minimap {
+  position: absolute;
+  z-index: 9;
+  left: 14px;
+  bottom: 88px;
+  width: 156px;
+  height: 104px;
+  border: 1px solid #d7bf85;
+  border-radius: 12px;
+  box-shadow: 0 3px 12px #0c203099;
+  pointer-events: none;
+}
+#minimap[hidden],
+body:not([data-screen="playing"]) #minimap { display: none; }
+@media (max-width: 700px) {
+  #minimap { left: 9px; bottom: 52px; width: 100px; height: 67px; border-radius: 8px; }
+}

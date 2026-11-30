@@ -184,3 +184,35 @@ The user's verdict on `?preview=lanna-canvas`: very poor. Findings from playing 
 ## Town restyle 2 (Claude): Lumina, crystal sky city
 
 The user did not want a Thai look. The town is now "นครคริสตัลลูมินา", a crystal city on a floating island, about twice the old size each way (`TOWN_BOUNDS` −1480…1480 × −900…900). Eight buildings (arms, potions, forge, pets, home, plus a guild hall, magic library and inn) in white stone with blue-glass shingle roofs, turrets and crystal tips; a palace to the north; a floating guiding crystal with turning rune rings over a marble plaza; a hero statue; stalls, crystal lamps, flags, blossom and crystal trees; a city wall with a towered gate and a bridge over the sky; island cliffs, hanging crystals, waterfalls, clouds and an airship. The ground is cached in 1024-px chunks built on demand. Gate, return and spawn points moved with the new layout (`src/safe-town.js`); the gate test now walks to y 840.
+
+### Meadow population revision
+
+Green Meadow starts with 44 monsters across six habitats. Individual vacancies respawn after about seven seconds. The first slime habitat uses a shorter pursuit range to keep the entry clear. Distant habitats persist as the hero moves through the region.
+
+### Exploration scale and minimap
+
+The town and meadow cameras show a wider area while continuing to follow the hero. Meadow heroes and pets use smaller render scales. Monsters patrol around their home positions and return home after a long chase. The live minimap shows buildings or monster groups together with the player and region gates.
+
+### Twilight Forest review
+
+The northeast gate in Green Meadow opens at level 11 and leads to Twilight Forest, recommended for levels 11–20. The forest has a Canvas-drawn trail and five habitat groups with 36 roaming monsters. The next main-quest step is to defeat eight forest monsters after reporting to the city guard. The southwest forest gate leads back to the northeast side of Green Meadow.
+
+The map and minimap show the active region and walkable gates. Save v7 now includes an optional outdoor region and forest kill count, with meadow defaults for earlier saves. Party visibility uses the existing outdoor flag and world number, so this phase requires no relay schema change. Bone Valley and player-to-player trading remain future work.
+
+### Twilight Forest landmark revision
+
+The forest now has a forked trail, depth-sorted groves, fireflies, Moonwater Spring, and the Root Temple. The spring restores HP on a 60-second cooldown. The temple awakens a guardian and awards one luck stone after victory. The temple claim and spring cooldown persist across reloads, and both landmarks are marked on the minimap.
+
+### Twilight monster art
+
+All five Twilight Forest habitats and the Root Temple guardian now have separate Canvas animation and silhouettes. The renderer selects artwork by habitat or temple role. Combat classes, stats, movement, rewards, and older save data continue using the existing model.
+
+### Wayfinding and meadow monster art
+
+The city gate names its destination. Outdoor travel gates use large, animated Canvas arches with different colors for the outgoing forest gate and return gates. The meadow road leads up to the forest gate, which is marked by a purple diamond on the minimap. All six Green Meadow habitats now use their own Canvas monster designs and movement animations.
+
+### Bone Valley review
+
+The northeast gate in Twilight Forest opens at level 21 and leads to Bone Valley, recommended for levels 21–30. The valley has a Canvas-drawn canyon, fossils, amber outcrops and five habitat groups with 38 monsters using distinct animation. The main quest continues with ten valley kills after the forest hunt.
+
+The southwestern gate returns to the northeast side of Twilight Forest. Save v7 also carries the valley position and kill progress. The map and minimap use the existing travel system and the party relay needs no schema change. Player trading remains a separate phase.

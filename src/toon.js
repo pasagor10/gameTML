@@ -432,7 +432,7 @@ function hpBar(c, e, y) {
 }
 export function drawToonMonster(c, e, time, player) {
   const th = themeFor(e.stage), flash = e.flash > 0, f = col => flash ? '#fff6dc' : col;
-  const t = time + e.id * .37, faceLeft = player.x < e.x;
+  const t = time + e.id * .37, faceLeft = e.walkFacing ? e.walkFacing < 0 : player.x < e.x;
   LW = 1.8;SHADE = !flash;SHADE_MIN = 9; // only bodies: crowds of monsters stay cheap
   c.save();c.translate(e.x, e.y);
   if (e.type === 'boss') bossAura(c, e, th, time);

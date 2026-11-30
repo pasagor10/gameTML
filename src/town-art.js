@@ -91,8 +91,11 @@ function gate(c){const o=TOWN_SOUTH_WALL.opening;
  for(const s of[-1,1]){const x=s*(o+44);turret(c,x,54,-130,50,C.roof,C.roofDark,C.roofLight);}
  stoneWall(c,-o,-120,2*o,40);rr(c,-o+8,-82,2*o-16,18,4,'#4a5778');
  for(let x=-o+16;x<o-10;x+=18)line(c,x,-82,x,-66,'#9aa6c0',3);
- rr(c,-104,-160,208,34,8,'#22305aee',C.gold,3);text(c,'ประตูเมืองลูมินา',0,-143,18);
- crystalTip(c,0,-162,1);}
+ for(const s of[-1,1])banner(c,s*(o+48),-102,'#3865b9');
+ rr(c,-130,-171,260,57,9,'#22305aee',C.gold,3);
+ text(c,'ทางออกสู่ทุ่งหญ้าเขียว',0,-151,19);
+ text(c,'เดินผ่านประตูเพื่อออกจากเมือง',0,-129,13);
+ crystalTip(c,0,-179,1);}
 function spireBase(c){const r=TOWN_FOUNTAIN.radius,pts=[];for(let i=0;i<8;i++){const a=i/8*TAU+Math.PI/8;pts.push([Math.cos(a)*r,Math.sin(a)*r*.6]);}
  oval(c,0,14,r+20,r*.6+14,'#1c2c4a33');poly(c,pts.map(([x,y])=>[x,y+16]),C.stoneDark);poly(c,pts,C.stone,C.stoneDark,3);
  const inner=pts.map(([x,y])=>[x*.82,y*.82-3]);poly(c,inner,C.waterDeep);poly(c,inner.map(([x,y])=>[x*.88,y*.88-1]),C.water);
@@ -185,14 +188,14 @@ export function drawTownResidents(c,time,drawHero,peers,self){
  const items=[];for(const o of objects){if(o.spire)items.push({y:o.y,draw:()=>{o.spr.draw(c);spire(c,time);}});else items.push({y:o.y,draw:()=>o.spr.draw(c,o.x,o.y)});}
  FLAGS.forEach(([x,y],i)=>items.push({y,draw:()=>flag(c,x,y,time,i)}));
  const labels=[];
- const person=(x,y,fn,name,color)=>items.push({y,draw:()=>{c.save();c.translate(x,y);c.scale(.72,.72);c.translate(-x,-y);fn();c.restore();labels.push([name,x,y,color]);}});
+ const person=(x,y,fn,name,color)=>items.push({y,draw:()=>{c.save();c.translate(x,y);c.scale(.68,.68);c.translate(-x,-y);fn();c.restore();labels.push([name,x,y,color]);}});
  for(const n of TOWN_NPCS)if(n.service!=='exit')person(n.x,n.y,()=>drawHero(c,n.x,n.y,{job:n.job,appearance:n.id==='potions'||n.id==='pets'?'b':'a',tier:n.tier,armor:1,helmet:-1,time}),n.name,'#fff0bb');
  for(const p of peers){const s=p.s;person(p.x,p.y,()=>drawHero(c,p.x,p.y,{job:s.job,appearance:s.app,look:s.look,tier:s.tier,plus:s.plus,armor:s.armor,helmet:s.helmet,time,moving:s.mv,direction:s.dir,facing:s.face}),`${s.name} · Lv.${s.lv}`,'#c6f6e1');}
  const drawSelf=()=>drawHero(c,self.p.x,self.p.y,{job:self.job,appearance:self.appearance,look:self.look,tier:self.weaponTier,plus:self.weaponPlus,armor:self.armorLook,helmet:self.helmetLook,time,moving:self.moving,direction:self.direction,facing:self.facing});
  person(self.p.x,self.p.y,drawSelf,self.name,'#fff6cd');
  items.sort((a,b)=>a.y-b.y);for(const it of items)it.draw();
  // A faint copy on top keeps the player's own hero visible behind roofs and the gate.
- c.save();c.globalAlpha=.38;c.translate(self.p.x,self.p.y);c.scale(.72,.72);c.translate(-self.p.x,-self.p.y);drawSelf();c.restore();
+ c.save();c.globalAlpha=.38;c.translate(self.p.x,self.p.y);c.scale(.68,.68);c.translate(-self.p.x,-self.p.y);drawSelf();c.restore();
  c.save();c.textAlign='center';c.font='bold 16px "Chakra Petch","Noto Sans Thai",sans-serif';c.lineWidth=4;c.strokeStyle='#1c2c4ae8';
  for(const[name,x,y,color]of labels){c.strokeText(name,x,y-82);c.fillStyle=color;c.fillText(name,x,y-82);}c.restore();}
 // The guiding crystal floats over the plaza with two turning rune rings.

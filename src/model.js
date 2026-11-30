@@ -1,4 +1,5 @@
-import {MEADOW_ENTRY, MEADOW_HABITATS} from './meadow.js';
+import {MEADOW_RESPAWN_SECONDS} from './meadow.js';
+import {FOREST_LANDMARKS, FOREST_SPRING_COOLDOWN, nearbyOutdoorGate, outdoorRegion} from './twilight.js';
 import {advanceQuest, restoreQuestStep} from './quests.js';
 import {EXTRA_CLASSES,EXTRA_SKILLS,EXTRA_CD} from './extra-classes.js';
 import {extraBasic,castExtra} from './class-combat.js';
@@ -201,7 +202,7 @@ export class Run{
 constructor(rng=Math.random,profile=null){
   this.rng=rng;this.job=normalizeJob(profile?.job);this.appearance=profile?.appearance==='b'?'b':'a';this.look=cleanLook(profile?.look,this.appearance);
   this.facing=1;this.direction='se';this.moving=false;this.motionDistance=0;this.vel={x:0,y:0};this.dodgeUntil=0;this.dodgeReadyAt=0;this.dodgeVector={x:0,y:0};this.counterUntil=0;
-  this.questStep=0;this.meadowKills=0;this.returnToVillageOnDefeat=false;this.inTown=false;this.townBack=null;this.townPosition=null;this.townGoal=null;this.townTime=0;this.t=0;this.maxHp=100;this.p={x:0,y:0,hp:100,inv:0};this.enemies=[];this.gems=[];this.shots=[];this.effects=[];this.events=[];this.cues=[];this.zones=[];this.delayed=[];
+  this.questStep=0;this.meadowKills=0;this.forestKills=0;this.valleyKills=0;this.forestSpringAt=0;this.outdoorRegion='meadow';this.returnToVillageOnDefeat=false;this.inTown=false;this.townBack=null;this.townPosition=null;this.townGoal=null;this.townTime=0;this.t=0;this.maxHp=100;this.p={x:0,y:0,hp:100,inv:0};this.enemies=[];this.gems=[];this.shots=[];this.effects=[];this.events=[];this.cues=[];this.zones=[];this.delayed=[];
   this.skills={};this.level=1;this.xp=0;this.need=xpNeed(1);this.kills=0;this.state='playing';this.spawn=0;this.attack=0;this.swing=0;this.aim=0;this.cooldowns={};this.castGlow={};this.droneClock=0;this.nextId=0;this.slots=[];this.skillPoints=0;this.autoBuild=null;
   this.stage=1;this.hard=false;this.cleared={normal:0,hard:0};this.stars={};this.mode='challenge';this.stageKills=0;this.quota=stageQuota(1);this.farmClock=0;this.riftClock=65;this.riftOffer=null;this.rift=null;this.riftReward=null;this.fieldClaims={};this.autoChallenge=true;this.stageFailed=false;this.stageStart=0;this.bossSpawned=false;this.eliteSpawned=false;this.bossesDefeated=0;
   this.potionAt=POTION_AT;this.showEquippedHelmet=true;this.weaponTier=0;this.weaponPlus=0;this.armorTier=0;this.guard=0;this.ringBonus=0;this.gearCrit=0;this.bag=[];this.equipped={weapon:null,armor:null,helmet:null,ring:null};this.nextItemId=1;this.gold=0;this.paidGrants=[];this.goldEarned=0;this.coins=[];this.pose=null;this.supplies={potion:0,luck:0,guard:0,egg:0};this.buffs={xp:0,gold:0};this.potionClock=0;this.shopStock=[];this.shopClock=0;this.loot=[];this.magnetClock=0;this.magnetCharges=0;this.magnetGranted={normal:0,hard:0};this.raid=null;this.raidJoined=-1;this.allies=[];this.allyCd={};this.clock=()=>Date.now();this.pets=[];this.petLv={};this.petId=null;this.petPity=0;this.petPos=null;this.holdPicks=false;this.awaitingClass=false;this.reviveOnDefeat=false;this.retreats=0;this.xpEarned=0;this.name=cleanHeroName(profile?.name)||'TILMO';
@@ -262,25 +263,41 @@ autoLearn(build = this.autoBuild){
 }
 // ---- Stages.
 canChallenge(stage=this.cleared[this.hard?'hard':'normal']+1,hard=this.hard){return this.mode!=='rift'&&stage>=1&&stage<=LAST_STAGE&&stage<=this.cleared[hard?'hard':'normal']+1&&(!hard||this.cleared.normal>=LAST_STAGE);}
-enterMeadow(position=MEADOW_ENTRY){
+enterMeadow(position){
+  return this.enterOutdoor('meadow',position);
+}
+enterOutdoor(id,position){
+  const region=outdoorRegion(id);
   if(this.mode==='raid'||this.mode==='rift'||this.state!=='playing')return false;
   if(this.inTown)this.leaveTown();
-  this.mode='meadow';this.stage=1;this.hard=false;
+  this.mode='meadow';this.outdoorRegion=region.id;this.stage=region.stage;this.hard=false;
   this.resetField();this.gems=[];this.coins=[];this.loot=[];this.shots=[];this.effects=[];this.delayed=[];
-  Object.assign(this.p,constrainToArena(position));
-  this.vel={x:0,y:0};this.spawn=0;
+  Object.assign(this.p,constrainToArena(position??region.entry));
+  this.vel={x:0,y:0};this.spawn=1;
+  this.meadowRespawns=new Map();
   this.spawnMeadow();
   return true;
 }
+crossOutdoorGate(){
+  if(this.inTown||this.mode!=='meadow'||this.state!=='playing')return null;
+  const gate=nearbyOutdoorGate(this.outdoorRegion,this.p);
+  if(!gate)return null;
+  if(gate.to==='town')return this.enterTown(GATE_RETURN)?'town':null;
+  if(gate.level&&this.level<gate.level)return 'locked';
+  return this.enterOutdoor(gate.to,gate.arrival)?gate.to:null;
+}
 spawnMeadow(){
-  for(const habitat of MEADOW_HABITATS){
-    if(this.enemies.some(enemy=>enemy.hp>0&&enemy.habitat===habitat.id))continue;
-    for(const offset of [-46,46]){
+  const occupied=new Set(this.enemies.filter(enemy=>enemy.hp>0).map(enemy=>enemy.meadowSlot));
+  for(const habitat of outdoorRegion(this.outdoorRegion).habitats){
+    for(let index=0;index<habitat.count;index++){
+      const key=`${habitat.id}:${index}`;
+      if(occupied.has(key)||(this.meadowRespawns.get(key)??0)>this.t)continue;
+      this.meadowRespawns.delete(key);
+      const angle=index*Math.PI*(3-Math.sqrt(5));
+      const reach=habitat.spread*Math.sqrt(index/(habitat.count-1));
+      const home=constrainToArena({x:habitat.x+Math.cos(angle)*reach,y:habitat.y+Math.sin(angle)*reach},25);
       this.addEnemy(habitat.type);
-      const enemy=this.enemies.at(-1);
-      enemy.habitat=habitat.id;
-      enemy.home={x:habitat.x+offset,y:habitat.y+offset*.4};
-      Object.assign(enemy,enemy.home);
+      Object.assign(this.enemies.at(-1),home,{habitat:habitat.id,meadowSlot:key,home,aggro:habitat.aggro});
     }
   }
 }
@@ -325,7 +342,7 @@ raidPace(){return 2.6*recommendedPower(this.stage,this.hard);}
 joinRaid(now=this.clock()){
   if(!this.canJoinRaid(now))return false;
   const townPosition=this.inTown?{x:this.p.x,y:this.p.y}:null;if(this.inTown)this.leaveTown();
-  const back={mode:this.mode,stage:this.stage,hard:this.hard,townPosition,position:{x:this.p.x,y:this.p.y}};this.raidJoined=raidWindow(now);this.mode='raid';this.resetField();this.bossSpawned=true;
+  const back={mode:this.mode,stage:this.stage,hard:this.hard,outdoorRegion:this.outdoorRegion,townPosition,position:{x:this.p.x,y:this.p.y}};this.raidJoined=raidWindow(now);this.mode='raid';this.resetField();this.bossSpawned=true;
   this.addEnemy('boss',240,-Math.PI/2,{guardian:true});const b=this.enemies[0];Object.assign(b,{raid:true,hp:1e15,max:1e15,r:60,rage:true,born:Infinity,speed:b.speed*.8});
   this.raid={t:RAID_TIME,dmg:0,back,pace:this.raidPace(),raiders:[]};
   this.p.hp=this.maxHp;this.cue('roar');this.emit('raid_start',{raiders:this.raid.raiders.length});return true;
@@ -384,8 +401,8 @@ finishRaid(fell){
   rewards.miss=rank>5?'rank':!enough?'damage':null;
   if(!rewards.miss){if(this.rng()<chance){const g=rollRankGear(this.rng,rank,this.job==='novice'?'knight':this.job,this.level);rewards.gear=this.addItem(g);}else rewards.miss='luck';}
   this.raid=null;this.lastRaid={rank,board,rewards,fell,total:board.length};
-  const {mode,stage,hard,position,townPosition}=R.back;this.mode='farm';
-  if(mode==='meadow')this.enterMeadow(position);
+  const {mode,stage,hard,position,townPosition,outdoorRegion}=R.back;this.mode='farm';
+  if(mode==='meadow')this.enterOutdoor(outdoorRegion,position);
   else if(!(mode==='challenge'&&this.startChallenge(stage,hard)))this.farmAt(stage,hard);
   this.p.hp=this.maxHp;this.p.inv=2;if(townPosition)this.enterTown(townPosition);this.state='raidResult';this.cue('portal');this.emit('raid_end',{rank,total:board.length});
 }
@@ -450,13 +467,32 @@ fieldMarkOpen(mark){
     (mark.id!=='rune'||!this.enemies.some(e=>e.fieldRune===key&&e.hp>0));
 }
 nearFieldMark(){
-  if(this.state!=='playing')return null;
+  if(this.state!=='playing'||this.inTown)return null;
+  if(this.mode==='meadow'&&this.outdoorRegion==='forest'){
+    return FOREST_LANDMARKS.find(mark=>
+      Math.hypot(this.p.x-mark.x,this.p.y-mark.y)<=FIELD_MARK_RANGE&&
+      (mark.id==='forest-spring'||(!this.fieldClaims[mark.id]&&!this.enemies.some(enemy=>enemy.forestGuardian&&enemy.hp>0)))
+    )??null;
+  }
   return FIELD_MARKS.find(mark=>this.fieldMarkOpen(mark)&&
     Math.hypot(this.p.x-mark.x,this.p.y-mark.y)<=FIELD_MARK_RANGE)||null;
 }
 interactField(){
   const mark=this.nearFieldMark();
   if(!mark)return null;
+  if(mark.id==='forest-spring'){
+    if(this.forestSpringAt>this.t)return {id:'forest-spring-cooldown',remaining:Math.ceil(this.forestSpringAt-this.t)};
+    if(this.p.hp>=this.maxHp)return {id:'forest-spring-full'};
+    this.p.hp=this.maxHp;this.forestSpringAt=this.t+FOREST_SPRING_COOLDOWN;
+    this.cue('equip');return {id:mark.id};
+  }
+  if(mark.id==='forest-ruins'){
+    this.addEnemy('elite',140,0);
+    const enemy=this.enemies.at(-1);
+    const home=constrainToArena({x:mark.x+105,y:mark.y-16},enemy.r);
+    Object.assign(enemy,home,{forestGuardian:true,home,aggro:310});
+    this.cue('roar');return {id:mark.id};
+  }
   const key=this.fieldMarkKey(mark.id);
   if(mark.id==='chest'){
     const gold=25+stageInfo(this.stage).sub*8;
@@ -671,9 +707,10 @@ retreat(){
   // A failed challenge drops one stage, never below the world's first stage; falling while
   // farming keeps the same stage so repeated defeats do not slide the hero down.
   if(this.mode==='meadow'){
-    this.enterMeadow();
+    const region=this.outdoorRegion;
+    this.enterOutdoor(region);
     if(this.returnToVillageOnDefeat&&!this.holdPicks)this.enterTown(GATE_RETURN);
-    this.emit('stage_failed',{stage:failed,meadow:true});this.cue('portal');return;
+    this.emit('stage_failed',{stage:failed,meadow:true,region});this.cue('portal');return;
   }
   const floor=(stageInfo(failed).world-1)*STAGES_PER_WORLD+1;this.farmAt(this.mode==='challenge'?Math.max(floor,failed-1):failed,this.hard,floor);this.stageFailed=true;
   this.emit('retreat',{stage:failed});this.emit('stage_failed',{stage:failed,hard:this.hard});this.cue('portal');
@@ -682,7 +719,7 @@ retreat(){
 }
 // Plain snapshot for saving; the stage restarts on restore and enemies respawn.
 serialize(){
-  const keep=['meadowKills','questStep','inTown','townBack','townPosition','job','appearance','look','name','t','stage','hard','cleared','stars','mode','autoChallenge','bossesDefeated','level','xp','need','kills','skills','slots','skillPoints','autoBuild','bag','equipped','nextItemId','gold','paidGrants','goldEarned','evolved','welcome','firstMoved','firstKill','magnetClock','awaitingClass','retreats','xpEarned','supplies','buffs','shopStock','shopClock','potionAt','showEquippedHelmet','magnetCharges','magnetGranted','pets','petLv','petId','petPity','raidJoined','riftClock','riftOffer','riftReward','fieldClaims'];
+  const keep=['outdoorRegion','valleyKills','forestSpringAt','forestKills','meadowKills','questStep','inTown','townBack','townPosition','job','appearance','look','name','t','stage','hard','cleared','stars','mode','autoChallenge','bossesDefeated','level','xp','need','kills','skills','slots','skillPoints','autoBuild','bag','equipped','nextItemId','gold','paidGrants','goldEarned','evolved','welcome','firstMoved','firstKill','magnetClock','awaitingClass','retreats','xpEarned','supplies','buffs','shopStock','shopClock','potionAt','showEquippedHelmet','magnetCharges','magnetGranted','pets','petLv','petId','petPity','raidJoined','riftClock','riftOffer','riftReward','fieldClaims'];
   const out={v:7,hp:this.rift?.back.hp??this.p.hp};
   if(this.mode==='meadow'&&!this.inTown)out.meadowPosition={x:this.p.x,y:this.p.y};
   for(const k of keep)out[k]=structuredClone(this[k]);
@@ -698,7 +735,7 @@ static restore(snap,rng=Math.random){
   if(!AUTO_BUILDS.some(option => option.id === r.autoBuild))r.autoBuild=null;
   r.job=normalizeJob(r.job);for(const k of ['potion','luck','guard','egg'])if(!Number.isFinite(r.supplies[k]))r.supplies[k]=0;
   r.applyGear();r.p.hp=Math.max(1,Math.min(r.maxHp,snap.hp||r.maxHp));
-  if(r.mode==='meadow'){r.inTown=false;r.enterMeadow(snap.meadowPosition);}
+  if(r.mode==='meadow'){r.inTown=false;r.enterOutdoor(r.outdoorRegion,snap.meadowPosition);}
   else if(r.mode==='farm')r.farmAt(r.stage,r.hard);else if(!r.startChallenge(r.stage,r.hard))r.farmAt(r.stage,r.hard);
   r.questStep=restoreQuestStep(snap.v<7?Math.min(r.questStep,1):r.questStep);
   if(snap.v<7||snap.inTown){
@@ -730,6 +767,10 @@ hit(e,damage,continuous=false){
   if(e.hp<=0){
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
     if(this.mode==='rift')return;
+    if(e.forestGuardian&&!this.fieldClaims['forest-ruins']){
+      this.fieldClaims['forest-ruins']=true;this.supplies.luck++;
+      this.emit('forest_guardian_won');this.cue('loot','rare');
+    }
     if(e.fieldRune&&!this.fieldClaims[e.fieldRune]){
       this.fieldClaims[e.fieldRune]=true;this.supplies.luck++;
       this.emit('field_rune_won');this.cue('loot','rare');
@@ -740,7 +781,14 @@ hit(e,damage,continuous=false){
     if(this.skills.bloodlust||this.skills.soulsteal)this.p.hp=Math.min(this.maxHp,this.p.hp+this.maxHp*.004*((this.skills.bloodlust||0)+(this.skills.soulsteal||0)));
     if(e.mod==='burst'){this.effects.push({kind:'explosion',x:e.x,y:e.y,r:60,lv:1,style:'fire',hostile:true,life:.4,max:.4});if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<60+16)this.damage(10,'burst');}
     if(this.mode==='meadow'&&e.habitat){
-      this.meadowKills++;this.progressQuest({type:'meadow_hunt',count:this.meadowKills});
+      this.meadowRespawns.set(e.meadowSlot,this.t+MEADOW_RESPAWN_SECONDS);
+      if(this.outdoorRegion==='valley'){
+        this.valleyKills++;this.progressQuest({type:'valley_hunt',count:this.valleyKills});
+      }else if(this.outdoorRegion==='forest'){
+        this.forestKills++;this.progressQuest({type:'forest_hunt',count:this.forestKills});
+      }else{
+        this.meadowKills++;this.progressQuest({type:'meadow_hunt',count:this.meadowKills});
+      }
     }
     if(this.mode==='challenge'&&!e.guardian)this.stageKills++;
     if(e.guardian&&this.mode==='challenge')this.clearStage();
@@ -965,7 +1013,7 @@ update(dt,input={x:0,y:0}){
   this.move(dt,input);p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
   const st=this.t-this.stageStart,info=stageInfo(this.stage),opening=this.mode==='challenge'&&!this.hard&&this.stage<=3,guardianUp=this.bossSpawned&&this.enemies.some(e=>e.guardian&&e.hp>0);
   if(this.mode==='meadow'){
-    this.spawn-=dt;if(this.spawn<=0){this.spawn=8;this.spawnMeadow();}
+    this.spawn-=dt;if(this.spawn<=0){this.spawn=1;this.spawnMeadow();}
   }else if(this.mode==='raid'){this.raidStep(dt);}
   else if(this.mode!=='rift'){this.spawn-=dt;}if(this.mode!=='meadow'&&this.mode!=='raid'&&this.mode!=='rift'&&this.spawn<=0&&!(guardianUp&&info.guardian!=='elite')){this.spawn=Math.max(.3,1.2-.05*info.sub-.05*(info.world-1)-(this.hard?.2:0))*(guardianUp?2:1)*(1 + (enemyPressure(this.level) - 1) / 4);if(this.enemies.length<(opening?15:95)){
     this.spawnWave(st,info);
@@ -996,10 +1044,22 @@ update(dt,input={x:0,y:0}){
   for(const z of this.zones){z.life-=dt;if(z.follow){z.x=p.x;z.y=p.y;}if(z.kind==='mine'){if(z.life>0&&this.within(z.trigger,z).length){z.life=0;this.blast(z.x,z.y,z.trigger,z.dmg,z.lv,'fire');}continue;}for(const e of this.within(z.r,z)){this.hit(e,z.dps*dt,true);if(z.slows)e.slow=Math.max(e.slow,.4);if(z.pull&&e.type!=='boss'){const d=Math.hypot(z.x-e.x,z.y-e.y)||1,step=Math.min(d,z.pull*dt);e.x+=(z.x-e.x)/d*step;e.y+=(z.y-e.y)/d*step;}}}
   this.zones=this.zones.filter(z=>z.life>0);
   for(const d of this.delayed){d.t-=dt;if(d.t<=0)d.fn();}this.delayed=this.delayed.filter(d=>d.t>0);
-  for(const e of this.enemies){if(e.hp<=0)continue;e.flash=Math.max(0,e.flash-dt);e.slow=Math.max(0,e.slow-dt);Object.assign(e,constrainToArena(e,e.r));e.cd-=dt;const d=Math.hypot(p.x-e.x,p.y-e.y),a=Math.atan2(p.y-e.y,p.x-e.x);if(e.home&&(d>300||Math.hypot(e.x-e.home.x,e.y-e.home.y)>380)){
-      const dx=e.home.x-e.x,dy=e.home.y-e.y,dist=Math.hypot(dx,dy);
-      if(dist>1){const step=Math.min(dist,e.speed*dt)/dist;e.x+=dx*step;e.y+=dy*step;}
-      continue;
+  for(const e of this.enemies){if(e.hp<=0)continue;e.flash=Math.max(0,e.flash-dt);e.slow=Math.max(0,e.slow-dt);Object.assign(e,constrainToArena(e,e.r));e.cd-=dt;const d=Math.hypot(p.x-e.x,p.y-e.y),a=Math.atan2(p.y-e.y,p.x-e.x);if(e.home){
+      const homeDistance=Math.hypot(e.x-e.home.x,e.y-e.home.y);
+      e.returning=homeDistance>380||(e.returning&&homeDistance>60);
+      if(e.returning||d>e.aggro){
+        const angle=this.t*.43+e.id*2.399;
+        const radius=34+(e.id%4)*6;
+        const target=e.returning?e.home:{x:e.home.x+Math.cos(angle)*radius,y:e.home.y+Math.sin(angle)*radius};
+        const dx=target.x-e.x,dy=target.y-e.y,dist=Math.hypot(dx,dy);
+        if(dist>1){
+          const step=Math.min(dist,e.speed*(e.returning?1:.52)*dt)/dist;
+          Object.assign(e,constrainToArena({x:e.x+dx*step,y:e.y+dy*step},e.r));
+          if(Math.abs(dx)>1)e.walkFacing=Math.sign(dx);
+        }
+        continue;
+      }
+      e.walkFacing=Math.sign(p.x-e.x)||e.walkFacing;
     }if(!e.warn&&((e.type!=='archer'&&e.type!=='spitter')||d>240)){e.x+=Math.cos(a)*e.speed*(e.slow>0?.35:1)*dt;e.y+=Math.sin(a)*e.speed*(e.slow>0?.35:1)*dt;}
   Object.assign(e,constrainToArena(e,e.r));
   if(d<e.r+16&&e.type!=='bomber')this.damage(e.type==='boss'?(e.rage?28:22):e.type==='brute'?14:9,e.type);
@@ -1039,7 +1099,7 @@ update(dt,input={x:0,y:0}){
   this.loot=this.loot.filter(l=>!l.collected);
   for(const g of this.coins){const d=Math.hypot(p.x-g.x,p.y-g.y);if(g.pull||d<120){const step=Math.min(d,(g.pull?900:Math.max(90,280-d))*dt);g.x+=(p.x-g.x)/(d||1)*step;g.y+=(p.y-g.y)/(d||1)*step;}if(d<20){const gold=Math.round(g.value*(this.buffs.gold>0?2:1)*(1+(this.pet()?.bonus||0)));this.gold+=gold;this.goldEarned+=gold;g.collected=true;}}
   this.coins=this.coins.filter(g=>!g.collected);if(this.coins.length>200)this.coins.splice(0,this.coins.length-200);
-  this.gems=this.gems.filter(g=>!g.collected);this.enemies=this.enemies.filter(e=>e.hp>0&&(this.mode==='rift'||e.type==='boss'||Math.hypot(e.x-p.x,e.y-p.y)<1300));this.shots=this.shots.filter(s=>s.life>0);for(const f of this.effects)f.life-=dt;this.effects=this.effects.filter(f=>f.life>0).slice(-140);
+  this.gems=this.gems.filter(g=>!g.collected);this.enemies=this.enemies.filter(e=>e.hp>0&&(e.habitat||e.forestGuardian||this.mode==='rift'||e.type==='boss'||Math.hypot(e.x-p.x,e.y-p.y)<1300));this.shots=this.shots.filter(s=>s.life>0);for(const f of this.effects)f.life-=dt;this.effects=this.effects.filter(f=>f.life>0).slice(-140);
   if(this.mode==='rift')this.riftStep(dt);
   if(this.state==='playing'&&this.mode!=='rift')this.checkLevel();
 }
