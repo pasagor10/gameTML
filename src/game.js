@@ -251,7 +251,7 @@ function toggleTown(){
  if(run.inTown){walkToGate();return;}
  if(!run.enterTown(GATE_RETURN)){toast('จบกิจกรรมในสนามก่อนกลับหมู่บ้าน');return;}
  clearInput();walkGoal=null;uiState='';needsRender=true;saveRun();
- toast('กลับถึงอาณาจักรลานนาแล้ว');
+ toast('กลับถึงนครคริสตัลลูมินาแล้ว');
 }
 function crossCityGate(){
  clearInput();walkGoal=null;run.townGoal=null;
@@ -445,7 +445,7 @@ function renderRanking(){
 function renderParty(){
   const overlay=$('overlay'),job=id=>CLASSES.find(c=>c.id===id)?.name||'นักผจญภัย',err=party.error?`<p class="party-err">${PARTY_ERR[party.error]||'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง'}</p>`:'';
   const status=party.status==='connecting'?'<p class="party-note">กำลังเชื่อมต่อเซิร์ฟเวอร์…</p>':party.status==='offline'&&party.want?'<p class="party-note">หลุดการเชื่อมต่อ · กำลังลองเชื่อมใหม่</p>':'';
-  const place=p=>p.raid?'อยู่บอสโลก':p.town?'อาณาจักรลานนา':p.meadow?MEADOW_NAME:'พื้นที่อื่น';
+  const place=p=>p.raid?'อยู่บอสโลก':p.town?'นครคริสตัลลูมินา':p.meadow?MEADOW_NAME:'พื้นที่อื่น';
   const me=`<li class="party-row you"><b>${escapeText(run.name)} <span>Lv.${run.level}</span></b><small>${job(run.job)} · ${place(run.partyState())}</small><em>คุณ</em></li>`;
   const row=m=>{const s=m.s;
     const act=m.stale?'<em class="dim">ออฟไลน์</em>':allyHere(m)?'<em class="ok">พื้นที่เดียวกัน</em>':'';
@@ -677,7 +677,7 @@ function renderSkills(){
 function renderRegionMap(){
  const overlay=$('overlay');
  const regions=[
-  ['อาณาจักรลานนา','เมืองเริ่มต้น',run.inTown],
+  ['นครคริสตัลลูมินา','เมืองเริ่มต้น',run.inTown],
   [MEADOW_NAME,'ระดับแนะนำ 1–10',run.mode==='meadow'&&!run.inTown],
   ['ป่าไม้สนธยา','ระดับแนะนำ 11–20 · ยังไม่เปิดเส้นทาง',false],
   ['หุบเขากระดูก','ระดับแนะนำ 21–30 · ยังไม่เปิดเส้นทาง',false],
@@ -724,7 +724,7 @@ function drawMeadowLandmarks(){
  const {x,y}=MEADOW_GATE;
  ctx.lineWidth=21;ctx.strokeStyle='#667773';ctx.beginPath();ctx.arc(x,y-20,50,Math.PI,0);ctx.lineTo(x+50,y+12);ctx.moveTo(x-50,y-20);ctx.lineTo(x-50,y+12);ctx.stroke();
  ctx.lineWidth=4;ctx.strokeStyle='#c5c9a8';ctx.stroke();
- sign(x,y-65,'ประตูเมืองลานนา','เดินเข้าประตูเพื่อกลับเมือง');
+ sign(x,y-65,'ประตูเมืองลูมินา','เดินเข้าประตูเพื่อกลับเมือง');
  for(const mark of MEADOW_HABITATS)sign(mark.x,mark.y+112,mark.name,`ระดับแนะนำ ${mark.levels}`);
  ctx.restore();
 }

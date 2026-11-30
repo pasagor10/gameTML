@@ -180,3 +180,7 @@ The user's verdict on `?preview=lanna-canvas`: very poor. Findings from playing 
 - UI: the banner is the town name plus one quest line; the gate button moved into the shortcut bar; the walking hints are gone in town; the NPC name only shows when near.
 - New solids (`TOWN_SOLIDS` in `src/safe-town.js`): two stalls and the spirit house block walking and are part of the route search.
 - Not done here: caves (Phase 2) and trading (Phase 3) are still to do as written above; the Green Meadow field was left as Codex built it.
+
+## Town restyle 2 (Claude): Lumina, crystal sky city
+
+The user did not want a Thai look. The town is now "นครคริสตัลลูมินา", a crystal city on a floating island, about twice the old size each way (`TOWN_BOUNDS` −1480…1480 × −900…900). Eight buildings (arms, potions, forge, pets, home, plus a guild hall, magic library and inn) in white stone with blue-glass shingle roofs, turrets and crystal tips; a palace to the north; a floating guiding crystal with turning rune rings over a marble plaza; a hero statue; stalls, crystal lamps, flags, blossom and crystal trees; a city wall with a towered gate and a bridge over the sky; island cliffs, hanging crystals, waterfalls, clouds and an airship. The ground is cached in 1024-px chunks built on demand. Gate, return and spawn points moved with the new layout (`src/safe-town.js`); the gate test now walks to y 840.

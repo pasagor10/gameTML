@@ -4,32 +4,33 @@ export function townCamera(player,width,height) {
  // Show a good part of the town at once (about 1300×860 world units at most).
  const z=explorationZoom(width,height,1300,860,.5);
  const halfWidth=width/(2*z),halfHeight=height/(2*z);
- const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ const span=(value,min,max)=>min>max?(min+max)/2:Math.max(min,Math.min(max,value));
  return {
   z,
-  x:clamp(player.x,-895+halfWidth,886-halfWidth),
-  y:clamp(player.y+18,-776+halfHeight,690-halfHeight),
+  x:span(player.x,-1820+halfWidth,1820-halfWidth),
+  y:span(player.y+18,-1300+halfHeight,1180-halfHeight),
   cy:height/2,
  };
 }
-export const TOWN_SPAWN={x:0,y:245};
-export const TOWN_HOME={x:-345,y:54,w:220,h:172};
-export const HOME_START={x:-225,y:260};
-export const GATE_RETURN={x:0,y:355};
-export function atTownGate({x,y}) {return Math.abs(x)<60&&y>=410;}
-export const TOWN_FOUNTAIN={x:0,y:-112,radius:76};
-export const TOWN_SOUTH_WALL={y:326,opening:84};
-export const TOWN_BOUNDS={left:-740,right:740,top:-446,bottom:465};
-// Market stalls and the spirit house block walking like small buildings.
-export const TOWN_SOLIDS=[{x:250,y:240,w:100,h:40,kind:'stall',awning:'#e8483a'},{x:400,y:240,w:100,h:40,kind:'stall',awning:'#3f8fc9'},{x:-675,y:190,w:40,h:30,kind:'spirit'}];
-export const TOWN_BUILDINGS=[{x:-460,y:-447,w:346,h:225},{x:126,y:-447,w:348,h:225},{x:-690,y:-143,w:330,h:241},{x:340,y:-143,w:324,h:241},TOWN_HOME];
+// Lumina, a crystal city on a floating island: about twice the old village in each direction.
+export const TOWN_SPAWN={x:0,y:520};
+export const TOWN_HOME={x:-820,y:160,w:280,h:210};
+export const HOME_START={x:-680,y:420};
+export const GATE_RETURN={x:0,y:700};
+export function atTownGate({x,y}) {return Math.abs(x)<70&&y>=800;}
+export const TOWN_FOUNTAIN={x:0,y:-180,radius:110};
+export const TOWN_SOUTH_WALL={y:640,opening:100};
+export const TOWN_BOUNDS={left:-1480,right:1480,top:-900,bottom:900};
+// Market stalls and the hero statue block walking like small buildings.
+export const TOWN_SOLIDS=[{x:-470,y:30,w:110,h:40,kind:'stall',awning:'#3f7fd9'},{x:360,y:30,w:110,h:40,kind:'stall',awning:'#d9555f'},{x:-45,y:-640,w:90,h:50,kind:'statue'}];
+export const TOWN_BUILDINGS=[{x:-860,y:-880,w:420,h:260},{x:440,y:-880,w:420,h:260},{x:-1440,y:-380,w:400,h:270},{x:1040,y:-380,w:400,h:270},TOWN_HOME,{x:520,y:150,w:400,h:240},{x:-1440,y:220,w:320,h:250},{x:1120,y:220,w:320,h:250}];
 export const TOWN_NPCS=[
- {id:'arms',name:'บรอนน์ · ร้านอาวุธ',short:'ร้านอาวุธ',x:-280,y:-162,service:'gear',job:'knight',tier:3,icon:'⚔'},
- {id:'potions',name:'มีรา · ร้านยา',short:'ร้านยา',x:305,y:-162,service:'supply',job:'mage',tier:1,icon:'⚗'},
- {id:'forge',name:'โบลต์ · ช่างตีบวก',short:'ช่างตีบวก',x:-510,y:135,service:'forge',job:'knight',tier:0,icon:'⚒'},
- {id:'pets',name:'ลูน่า · สัตว์เลี้ยง',short:'สัตว์เลี้ยง',x:510,y:135,service:'pet',job:'gunner',tier:1,icon:'♧'},
- {id:'guard',name:'นายเฝ้าประตู',short:'นายเฝ้าประตู',x:145,y:286,service:'quest',job:'knight',tier:0,icon:'✦'},
- {id:'gate',name:'ประตูผจญภัย',short:'ไปยังประตูหมู่บ้าน',x:0,y:425,service:'exit',icon:'➜'},
+ {id:'arms',name:'บรอนน์ · ร้านอาวุธ',short:'ร้านอาวุธ',x:-650,y:-575,service:'gear',job:'knight',tier:3,icon:'⚔'},
+ {id:'potions',name:'มีรา · ร้านยา',short:'ร้านยา',x:650,y:-575,service:'supply',job:'mage',tier:1,icon:'⚗'},
+ {id:'forge',name:'โบลต์ · ช่างตีบวก',short:'ช่างตีบวก',x:-1240,y:-65,service:'forge',job:'knight',tier:0,icon:'⚒'},
+ {id:'pets',name:'ลูน่า · สัตว์เลี้ยง',short:'สัตว์เลี้ยง',x:1240,y:-65,service:'pet',job:'gunner',tier:1,icon:'♧'},
+ {id:'guard',name:'นายเฝ้าประตู',short:'นายเฝ้าประตู',x:200,y:590,service:'quest',job:'knight',tier:0,icon:'✦'},
+ {id:'gate',name:'ประตูผจญภัย',short:'ไปยังประตูเมือง',x:0,y:840,service:'exit',icon:'➜'},
 ];
 export function constrainTown(point,radius=18){
  let x=Math.max(TOWN_BOUNDS.left+radius,Math.min(TOWN_BOUNDS.right-radius,point.x)),y=Math.max(TOWN_BOUNDS.top+radius,Math.min(TOWN_BOUNDS.bottom-radius,point.y));
@@ -57,7 +58,7 @@ function townRoute(from,to){
  const corners=[...TOWN_BUILDINGS,...TOWN_SOLIDS,{x:TOWN_FOUNTAIN.x-TOWN_FOUNTAIN.radius,y:TOWN_FOUNTAIN.y-TOWN_FOUNTAIN.radius,w:2*TOWN_FOUNTAIN.radius,h:2*TOWN_FOUNTAIN.radius}].flatMap(b=>
   [b.x-30,b.x+b.w+30].flatMap(x=>[b.y-30,b.y+b.h+30].map(y=>({x,y})))
  );
- const nodes=[from,to,{x:0,y:284},...corners.filter(p=>clearTownSegment(p,p))];
+ const nodes=[from,to,{x:0,y:600},...corners.filter(p=>clearTownSegment(p,p))];
  const cost=nodes.map(()=>Infinity),previous=nodes.map(()=>-1),visited=new Set();
  cost[0]=0;
  while(visited.size<nodes.length){

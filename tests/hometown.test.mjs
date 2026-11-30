@@ -45,8 +45,8 @@ test('the city gate and meadow connect and death returns to the city', () => {
   const run = new Run(() => .5);
   run.returnToVillageOnDefeat = true;
   assert.equal(run.enterTown(HOME_START), true);
-  run.townGoal = {x:0,y:425};
-  for (let i = 0; i < 100; i++) run.update(.05, {x:0,y:0});
+  run.townGoal = {x:0,y:840};
+  for (let i = 0; i < 200; i++) run.update(.05, {x:0,y:0});
   assert.equal(atTownGate(run.p), true);
   assert.equal(run.t, 0);
   assert.equal(run.enterMeadow(), true);
