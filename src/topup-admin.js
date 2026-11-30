@@ -4,3 +4,18 @@ function render(){$('adminOrders').replaceChildren();const list=rows.filter(o=>$
 async function load(){try{rows=(await api('/orders')).orders;$('login').hidden=true;$('adminContent').hidden=false;render();}catch(e){$('status').textContent=e.message;}}
 $('login').onsubmit=async e=>{e.preventDefault();try{await api('/login',{method:'POST',body:JSON.stringify({password:$('password').value})});$('password').value='';$('status').textContent='เข้าสู่ระบบแล้ว';await load();}catch(error){$('status').textContent=error.message;}};
 $('refresh').onclick=load;$('filter').onchange=render;$('closeSlip').onclick=()=>$('slipDialog').close();$('logout').onclick=async()=>{await api('/logout',{method:'POST',body:'{}'});$('login').hidden=false;$('adminContent').hidden=true;};load();
+
+const marketLogButton=$('loadMarketLog');
+if(marketLogButton)marketLogButton.onclick=async()=>{
+ try{
+  const response=await fetch('/api/topup/market/admin'),data=await response.json();
+  if(!response.ok)throw Error(data.error);
+  const actions={buy:'ซื้อ',list:'ตั้งขาย',cancel:'ยกเลิกขาย',expire:'หมดอายุ',trade:'แลกเปลี่ยน',invite:'ชวนแลกเปลี่ยน','trade-cancel':'ยกเลิกแลกเปลี่ยน','deposit-item':'ฝากไอเท็ม','withdraw-item':'ถอนไอเท็ม','deposit-gold':'ฝากทอง','withdraw-gold':'ถอนทอง'};
+  $('marketLog').replaceChildren(...data.records.map(row=>{
+   const entry=document.createElement('li'),detail=JSON.parse(row.detail);
+   entry.textContent=`${new Date(row.created).toLocaleString('th-TH',{timeZone:'Asia/Bangkok'})} · ${actions[row.action]||row.action} · ${row.a}${row.b?' → '+row.b:''}${detail.price?' · '+detail.price.toLocaleString()+' ทอง':''}${detail.fee?' · ค่าธรรมเนียม '+detail.fee.toLocaleString()+' ทอง':''}`;
+   return entry;
+  }));
+  if(!data.records.length)$('status').textContent='ยังไม่มีรายการตลาด';
+ }catch(error){$('status').textContent=error.message;}
+};

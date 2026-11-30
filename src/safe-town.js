@@ -29,6 +29,7 @@ export const TOWN_NPCS=[
  {id:'potions',name:'มีรา · ร้านยา',short:'ร้านยา',x:650,y:-575,service:'supply',job:'mage',tier:1,icon:'⚗'},
  {id:'forge',name:'โบลต์ · ช่างตีบวก',short:'ช่างตีบวก',x:-1240,y:-65,service:'forge',job:'knight',tier:0,icon:'⚒'},
  {id:'pets',name:'ลูน่า · สัตว์เลี้ยง',short:'สัตว์เลี้ยง',x:1240,y:-65,service:'pet',job:'gunner',tier:1,icon:'♧'},
+ {id:'market',name:'มีน · ตลาดผู้เล่น',short:'ตลาดผู้เล่น',x:415,y:132,service:'market',job:'cleric',tier:0,icon:'⚖'},
  {id:'guard',name:'นายเฝ้าประตู',short:'นายเฝ้าประตู',x:200,y:590,service:'quest',job:'knight',tier:0,icon:'✦'},
  {id:'gate',name:'ประตูผจญภัย',short:'ไปยังประตูเมือง',x:0,y:840,service:'exit',icon:'➜'},
 ];
