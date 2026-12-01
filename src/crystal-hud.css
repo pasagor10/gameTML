@@ -396,3 +396,126 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
 }
 #game .region-map .region-entry { padding: 8px 10px; min-height: 54px; }
+
+#game #overlay[data-screen=regionMap] {
+  background: #191626e8;
+  padding: clamp(8px, 2vw, 24px);
+}
+#game #overlay > .region-atlas {
+  box-sizing: border-box;
+  width: min(1440px, 100%);
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: clamp(12px, 2vw, 22px);
+  overflow-y: auto;
+  text-align: start;
+  border-radius: 6px 18px;
+}
+.atlas-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+#game .atlas-head h2 { margin: 0; font-size: clamp(19px, 3vw, 28px); }
+#game .atlas-head .close-x { position: static; flex: 0 0 44px; min-height: 44px; }
+.atlas-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(244px, 24%);
+  gap: 14px;
+  align-items: start;
+}
+.atlas-scroll {
+  overflow: auto;
+  background: #82694c;
+  border: 1px solid #b09265;
+  padding: 6px;
+  scrollbar-color: #8e7055 #dfc9a0;
+}
+.atlas-paper {
+  position: relative;
+  min-width: 830px;
+  aspect-ratio: 1000 / 630;
+  isolation: isolate;
+  background: #d5c099;
+  border: 2px solid #805d48;
+}
+.atlas-paper canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.atlas-paper::after {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  content: "";
+  background: radial-gradient(ellipse, #fbe1af12 35%, #7d543447);
+  border: 5px double #edd5a7aa;
+}
+.atlas-compass { position: absolute; top: 1%; right: 4%; color: #514651; font-size: 52px; line-height: 1; }
+.atlas-compass sup { position: absolute; inset: 0 auto auto 43%; font-size: 12px; }
+#game .atlas-pin {
+  position: absolute;
+  z-index: 1;
+  left: var(--x);
+  top: var(--y);
+  transform: translate(-50%,-25px);
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  width: 100px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  line-height: 1.2;
+}
+#game .atlas-pin span {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px double #f3d9a5;
+  background: var(--pin);
+  box-shadow: 0 0 0 1px #543e3e, 0 3px 7px #473a4566;
+  color: #fff0c8;
+  font-size: 21px;
+}
+#game .atlas-pin b {
+  border-radius: 3px;
+  padding: 2px 4px;
+  background: #f5e3bfed;
+  color: #33283d;
+  font-size: 11px;
+  font-weight: 700;
+}
+#game .atlas-pin[aria-current=location] span { border-color: #e2fff1; background: #397c73; }
+#game .atlas-pin:is(:hover,[aria-pressed=true]) span {
+  background: #574464;
+  box-shadow: 0 0 0 3px #f2d18f, 0 0 0 5px #6b4d59;
+}
+#game .atlas-pin:focus-visible { outline-offset: -2px; outline-color: #462350; }
+.atlas-entry {
+  padding: 18px;
+  border: 1px solid #a789736e;
+  border-radius: 5px 13px;
+  background: #201a30;
+  color: #f6eadc;
+}
+.atlas-place { display: flex; align-items: center; gap: 10px; }
+.atlas-place > span { color: var(--hud-mint); font-size: 23px; }
+.atlas-place h3 { margin: 0; color: var(--hud-gold); font-size: 18px; }
+.atlas-place small { color: var(--hud-mint); }
+.atlas-entry .atlas-level { color: #ffdfab; font-size: 12px; margin: 12px 0; }
+.atlas-entry h4 { margin: 16px 0 5px; color: #f3d8a7; }
+.atlas-entry .atlas-story { margin: 0 0 14px; line-height: 1.65; color: #f3e5dc; font-size: 14px; }
+#game .atlas-entry .atlas-warp { width: 100%; min-height: 44px; margin: 0; padding: 7px; }
+.atlas-challenges { border-top: 1px solid #a789736e; margin-top: 16px; padding-top: 10px; }
+.atlas-challenges summary { color: var(--hud-gold); cursor: pointer; min-height: 32px; }
+.atlas-challenges ol { list-style: none; margin: 0; padding: 0; }
+.atlas-challenges li { margin-top: 8px; }
+.atlas-challenges small { display: block; }
+@media (max-width: 820px) {
+  .atlas-layout { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .atlas-scroll { max-height: 48dvh; }
+  .atlas-entry { padding: 12px; }
+}
