@@ -225,3 +225,13 @@ The southwestern gate returns to the northeast side of Twilight Forest. Save v7 
 - The vault and audit tables share the existing top-up SQLite database, so the existing database backup includes them. Restart the game HTTP server at deployment to initialize the tables. The payment admin can view the latest market records. No new service is required.
 - The review limits each account to 20 active listings, 100 vault items, 50 deposits per day and 100,000 gold deposited per day. Configured maximum listing price is 10,000,000 gold. The server checks equipment bounds and conservatively excludes the character's recorded paid-gold grants from eligible balance. Browser-origin loot and earned gold still lack server-side provenance. Confirm the desired limits and eligible equipment before public release.
 - To review locally, open the game in two independent browser profiles and use the market NPC in the city. Deposit an unused item and list it, deposit gold from the second hero, and buy it. For a direct exchange, open both trade tabs, use the displayed account code to invite the other profile, then offer, confirm, and confirm again.
+
+### Lumina city review
+
+Lumina has separate paved plazas, district names, road signs, marked destinations on the minimap, and a quest indicator above the gate guard. The city quest board opens the current quest log. The inn restores HP when the player visits it. Clicking a service building, the market sign, or the board walks the hero to the interaction point. All city scenery remains drawn with Canvas.
+
+Lumina's three tree designs use layered foliage, blossoms, and faceted crystals. The renderer caches trunks and crowns separately so the crown can sway in the wind while the trunk stays fixed. Drifting leaves are disabled when reduced motion is requested.
+
+The armory, pharmacy, smithy, pet shop and market booth now have distinct façades. The pharmacy has a glass canopy, the smithy has an open forge, and the city lampposts and plaza crystal share faceted glass and brass details. The animated spire respects reduced-motion preferences.
+
+The four city shops now use separate building renderers. The armory is a stone keep, the pharmacy is a glass-roofed dispensary, the smithy is an asymmetric workshop with an open furnace, and the pet shop is a low timber shelter. Storefront clicks and the matching shop title identify each service.

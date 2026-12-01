@@ -228,3 +228,23 @@ body:not([data-screen="playing"]) #minimap { display: none; }
 }
 .player-market button:disabled { opacity: .44; cursor: default; }
 #overlay .player-market .char-head h2 { display: block; }
+
+#safe-town-ui .refuge-district {
+  display: inline-block;
+  color: #c2f2ee;
+  font: 600 11px "Noto Sans Thai", sans-serif;
+}
+@media (min-width: 701px) {
+  #safe-town-ui .refuge-banner h2 { display: inline; }
+  #safe-town-ui .refuge-district { padding-inline-start: 9px; }
+}
+#safe-town-ui .refuge-dock {
+  max-width: calc(100vw - 18px);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  justify-content: flex-start;
+}
+#safe-town-ui .refuge-dock button { flex-shrink: 0; }
+@media (max-width: 700px) {
+  #safe-town-ui .refuge-dock button { flex: 0 0 60px; width: 60px; }
+}

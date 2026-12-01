@@ -25,7 +25,10 @@ export function drawMinimap(canvas,run) {
     ctx.fillStyle='#c9b58a';
     for(const b of TOWN_BUILDINGS)ctx.fillRect(x(b.x),y(b.y),b.w*scale,b.h*scale);
     dot(TOWN_FOUNTAIN,4,'#68cbe3');
-    for(const npc of TOWN_NPCS)dot(npc,npc.service==='exit'?4:2.4,npc.service==='exit'?'#ffd26f':'#d6e8b7');
+    for(const npc of TOWN_NPCS){
+      const color={exit:'#ffd26f',market:'#e6bcf2','quest-board':'#f8dc94',inn:'#87e4c1'}[npc.service];
+      dot(npc,color?4:2.4,color??'#d6e8b7');
+    }
   }else{
     ctx.fillStyle='#465f50';ctx.beginPath();
     for(const [index,point] of ARENA_POLYGON.entries()){

@@ -30,6 +30,8 @@ export const TOWN_NPCS=[
  {id:'forge',name:'โบลต์ · ช่างตีบวก',short:'ช่างตีบวก',x:-1240,y:-65,service:'forge',job:'knight',tier:0,icon:'⚒'},
  {id:'pets',name:'ลูน่า · สัตว์เลี้ยง',short:'สัตว์เลี้ยง',x:1240,y:-65,service:'pet',job:'gunner',tier:1,icon:'♧'},
  {id:'market',name:'มีน · ตลาดผู้เล่น',short:'ตลาดผู้เล่น',x:415,y:132,service:'market',job:'cleric',tier:0,icon:'⚖'},
+ {id:'board',name:'กระดานภารกิจ',short:'ภารกิจ',x:315,y:470,service:'quest-board',icon:'✦'},
+ {id:'inn',name:'เอลิน · โรงเตี๊ยม',short:'โรงเตี๊ยม',x:1280,y:510,service:'inn',job:'cleric',tier:0,icon:'♨'},
  {id:'guard',name:'นายเฝ้าประตู',short:'นายเฝ้าประตู',x:200,y:590,service:'quest',job:'knight',tier:0,icon:'✦'},
  {id:'gate',name:'ประตูผจญภัย',short:'ไปยังประตูเมือง',x:0,y:840,service:'exit',icon:'➜'},
 ];
@@ -43,8 +45,39 @@ export function constrainTown(point,radius=18){
  if(d<fountain.radius+radius){const a=d?Math.atan2(dy,dx):Math.PI/2;x=fountain.x+Math.cos(a)*(fountain.radius+radius);y=fountain.y+Math.sin(a)*(fountain.radius+radius);}
  return{x,y};
 }
-// The person under a click or tap: their body and name label count, not just their feet.
-export function townNPCAt({x,y}){let best=null,bd=Infinity;for(const n of TOWN_NPCS){if(n.service==='exit')continue;if(Math.abs(x-n.x)<48&&y>n.y-110&&y<n.y+24){const d=Math.abs(x-n.x)+Math.abs(y-n.y+40);if(d<bd){best=n;bd=d;}}}return best;}
+// Click a person, a service sign, or the roof of their shop.
+const SERVICE_BUILDINGS={gear:0,supply:1,forge:2,pet:3,inn:7};
+const SERVICE_ROOF_RISE={gear:86,supply:54,forge:70,pet:24,inn:59};
+export function townNPCAt({x,y}){
+ let best=null,bd=Infinity;
+ for(const n of TOWN_NPCS){
+  if(n.service==='exit')continue;
+  if(Math.abs(x-n.x)<(n.service==='quest-board'?94:48)&&y>n.y-110&&y<n.y+24){
+   const d=Math.abs(x-n.x)+Math.abs(y-n.y+40);
+   if(d<bd){best=n;bd=d;}
+  }
+ }
+ return best??TOWN_NPCS.find(n=>{
+  if(n.service==='market'&&Math.abs(x-n.x)<=108&&y>=n.y-189&&y<=n.y-156)return true;
+  const b=TOWN_BUILDINGS[SERVICE_BUILDINGS[n.service]];
+  if(!b||x<b.x||x>b.x+b.w||y>b.y+b.h)return false;
+  if(y>=b.y)return true;
+  const across=(x-b.x)/b.w;
+  const roof=SERVICE_ROOF_RISE[n.service];
+  const rise=n.service==='forge'&&across>.69&&across<.84?roof:roof*(1-Math.abs(across-.5)*1.7);
+  return y>=b.y-rise;
+
+ })??null;
+}
+
+export function townDistrict({x,y}){
+ if(y>=TOWN_SOUTH_WALL.y-70)return 'ประตูใต้';
+ if(y<-380)return 'ถนนพระราชวัง';
+ if(y>=280&&x< -340)return 'ย่านบ้านพัก';
+ if(x>260)return 'ย่านการค้า';
+ if(x< -700)return 'ย่านช่างฝีมือ';
+ return 'ลานคริสตัล';
+}
 export function nearestTownNPC(p,range=115){let best=null,distance=range;for(const n of TOWN_NPCS){const d=Math.hypot(p.x-n.x,p.y-n.y);if(d<distance){best=n;distance=d;}}return best;}
 function clearTownSegment(a,b){
  const distance=Math.hypot(b.x-a.x,b.y-a.y),steps=Math.max(1,Math.ceil(distance/16));

@@ -33,3 +33,15 @@ test('two real WebSocket strangers exchange town presence and town chat',async()
  try{const a=await open(),b=await open();a.send(JSON.stringify({t:'state',s:{name:'A',town:true,x:1}}));await until(a,m=>m.t==='townRoster');b.send(JSON.stringify({t:'state',s:{name:'B',town:true,x:2}}));await until(a,m=>m.t==='towner');assert.equal((await until(b,m=>m.t==='townRoster')).members[0].s.name,'A');b.send(JSON.stringify({t:'chat',channel:'town',text:'test-only hello'}));assert.equal((await until(a,m=>m.t==='chat')).text,'test-only hello');}
  finally{for(const s of sockets)s.close();await new Promise(ok=>setTimeout(ok,30));await new Promise(ok=>server.close(ok));}
 });
+
+test('town shop signs, roofs and quest board resolve to the intended service',async()=>{
+ const {townNPCAt,townDistrict,HOME_START}=await import('../src/safe-town.js');
+ const board=TOWN_NPCS.find(n=>n.id==='board'),market=TOWN_NPCS.find(n=>n.id==='market');
+ const inn=TOWN_BUILDINGS[7],armory=TOWN_BUILDINGS[0];
+ assert.equal(townNPCAt({x:board.x-60,y:board.y-65}).service,'quest-board');
+ assert.equal(townNPCAt({x:market.x+62,y:market.y-172}).service,'market');
+ assert.equal(townNPCAt({x:inn.x+inn.w/2,y:inn.y+14}).service,'inn');
+ assert.equal(townNPCAt({x:armory.x+armory.w/2,y:armory.y-20}).service,'gear');
+ assert.equal(townDistrict(HOME_START),'ย่านบ้านพัก');
+ assert.equal(townDistrict(market),'ย่านการค้า');
+});
