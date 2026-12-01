@@ -11,7 +11,7 @@ import {directionFor} from './sprite-layout.js';
 import {TIERS} from './weapons.js';
 import {cleanLook} from './hero-look.js';
 import {PETS,petDef,petStats,petUpgradeCost,MAX_PET_LV,PET_HIT_CD,PET_PRICE,PITY,eggPrice,dupeRefund,rollEgg} from './pets.js';
-import {RAID_TIME,RAID_EGGS,RAID_STONES,raidWindow,raidOpen,rollRankGear,raidGearChance,RAID_MIN_SHARE} from './raid.js';
+import {RAID_TIME,RAID_EGGS,RAID_STONES,raidWindow,raidOpen,rollRankGear,raidGearChance,RAID_MIN_SHARE,RAID_ROOM_HP,RAID_ROOM_MIN_DAMAGE} from './raid.js';
 import {SUPPLIES,BUFFS,SHOP_REFRESH,ENHANCE_RATE,DROP_FROM,rollStock,shopTier,supplyPrice,refreshPrice} from './shop.js';
 
 export const CLASSES=[
@@ -356,18 +356,41 @@ canJoinRaid(now=this.clock()){return this.state==='playing'&&this.mode!=='raid'&
 // Damage per second of a hero at the stage's recommended power (simulated heroes deal ~2.6 x combat power);
 // raiders are scaled from it, so heroes stronger than recommended climb the board.
 raidPace(){return 2.6*recommendedPower(this.stage,this.hard);}
-joinRaid(now=this.clock()){
+joinRaid(now=this.clock(),key=null){
   if(!this.canJoinRaid(now))return false;
   const townPosition=this.inTown?{x:this.p.x,y:this.p.y}:null;if(this.inTown)this.leaveTown();
-  const back={mode:this.mode,stage:this.stage,hard:this.hard,outdoorRegion:this.outdoorRegion,townPosition,position:{x:this.p.x,y:this.p.y}};this.raidJoined=raidWindow(now);this.mode='raid';this.resetField();this.bossSpawned=true;
+  const back={mode:this.mode,stage:this.stage,hard:this.hard,outdoorRegion:this.outdoorRegion,townPosition,position:{x:this.p.x,y:this.p.y},hp:this.p.hp,previousRaid:this.raidJoined};this.raidJoined=raidWindow(now);this.mode='raid';this.resetField();this.bossSpawned=true;
   this.addEnemy('boss',240,-Math.PI/2,{guardian:true});const b=this.enemies[0];Object.assign(b,{raid:true,hp:1e15,max:1e15,r:60,rage:true,born:Infinity,speed:b.speed*.8});
-  this.raid={t:RAID_TIME,dmg:0,back,pace:this.raidPace(),raiders:[]};
+  this.raid={t:RAID_TIME,dmg:0,back,pace:this.raidPace(),raiders:[],key,waiting:0};
+  if(key){
+    Object.assign(b,{x:0,y:-145,hp:RAID_ROOM_HP,max:RAID_ROOM_HP,speed:0});
+    Object.assign(this.p,{x:0,y:70});this.vel={x:0,y:0};this.shots=[];this.effects=[];this.delayed=[];
+  }
   this.p.hp=this.maxHp;this.cue('roar');this.emit('raid_start',{raiders:this.raid.raiders.length});return true;
 }
 raidStep(dt){
   const R=this.raid;R.t-=dt;const b=this.enemies.find(e=>e.raid);
   if(b)for(const x of R.raiders)this.raiderFx(x,b,dt);
-  if(R.t<=0)this.finishRaid(false);
+  if(!R.key&&R.t<=0)this.finishRaid(false);
+}
+applyRaidRoom(room){
+  const R=this.raid;
+  if(!R?.key||room.win!==this.raidJoined)return false;
+  if(room.why){this.leaveRaidRoom();return true;}
+  R.room=room;R.t=room.left/1000;
+  const boss=this.enemies.find(enemy=>enemy.raid);
+  if(boss){boss.hp=room.hp;boss.max=room.max;}
+  if(room.result)this.finishRaid(!!R.fell,room);
+  return true;
+}
+leaveRaidRoom(){
+  const R=this.raid;
+  if(!R?.key)return false;
+  this.raid=null;
+  if(!R.room)this.raidJoined=R.back.previousRaid;
+  this.restoreRaidField(R.back);
+  this.p.hp=Math.min(this.maxHp,R.back.hp);
+  return true;
 }
 // Other real players at the world boss: their attacks are shown here, their damage comes from their own game.
 raiderFx(x,b,dt){
@@ -406,22 +429,31 @@ leaveTown(){
 }
 // What a party member sees of you; sent to the relay several times a second.
 partyState(){const top=this.cleared[this.hard?'hard':'normal'];return {name:this.name,job:this.job,app:this.appearance,look:this.look,tier:this.weaponTier,plus:this.weaponPlus|0,armor:this.armorLook??-1,helmet:this.helmetLook,lv:this.level,cp:this.combatPower(),hit:(9+this.level*.8)*this.power(),stage:this.stage,hard:this.hard,cleared:top,town:!!this.inTown,meadow:this.mode==='meadow'&&!this.inTown,raid:this.mode==='raid',x:Math.round(this.p.x),y:Math.round(this.p.y),mv:!!this.moving,atk:this.swing>0,face:this.facing<0?-1:1,dir:this.direction,hp:Math.max(0,this.p.hp/this.maxHp),...this.raidPresence()};}
-raidPresence(){const b=this.raid&&this.enemies.find(e=>e.raid);return b?{rw:this.raidJoined,dmg:Math.round(this.raid.dmg),rx:Math.round(this.p.x-b.x),ry:Math.round(this.p.y-b.y)}:{};}
+raidPresence(){const b=this.raid&&this.enemies.find(e=>e.raid);return b?{rw:this.raidJoined,raidKey:this.raid.key,dmg:Math.round(this.raid.dmg),rx:Math.round(this.p.x-b.x),ry:Math.round(this.p.y-b.y)}:{};}
 // Travel to a friend's stage: farm it when already cleared, otherwise challenge it if allowed.
 canHelp(stage,hard=false){return !!stage&&this.mode!=='raid'&&this.mode!=='rift'&&(stage<=this.cleared[hard?'hard':'normal']||this.canChallenge(stage,hard));}
 helpAt(stage,hard=false){if(!this.canHelp(stage,hard))return false;if(stage<=this.cleared[hard?'hard':'normal'])return this.farmAt(stage,hard)!==false;return !!this.startChallenge(stage,hard);}
-raidBoard(){const R=this.raid;if(!R)return [];return [...R.raiders.map(x=>({...x})),{name:this.name,job:this.job,lv:this.level,dmg:R.dmg,you:true}].sort((a,b)=>b.dmg-a.dmg);}
-finishRaid(fell){
-  const R=this.raid;if(!R)return;const board=this.raidBoard(),rank=board.findIndex(x=>x.you)+1;
+raidBoard(){const R=this.raid;if(!R)return [];return [...R.raiders.map(x=>({...x})),{name:this.name,job:this.job,lv:this.level,dmg:R.room?.damage??R.dmg,you:true}].sort((a,b)=>b.dmg-a.dmg);}
+finishRaid(fell,room=null){
+  const R=this.raid;
+  if(!R||(R.key&&!room?.result))return;
+  const board=room?room.board.map(row=>({...row,you:row.id===room.you})):this.raidBoard();
+  const rank=board.findIndex(x=>x.you)+1;
+  if(rank<1){this.leaveRaidRoom();return;}
   const rewards={eggs:RAID_EGGS,stones:{...RAID_STONES},gear:null};this.supplies.egg=(this.supplies.egg||0)+RAID_EGGS;for(const [k,v] of Object.entries(RAID_STONES))this.supplies[k]=(this.supplies[k]||0)+v;
-  const chance=raidGearChance(board.length),enough=R.dmg>=R.pace*RAID_TIME*RAID_MIN_SHARE;rewards.chance=chance;
+  const chance=raidGearChance(board.length),enough=room?board[rank-1].dmg>=RAID_ROOM_MIN_DAMAGE:R.dmg>=R.pace*RAID_TIME*RAID_MIN_SHARE;rewards.chance=chance;
   rewards.miss=rank>5?'rank':!enough?'damage':null;
   if(!rewards.miss){if(this.rng()<chance){const g=rollRankGear(this.rng,rank,this.job==='novice'?'knight':this.job,this.level);rewards.gear=this.addItem(g);}else rewards.miss='luck';}
-  this.raid=null;this.lastRaid={rank,board,rewards,fell,total:board.length};
-  const {mode,stage,hard,position,townPosition,outdoorRegion}=R.back;this.mode='farm';
+  this.raid=null;this.lastRaid={rank,board,rewards,fell,total:board.length,result:room?.result};
+  this.restoreRaidField(R.back);
+  this.state='raidResult';this.cue('portal');this.emit('raid_end',{rank,total:board.length});
+}
+restoreRaidField(back){
+  const {mode,stage,hard,position,townPosition,outdoorRegion}=back;
+  this.state='playing';this.mode='farm';
   if(mode==='meadow')this.enterOutdoor(outdoorRegion,position);
   else if(!(mode==='challenge'&&this.startChallenge(stage,hard)))this.farmAt(stage,hard);
-  this.p.hp=this.maxHp;this.p.inv=2;if(townPosition)this.enterTown(townPosition);this.state='raidResult';this.cue('portal');this.emit('raid_end',{rank,total:board.length});
+  this.p.hp=this.maxHp;this.p.inv=2;if(townPosition)this.enterTown(townPosition);
 }
 petsLeftToPity(){return PITY-this.petPity;}
 // The pet runs to the nearest crystal/coin (and drop, from Unique) the hero has not reached yet
@@ -745,6 +777,12 @@ serialize(){
   if(this.mode==='meadow'&&!this.inTown)out.meadowPosition={x:this.p.x,y:this.p.y};
   for(const k of keep)out[k]=structuredClone(this[k]);
   if(out.mode==='rift')out.mode='farm';
+  if(this.raid?.key){
+    const {mode,stage,hard,outdoorRegion,townPosition,position,hp}=this.raid.back;
+    Object.assign(out,{mode,stage,hard,outdoorRegion,townPosition,hp,inTown:!!townPosition});
+    if(mode==='meadow')out.meadowPosition=position;
+    if(!this.raid.room)out.raidJoined=this.raid.back.previousRaid;
+  }
   return out;
 }
 static restore(snap,rng=Math.random){
@@ -789,10 +827,14 @@ dropGems(e){
 hit(e,damage,continuous=false){
   if(this.inTown||e.hp<=0)return;if(e.mod==='shield'&&e.hp>e.max*.5)damage*=.5;
   let crit=false;const chance=this.critChance();if(!continuous&&chance>0&&this.rng()<chance){damage*=2;crit=true;}
-  if(e.raid&&this.raid)this.raid.dmg+=damage;
   if(this.counterUntil>this.t)damage*=1.35;
   if(e.exposedUntil>this.t)damage*=1.35;
-  e.hp-=damage;if(!continuous)this.cue('hit',{cls:this.job==='mage'?'mage':this.job==='gunner'?'archer':'blade',volume:.55});e.flash=.12;
+  if(e.raid&&this.raid){
+    if(this.raid.key&&(!this.raid.room||this.raid.fell))return;
+    this.raid.dmg+=damage;
+  }
+  if(!e.raid||!this.raid?.key)e.hp-=damage;
+  if(!continuous)this.cue('hit',{cls:this.job==='mage'?'mage':this.job==='gunner'?'archer':'blade',volume:.55});e.flash=.12;
   if(continuous&&e.damageText?.life>.12){e.damageText.value+=damage;}else{const text={kind:'number',targetId:e.id,x:e.x,y:e.y-e.r*2-12,life:continuous ? .4 : .75,max:continuous ? .4 : .75,value:damage,crit};this.effects.push(text);if(continuous)e.damageText=text;}
   if(e.hp<=0){
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
@@ -842,7 +884,7 @@ end(reason){if(this.state==='ended')return;this.state='ended';this.cue('death');
 lateMobDamageScale(boss){return !this.hard&&this.mode!=='raid'&&this.stage>=51&&!(boss?.damageScale<1) ? .65 : 1;}
 damage(n,source){
   if(this.inTown)return;
-  if(this.state!=='playing')return;
+  if(this.state!=='playing'||(this.raid?.key&&(!this.raid.room||this.raid.fell)))return;
   if(this.dodgeUntil>this.t){
     if(this.counterUntil<=this.t){
       this.counterUntil=this.t+1.8;
@@ -854,7 +896,7 @@ damage(n,source){
   }
   if(this.p.inv>0)return;const boss=this.enemies.find(e=>e.type==='boss'&&e.hp>0),berserk=this.enemies.find(e=>e.berserk&&e.hp>0);n*=stageScale(STAGE_HIT,LATE_HIT,this.eff())*(1-this.guard)*(1-.025*(this.skills.titanbody||0))*(boss?.damageScale??1)*(berserk?berserk.berserkScale??2:1)*(this.mode==='raid'?.5:1)*this.lateMobDamageScale(boss);
   this.p.hp=Math.max(0,this.p.hp-n);this.p.inv=.8;this.cue('hurt');this.emit('damage_taken',{source,damage:n});this.effects.push({kind:'hurt',x:this.p.x,y:this.p.y,life:.25,max:.25});
-  if(this.p.hp<=0){if(this.mode==='raid')this.finishRaid(true);else if(this.mode!=='rift')this.retreat();}
+  if(this.p.hp<=0){if(this.raid?.key){this.raid.fell=true;}else if(this.mode==='raid')this.finishRaid(true);else if(this.mode!=='rift')this.retreat();}
 }
 alive(){return this.enemies.filter(e=>e.hp>0);}
 nearest(range,from=this.p){let best=null,bestD=range;for(const e of this.enemies){if(e.hp<=0)continue;const d=Math.hypot(e.x-from.x,e.y-from.y);if(d<bestD){best=e;bestD=d;}}return best;}
@@ -1040,6 +1082,7 @@ autoInput(){
 }
 update(dt,input={x:0,y:0}){
   if(this.state!=='playing')return;dt=Math.min(.05,Math.max(0,dt));if(this.inTown){stepTown(this,dt,input);this.townPosition={x:this.p.x,y:this.p.y};return;}this.t+=dt;const p=this.p;
+  if(this.raid?.key&&(!this.raid.room||this.raid.fell)){this.raidStep(dt);return;}
   this.move(dt,input);p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
   const st=this.t-this.stageStart,info=stageInfo(this.stage),opening=this.mode==='challenge'&&!this.hard&&this.stage<=3,guardianUp=this.bossSpawned&&this.enemies.some(e=>e.guardian&&e.hp>0);
   if(this.mode==='meadow'){

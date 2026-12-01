@@ -1,7 +1,7 @@
-// World boss raid: opens every 10 minutes of real time for 3 minutes. A raid is a 60-second
-// damage race against a boss that cannot fall. Only real players share the board (relayed by the party server).
+// World boss opens every ten minutes. Each shared encounter is resolved by the relay.
 import {levelTier, rollRaidCrit} from './loot.js';
 export const RAID_EVERY = 600000, RAID_OPEN = 180000, RAID_TIME = 60, RAID_EGGS = 10, RAID_STONES = {luck: 3, guard: 2};
+export const RAID_ROOM_HP = 95000, RAID_ROOM_MIN_DAMAGE = 500;
 export const RAID_BOSS_NAME = 'จอมมารแห่งรอยแยก';
 export const raidWindow = now => Math.floor(now / RAID_EVERY);
 export const raidOpen = now => now % RAID_EVERY < RAID_OPEN;

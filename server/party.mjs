@@ -1,10 +1,10 @@
 // Party relay: players share a 6-character code and see each other's heroes in the same world.
-// The server only relays presence; every client keeps its own monsters and applies ally hits
-// locally. WebSocket framing is implemented here so the server needs no dependencies.
+// Normal exploration runs locally; the world boss shares health and results through the relay.
 import crypto from 'node:crypto';
+import {RaidRooms} from './raid-room.mjs';
 
 export const PARTY_MAX = 4, CODE_LEN = 6, WHO_MAX = 30, ONLINE_MS = 45000, INVITE_TTL = 60000, INVITE_SAME_MS = 30000, INVITE_BURST = 3, INVITE_REFILL_MS = 10000, CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', MAX_FRAME = 16384, STATE_PER_SEC = 20, RAID_SEND_MS = 200, TOP_TIER = 15, LAST_STAGE = 150;
+const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', MAX_FRAME = 16384, STATE_PER_SEC = 20, RAID_SEND_MS = 200, TOP_TIER = 15, LAST_STAGE = 160;
 
 export function makeCode(rng = Math.random) {let s = '';for (let i = 0; i < CODE_LEN; i++) s += CODE_CHARS[Math.floor(rng() * CODE_CHARS.length)];return s;}
 export function cleanCode(code) {return String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, CODE_LEN);}
@@ -20,13 +20,14 @@ export function cleanState(s = {}) {
     town:!!s.town,meadow:!!s.meadow,away:!!s.away,cleared: num(s.cleared, 0, LAST_STAGE) | 0, raid: !!s.raid, x: num(s.x, -5000, 5000), y: num(s.y, -5000, 5000), mv: !!s.mv, atk: !!s.atk,
     face: s.face < 0 ? -1 : 1, dir: ['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w'].includes(s.dir) ? s.dir : 'se', hp: num(s.hp, 0, 1, 1),
     // World boss: which 10-minute window, damage so far and where the hero stands relative to the boss.
+    raidKey:s.raid&&typeof s.raidKey==='string'&&/^[0-9a-f-]{36}$/.test(s.raidKey)?s.raidKey:null,
     rw: s.raid ? num(s.rw, 0, 1e9) | 0 : 0, dmg: s.raid ? num(s.dmg, 0, 1e18) : 0, rx: num(s.rx, -3000, 3000), ry: num(s.ry, -3000, 3000)
   };
 }
 
 // Transport-free party bookkeeping, so it can be tested without sockets.
 export class PartyHub {
-  constructor(rng = Math.random) {this.rng = rng;this.parties = new Map();this.clients = new Set();this.next = 1;}
+  constructor(rng = Math.random) {this.rng = rng;this.parties = new Map();this.clients = new Set();this.raidRooms=new RaidRooms();this.next = 1;}
   connect(send) {const c = {id: this.next++, send, code: null, state: null, budget: STATE_PER_SEC, at: 0, chatBudget: 5, chatAt: 0, whoAt: -1e9, inviteBudget: INVITE_BURST, inviteAt: 0, invites: new Map(), sentTo: new Map()};this.clients.add(c);return c;}
   members(code) {return [...(this.parties.get(code) || [])];}
   others(c) {return this.members(c.code).filter(m => m !== c);}
@@ -59,7 +60,7 @@ export class PartyHub {
       // A small token bucket keeps one client from flooding the party.
       c.budget = Math.min(STATE_PER_SEC, c.budget + (now - c.at) / 1000 * STATE_PER_SEC);c.at = now;
       if (c.budget < 1) return;c.budget--;
-      const fresh = !c.state;c.state = cleanState(msg.s);this.raidState(c, now);this.townState(c,now);if (!c.code) return;
+      const fresh = !c.state;const {raidKey,...presence}=cleanState(msg.s);c.state=presence;this.raidRooms.update(c,raidKey,now);if(raidKey){c.state.raidShared=!!c.raidRoom;c.state.dmg=c.raidRoom?.member.dmg??0;}this.raidState(c, now);this.townState(c,now);if (!c.code) return;
       for (const m of this.others(c)) m.send({t: 'state', id: c.id, s: c.state, fresh});
     }
   }
@@ -127,7 +128,7 @@ export class PartyHub {
     party.delete(c);if (!party.size) {this.parties.delete(code);return;}
     for (const m of party) m.send({t: 'gone', id: c.id});
   }
-  close(c) {if(c.inTown)for(const peer of this.clients)if(peer!==c&&peer.state?.town)peer.send({t:'townGone',id:c.id});this.leave(c);for (const m of this.raiders(c)) m.send({t: 'raidGone', id: c.id});c.raidWin = 0;this.clients.delete(c);}
+  close(c) {this.raidRooms.leave(c);if(c.inTown)for(const peer of this.clients)if(peer!==c&&peer.state?.town)peer.send({t:'townGone',id:c.id});this.leave(c);for (const m of this.raiders(c)) m.send({t: 'raidGone', id: c.id});c.raidWin = 0;this.clients.delete(c);}
 }
 
 function frame(text) {
@@ -138,6 +139,8 @@ function frame(text) {
 
 // Upgrades `path` on an http server to the party WebSocket.
 export function attachParty(server, {path = '/ws', hub = new PartyHub()} = {}) {
+  const raidClock=setInterval(()=>hub.raidRooms.tick(Date.now()),200);
+  raidClock.unref();server.once('close',()=>clearInterval(raidClock));
   server.on('upgrade', (req, socket) => {
     const url = new URL(req.url, 'http://x'), key = req.headers['sec-websocket-key'];
     if (url.pathname !== path || !key || String(req.headers.upgrade).toLowerCase() !== 'websocket') {socket.destroy();return;}

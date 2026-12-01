@@ -8,7 +8,7 @@ export function cleanPartyCode(code) {return String(code || '').toUpperCase().re
 export class PartyLink {
   constructor({url = partyUrl(), Socket = globalThis.WebSocket, store = globalThis.localStorage, now = () => Date.now()} = {}) {
     this.url = url;this.Socket = Socket;this.store = store;this.now = now;
-    this.ws = null;this.code = null;this.you = null;this.members = new Map();this.raiders = new Map();this.towners = new Map();this.status = 'idle';this.error = '';
+    this.ws = null;this.code = null;this.you = null;this.members = new Map();this.raiders = new Map();this.raidRoom=null;this.towners = new Map();this.status = 'idle';this.error = '';
     this.messages = {world:[],party:[],town:[]};this.online = null;this.whoRetry = 0;this.whoQuery = '';this.whoAt = 0;this.invites = [];this.inviteNote = '';this.oninvite = () => {};this.onchat = () => {};this.chatError='';this.queue = [];this.clock = 0;this.retry = 0;this.want = null;this.onchange = () => {};this.onjoin = () => {};
     try {this.want = cleanPartyCode(store?.getItem(PARTY_KEY)) || null;} catch {}
   }
@@ -50,6 +50,7 @@ export class PartyLink {
     else if(m.t==='townRoster'){this.you=m.you;this.towners.clear();for(const p of m.members||[])this.towners.set(p.id,this.member(p.id,p.s));}
     else if(m.t==='towner'){const old=this.towners.get(m.id);if(old){old.s=m.s;old.at=this.now();}else this.towners.set(m.id,this.member(m.id,m.s));}
     else if(m.t==='townGone')this.towners.delete(m.id);
+    else if(m.t==='raidRoom'||m.t==='raidRoomError')this.raidRoom={...m,receivedAt:this.now()};
     else if (m.t === 'raider') {const old = this.raiders.get(m.id);if (old) {old.s = m.s;old.at = this.now();} else this.raiders.set(m.id, {id: m.id, s: m.s, x: m.s.rx, y: m.s.ry, at: this.now()});}
     else if (m.t === 'raidGone') this.raiders.delete(m.id);
     else if (m.t === 'who') {if (typeof m.q === 'string' && m.q !== this.whoQuery.toLowerCase()) return;this.online = Array.isArray(m.list) ? m.list : [];this.onchange();}

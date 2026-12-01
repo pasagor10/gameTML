@@ -241,3 +241,9 @@ The four city shops now use separate building renderers. The armory is a stone k
 - Extended the outdoor route after Bone Valley with 12 hunting regions spanning levels 31–150 and four safe forest camps. The first camp opens at level 30. Forward gates are level-gated and back gates return near the previous exit.
 - Added camp supply vendors, map and minimap labels, and potion quantities of 1, 10, 25, 50 and 100. NPC gear stock now contains defensive gear. Old weapon offers are excluded from the UI and blocked at purchase. Weapons already owned are preserved and the player market continues to support weapons.
 - Automated checks cover both directions of the route, enemy spawning, save restoration, bulk potion pricing and rejection of legacy NPC weapon offers. The campaign and unfinished character work were left as separate changes. No production deployment in this phase.
+
+### Shared world boss
+
+- The party relay now maintains one shared HP pool and countdown per scheduled world boss round. A defeat or timeout produces one final ranking for all participants. A fallen hero waits for the same result.
+- The relay counts bounded increments from cumulative damage reports and retains credit on WebSocket reconnect within the same game session. Boss attack animations and local hit simulation still run on each client. The room is held in relay memory and does not survive a relay restart or a page refresh.
+- Verified shared health, terminal results, replayed counters, reconnect credit and round expiry in automated tests and through two real WebSocket connections. The local game preview uses the updated relay. Production rollout requires the matching client and relay release.
