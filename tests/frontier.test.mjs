@@ -76,7 +76,7 @@ test('map travel restores visited destinations and keeps unexplored regions lock
  assert.equal(saved.warpOutdoor('valley'),false);
 });
 
-test('every frontier region has large foreground trees, ruins and animated landmarks',async()=>{
+test('frontier foreground uses region-appropriate animated silhouettes',async()=>{
  const {frontierProps,drawFrontierProp}=await import('../src/frontier-art.js');
  const calls=[];
  const canvas=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{
@@ -84,10 +84,11 @@ test('every frontier region has large foreground trees, ruins and animated landm
  });
  for(const region of FRONTIER_REGIONS){
   const props=frontierProps(region,-1800,1800,-1800,1800);
-  assert.ok(props.some(prop=>prop.kind==='tree'&&prop.h>220&&isInArena(prop,90)));
-  assert.ok(props.some(prop=>prop.kind==='ruin'&&(region.camp||prop.landmark)));
+  assert.ok(props.some(prop=>prop.h>220&&isInArena(prop,90)));
+  assert.equal(props.some(prop=>prop.kind==='tree'),Boolean(region.camp||['fern','snow','cinder'].includes(region.id)));
+  assert.equal(props.some(prop=>prop.kind==='ruin'),['fern','ruins'].includes(region.id));
   assert.deepEqual(frontierProps(region,1850,2000,1850,2000),[]);
-  for(const kind of ['tree','ruin','beacon']){
+  for(const kind of new Set(props.map(prop=>prop.kind))){
    const prop=props.find(prop=>prop.kind===kind);
    calls.length=0;drawFrontierProp(canvas,prop,0);
    const still=JSON.stringify(calls);

@@ -6,31 +6,38 @@ import {rnd,oval,poly,rr,line,glow,text} from './town-art.js';
 const terrainCache=new Map();
 const propCache=new Map();
 const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
-const landmarks={
- fern:'บ้านเก็บสมุนไพรร้าง',amber:'สถานีขุดอำพัน',mist:'กระท่อมคนพายเรือ',
- snow:'บ้านพักกลางหิมะ',glacier:'หอสำรวจธารน้ำแข็ง',thunder:'สถานีเสาล่อฟ้า',
- cinder:'บ้านคนเฝ้าป่าที่ถูกไฟไหม้',magma:'โรงหลอมร้าง',ruins:'หอประตูเมืองร้าง',
- lotus:'เรือนจันทร์ริมน้ำ',prism:'หอดูดาวหินแตก',crown:'ป้อมยอดฟ้า',
+const scenery={
+ fern:{cover:'tree',count:10,house:'บ้านเก็บสมุนไพรร้าง',landmark:'fern'},
+ amber:{cover:'quarry',count:5,landmark:'quarry'},
+ mist:{cover:'reeds',count:6,landmark:'mist'},
+ snow:{cover:'tree',count:5,landmark:'snow'},
+ glacier:{cover:'ice',count:6,landmark:'ice'},
+ thunder:{cover:'coil',count:4,landmark:'coil'},
+ cinder:{cover:'tree',count:4,landmark:'ember'},
+ magma:{cover:'basalt',count:5,landmark:'vent'},
+ ruins:{cover:'arch',count:4,house:'หอประตูเมืองร้าง',landmark:'arch'},
+ lotus:{cover:'lotus',count:6,landmark:'lotus'},
+ prism:{cover:'prism',count:6,landmark:'prism'},
+ crown:{cover:'shard',count:4,landmark:'sphere'},
 };
-const ruinKinds={amber:'mine',magma:'mine',glacier:'tower',thunder:'tower',ruins:'tower',prism:'tower',crown:'tower'};
 const anchors=[[-750,365],[-320,365],[230,360],[645,190],[-870,-260],[-290,-390],[250,-555],[720,-300],[-1000,670],[425,680]];
 
 export function frontierProps(region,left,right,top,bottom){
  let props=propCache.get(region.id);
  if(!props){
   const seed=region.stage*109;
-  const trees=anchors.map(([x,y],i)=>({
-   x:x+(rnd(seed+i)-.5)*115,y:y+(rnd(seed+i+30)-.5)*105,
-   kind:'tree',size:170+rnd(seed+i+52)*100,seed:seed+i,
-  })).filter(p=>isInArena(p,90)&&(!region.camp||Math.hypot(p.x-FRONTIER_VENDOR.x,p.y-FRONTIER_VENDOR.y)>225));
+  const config=scenery[region.id]??{cover:'tree',count:7,landmark:'beacon'};
+  const foreground=anchors.slice(0,config.count).map(([x,y],i)=>{
+   const size=170+rnd(seed+i+52)*100;
+   return {x:x+(rnd(seed+i)-.5)*115,y:y+(rnd(seed+i+30)-.5)*105,
+    kind:config.cover,size,w:size*1.4,h:size*1.4,seed:seed+i};
+  }).filter(p=>isInArena(p,90)&&(!region.camp||Math.hypot(p.x-FRONTIER_VENDOR.x,p.y-FRONTIER_VENDOR.y)>225));
+  const {site:[x,y]}=frontierLayout(region);
   props=[
-   ...trees.map(p=>({...p,w:p.size*1.4,h:p.size*1.3})),
-   ...[-1,1].map((side,i)=>({
-    x:side*(440+rnd(seed+i+74)*80),y:side*(280+rnd(seed+i+85)*130),
-    kind:'ruin',size:145+i*25,w:245,h:195,seed:seed+i+21,
-    landmark:i===0&&!region.camp?landmarks[region.id]:null,
-   })),
-   ...[[175,-85],[-310,190],[535,-490],[-655,580]].map(([x,y],i)=>({
+   ...foreground,
+   ...(config.house?[{x:-495,y:-340,kind:'ruin',size:161,w:245,h:195,seed:seed+21,landmark:config.house}]:[]),
+   ...(!region.camp?[{x,y,kind:config.landmark,size:280,w:440,h:390,seed:seed+34}]:[]),
+   ...[[175,-85],[535,-490],[-655,580]].map(([x,y],i)=>({
     x,y,kind:'beacon',size:55,w:56,h:110,seed:seed+i,
    })),
   ].map(prop=>({...prop,region}));
@@ -74,7 +81,7 @@ function ancientTree(c,prop,t){
 
 function ruin(c,prop,t){
  const {size:s,region,seed,landmark}=prop;
- const tower=ruinKinds[region.id]==='tower', mine=ruinKinds[region.id]==='mine';
+ const tower=region.id==='ruins';
  const h=tower?s*.93:s*.57, w=s*(tower?.47:.65);
  oval(c,0,8,w*1.31,26,'#1b263559');
  poly(c,[[-w,3],[-w,-h],[-w*.59,-h-8],[-w*.46,-h+8],
@@ -89,7 +96,7 @@ function ruin(c,prop,t){
  }
  if(!tower){
   poly(c,[[-w*1.13,-h+3],[-w*.14,-h-s*.4],[w*.15,-h-s*.34],[w*.07,-h-s*.19],
-   [w*.27,-h-s*.09],[w*.69,-h+s*.035]],mine?'#675072':'#735c68','#40384d',3);
+   [w*.27,-h-s*.09],[w*.69,-h+s*.035]],'#735c68','#40384d',3);
   for(let i=0;i<4;i++)line(c,-w*.92+i*15,-h,w*-.12+i*11,-h-s*.32+i*8,'#ae8580',2);
  }else{
   for(const x of [-w*.83,w*.78])rr(c,x-8,-h-16,18,20,2,'#85778f','#473d52',2);
@@ -109,11 +116,83 @@ function ruin(c,prop,t){
  }
 }
 
+function crystalFormation(c,s,accent,t,kind){
+ const icy=kind==='ice', shards=kind==='shard';
+ const bases=icy?[[-.38,0,.43,-.23],[-.04,0,1.08,-.22],[.34,-.04,.81,-.15]]:
+  shards?[[-.43,-.29,.44,-.18],[.42,-.22,.51,.19],[0,-.11,.72,.02]]:
+  [[-.35,-.05,.48,-.26],[.27,-.03,.64,.17],[-.04,0,.86,.05],[.12,.02,.39,-.1]];
+ for(const [x,y,h,lean] of bases){
+  const bx=x*s,by=y*s,top=by-h*s,tip=bx+lean*s,w=s*(icy?.13:.10);
+  if(shards)oval(c,bx,10,w*1.8,8,'#1e294885');
+  poly(c,[[bx-w,by],[bx-w*1.28,by-h*s*.46],[tip,top],[bx+w,by-h*s*.35],[bx+w*.85,by]],
+   icy?'#72aecf':accent,'#383d61',2.5);
+  poly(c,[[tip,top],[bx+w,by-h*s*.35],[bx+w*.85,by],[bx,by]],icy?'#427698':'#57477a90');
+  line(c,tip,top+5,bx-w*.19,by-h*s*.18,'#e1f8f2',2);
+  const px=bx+Math.sin(t*1.7+x*9)*w,py=top+18+Math.sin(t*2+x)*9;
+  line(c,px-4,py,px+4,py,'#f6f9df',1.7);line(c,px,py-4,px,py+4,'#f6f9df',1.7);
+ }
+}
+function wildLandmark(c,{size:s,seed,region,kind},t){
+ const {accent}=region;
+ oval(c,0,11,s*.58,s*.13,'#17233266');
+ if(['ice','prism','shard'].includes(kind)){crystalFormation(c,s,accent,t,kind);return;}
+ if(kind==='lotus'||kind==='reeds'||kind==='mist'){
+  for(const x of [-.34,0,.31]){
+   const y=x===0?-.62:-.39,sway=Math.sin(t*1.8+x*13)*s*.045;
+   c.beginPath();c.moveTo(x*s,3);c.quadraticCurveTo(x*s-s*.05,y*s*.48,x*s+sway,y*s);
+   c.strokeStyle=accent;c.lineWidth=s*.022;c.stroke();
+   if(kind==='lotus'){
+    for(const side of [-1,1])poly(c,[[x*s+sway,y*s],[x*s+sway+side*s*.17,y*s-s*.14],
+     [x*s+sway+side*s*.09,y*s+s*.04]],'#cc86b4','#814b87',2);
+    oval(c,x*s+sway,y*s,8,5,'#ffe3a0');
+   }else oval(c,x*s+sway,y*s,s*.034,s*.075,kind==='mist'?'#c8e2d0':'#567671');
+  }
+  if(kind==='mist')for(let i=0;i<4;i++)oval(c,(Math.sin(t*.45+i)*.36)*s,-s*(.18+i*.095),s*.47,s*.042,'#deefef24');
+ }else if(kind==='coil'||kind==='sphere'){
+  for(const side of [-1,1])poly(c,[[side*s*.43,0],[side*s*.17,-s*.63],[side*s*.13,-s*.66],
+   [side*s*.22,-s*.16],[side*s*.28,0]],'#676183','#423a59',2.5);
+  const y=-s*.67+Math.sin(t*1.7)*8;
+  glow(c,0,y,s*.36,'rgba(164,238,244,.48)');
+  c.save();c.translate(0,y);c.rotate(t*.4);
+  for(const [rx,ry] of [[.24,.075],[.075,.24]]){
+   c.beginPath();c.ellipse(0,0,s*rx,s*ry,0,0,Math.PI*2);c.strokeStyle='#e6dbb3';c.lineWidth=2.5;c.stroke();
+  }
+  c.restore();
+  poly(c,[[0,y-s*.11],[s*.08,y],[0,y+s*.11],[-s*.08,y]],accent,'#fff0b7',2);
+ }else if(kind==='arch'){
+  for(const side of [-1,1]){
+   poly(c,[[side*s*.55,0],[side*s*.44,-s*.63],[side*s*.21,-s*.86],
+    [side*s*.09,-s*.80],[side*s*.30,-s*.57],[side*s*.34,0]],'#7e718a','#312c43',3);
+   for(let i=1;i<5;i++)line(c,side*s*.34,-i*s*.10,side*s*(.55-i*.018),-i*s*.10,'#50475e',2);
+  }
+  const dy=Math.sin(t*1.25)*7;
+  poly(c,[[-15,-s*.75+dy],[7,-s*.83+dy],[19,-s*.71+dy],[0,-s*.62+dy]],accent,'#554264',2);
+ }else if(['basalt','vent','ember','quarry'].includes(kind)){
+  const hot=kind==='vent'||kind==='ember';
+  for(const [dx,w,h] of [[-.36,.13,.35],[-.14,.16,.62],[.11,.15,.76],[.33,.14,.48]]){
+   const px=s*dx,fx=px-w*s,rx=px+w*s;
+   poly(c,[[fx,0],[fx,-h*s+12],[px,-h*s],[rx,-h*s+9],[rx,0]],hot?'#5c4056':'#69536a','#342b47',2);
+   poly(c,[[px,-h*s],[rx,-h*s+9],[rx,0],[px,0]],hot?'#392d46':'#493a58');
+   line(c,fx+4,-h*s+14,px,-h*s+6,accent,3);
+  }
+  for(let i=0;i<5;i++){
+   const a=(t*.65+i*.19)%1,px=Math.sin(seed+i*2.8+a*2)*s*.34;
+   oval(c,px,-s*(.23+a*.64),hot?4-a*2:2.2,hot?3-a:2.2,hot?'#ffc083':accent);
+  }
+ }else{
+  const shade=kind==='snow'?'#d3e3ef':accent;
+  for(const side of [-1,1])poly(c,[[0,0],[side*s*.05,-s*.2],[side*s*.42,-s*.61],
+   [side*s*.58,-s*.48],[side*s*.37,-s*.17]],shade,'#475d77',2);
+  for(let i=0;i<7;i++)oval(c,Math.sin(seed+i*2.1+t*.9)*s*.5,-s*(.1+i*.09),2.5,2.5,'#e6f6e8');
+ }
+}
+
 export function drawFrontierProp(c,prop,time){
  const t=reducedMotion?.matches?0:time;
  c.save();c.translate(prop.x,prop.y);
  if(prop.kind==='tree')ancientTree(c,prop,t);
  else if(prop.kind==='ruin')ruin(c,prop,t);
+ else if(prop.kind!=='beacon')wildLandmark(c,prop,t);
  else{
   const {region,seed}=prop,h=-67+Math.sin(t*2+seed)*6;
   oval(c,0,2,23,8,'#191f305c');
