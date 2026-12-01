@@ -1,3 +1,4 @@
+import {canBackgroundFarm,pendingFarmCheckpoint} from './background-auto.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {renderRegionAtlas} from './region-atlas.js';
 import {openMarket,pendingMarketTransfer} from './market-ui.js';
@@ -89,8 +90,8 @@ function setScreen(name){needsRender=true;document.body.dataset.screen=name;$('o
 function start(){track('start');try{characterStore.removeItem(SAVE_KEY);}catch{}setScreen('playing');run=new Run(Math.random,profile);try{run.loadStash(JSON.parse(characterStore.getItem('tilmo-stash')||'null'));}catch{}mergeGoldGrants(run,characterStore.active,localStorage);seen=0;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;run.returnToVillageOnDefeat=true;run.enterTown(HOME_START);saveRun();toast('ตื่นที่บ้านแล้ว · ไปพบนายเฝ้าประตู');beep();}
 const introMarkup=$('overlay').innerHTML;function resume(save){track('start');setScreen('playing');run=Run.restore(save.run);run.returnToVillageOnDefeat=true;mergeGoldGrants(run,characterStore.active,localStorage);seen=run.events.length;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;beep();
   if(run.inTown&&pendingMarketTransfer(characterStore)){run.state='market';return;}
-  const away=save.auto&&!run.inTown?Math.min(MAX_BACKLOG,(Date.now()-save.at)/1000):0;
-  if(save.auto&&!run.inTown&&autoPlay&&away>=1){run.holdPicks=true;awayFrom={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};addAwayTime(away);toast('กำลังเก็บผลฟาร์มขณะปิดเกม…');}else{toast(run.inTown?'ยินดีต้อนรับกลับหมู่บ้าน':`เล่นต่อ · ด่าน ${run.stage} · Lv.${run.level}`);run.openPending();}saveRun();maybeOpenGoldPacks();}
+  const away=save.auto&&canBackgroundFarm(run,autoPlay)?Math.min(MAX_BACKLOG,(Date.now()-save.at)/1000):0;
+  if(away>=1){run.holdPicks=true;awayFrom={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};addAwayTime(away);toast('กำลังเก็บผลฟาร์มขณะปิดเกม…');}else{toast(run.inTown?'ยินดีต้อนรับกลับหมู่บ้าน':`เล่นต่อ · ด่าน ${run.stage} · Lv.${run.level}`);run.openPending();}saveRun();maybeOpenGoldPacks();}
 function escapeText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function readCharacter(key,id,fallback=null){try{return JSON.parse(characterStore.getItem(key,id))??fallback;}catch{return fallback;}}
 function showDuel(){
@@ -636,15 +637,37 @@ addEventListener('blur',()=>{clearInput();if(started&&run.state==='playing'&&!au
 // a slow timer feeds the simulation in fixed steps, time away is replayed when the player is back,
 // and level-ups are banked for the player to pick.
 let awaySummary='',backlog=0,backlogTotal=0,awaySince=0,awayFrom=null,extrapolate=0;const STEP=.05,MAX_BACKLOG=8*3600,FULL_SIM=20*60;
-function goAway(){if(['inventory','shop','skills','pets','regionMap','raidResult'].includes(run.state)){run.state='playing';uiState='';}if(!started||run.inTown||run.rift||!autoPlay||run.state!=='playing'||awayFrom)return;run.holdPicks=true;awaySince=performance.now();awayFrom={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};}
+function goAway(){
+ if(!started||!canBackgroundFarm(run,autoPlay))return;
+ run.holdPicks=true;
+ awaySince=Date.now();
+ awayFrom??={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};
+}
+function accrueBackgroundTime(){
+ if(!awaySince)return;
+ const now=Date.now();
+ if(canBackgroundFarm(run,autoPlay))addAwayTime(Math.max(0,now-awaySince)/1000);
+ awaySince=now;
+}
 // Up to 20 minutes away is replayed in full; beyond that, EXP and kills accrue at the rate the
 // replay achieved, so even a whole night away resolves in a moment.
 function addAwayTime(seconds){const total=Math.min(MAX_BACKLOG,backlog+extrapolate+seconds);backlog=Math.min(FULL_SIM,total);extrapolate=total-backlog;backlogTotal=Math.max(backlogTotal,total);}
-document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();saveRun();if(started&&run.state==='playing'&&!autoPlay)pause();else goAway();}else if(awaySince){addAwayTime((performance.now()-awaySince)/1000);awaySince=0;}});
-function autoStep(){if(run.inTown||run.state!=='playing')return false;run.reviveOnDefeat=true;if(!run.magnetLimited()&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();run.update(STEP,run.autoInput());return true;}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden){
+  clearInput();
+  if(started&&run.state==='playing'&&!autoPlay)pause();
+  else goAway();
+  saveRun();
+ }else if(awaySince){accrueBackgroundTime();awaySince=0;}
+});
+function autoStep(){if(!canBackgroundFarm(run,autoPlay))return false;run.reviveOnDefeat=true;if(!run.magnetLimited()&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();run.update(STEP,run.autoInput());return true;}
 function drain(budgetMs){const until=performance.now()+budgetMs;while(backlog>=STEP&&performance.now()<until){if(!autoStep()){backlog=0;break;}backlog-=STEP;run.cues.length=0;}}
 function finishAway(){if(!awayFrom)return;if(extrapolate>0&&run.t>awayFrom.t+30){const span=run.t-awayFrom.t,xp=Math.round((run.xpEarned-awayFrom.xp)/span*extrapolate),kills=Math.round((run.kills-awayFrom.kills)/span*extrapolate);const gold=Math.round((run.goldEarned-awayFrom.gold)/span*extrapolate);run.xp+=xp;run.xpEarned+=xp;run.kills+=kills;run.gold+=gold;run.goldEarned+=gold;run.checkLevel();}extrapolate=0;const picks=run.skillPoints,away=Math.round(backlogTotal/60);awaySummary=(`ฟาร์มระหว่างไม่อยู่${away?` ${away} นาที`:''}: กำจัด +${run.kills-awayFrom.kills} · Lv.${awayFrom.level}→${run.level} · 🪙+${(run.goldEarned-awayFrom.gold).toLocaleString()}${run.stage!==awayFrom.stage?` · อยู่ด่าน ${stageName()}`:''}${picks?` · แต้มสกิลรอลง ${picks}`:''}`);toast(awaySummary);awayFrom=null;backlogTotal=0;run.holdPicks=false;run.openPending();uiState='';saveRun();}
-setInterval(()=>{if(document.hidden&&started&&awaySince){const now=performance.now();addAwayTime((now-awaySince)/1000);awaySince=now;drain(60);}},1000);
+setInterval(()=>{
+ if(!document.hidden||!awaySince)return;
+ accrueBackgroundTime();
+ drain(50);
+},1000);
 // The run is saved every few seconds and when the page hides, so a refresh resumes it.
 const SAVE_KEY='tilmo-save';
 function saveRun(){
@@ -655,7 +678,12 @@ function saveRun(){
   mergeGoldGrants(run,characterStore.active,localStorage);
   characterStore.setItem('tilmo-stash',JSON.stringify(run.stash()));
   if(run.state==='ended')characterStore.removeItem(SAVE_KEY);
-  else characterStore.setItem(SAVE_KEY,JSON.stringify({at:Date.now(),auto:autoPlay&&!run.inTown&&!run.rift&&!run.riftReward,run:run.serialize()}));
+  else{
+   const auto=canBackgroundFarm(run,autoPlay);
+   if(auto&&document.hidden)accrueBackgroundTime();
+   const at=pendingFarmCheckpoint(Date.now(),auto?backlog+extrapolate:0);
+   characterStore.setItem(SAVE_KEY,JSON.stringify({at,auto,run:run.serialize()}));
+  }
   return true;
  }catch{return false;}
 }
