@@ -75,3 +75,24 @@ test('map travel restores visited destinations and keeps unexplored regions lock
  saved.state='regionMap';saved.mode='raid';
  assert.equal(saved.warpOutdoor('valley'),false);
 });
+
+test('every frontier region has large foreground trees, ruins and animated landmarks',async()=>{
+ const {frontierProps,drawFrontierProp}=await import('../src/frontier-art.js');
+ const calls=[];
+ const canvas=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{
+  get(target,key){return target[key]??((...args)=>calls.push([key,...args]));},
+ });
+ for(const region of FRONTIER_REGIONS){
+  const props=frontierProps(region,-1800,1800,-1800,1800);
+  assert.ok(props.some(prop=>prop.kind==='tree'&&prop.h>220&&isInArena(prop,90)));
+  assert.ok(props.some(prop=>prop.kind==='ruin'&&(region.camp||prop.landmark)));
+  assert.deepEqual(frontierProps(region,1850,2000,1850,2000),[]);
+  for(const kind of ['tree','ruin','beacon']){
+   const prop=props.find(prop=>prop.kind===kind);
+   calls.length=0;drawFrontierProp(canvas,prop,0);
+   const still=JSON.stringify(calls);
+   calls.length=0;drawFrontierProp(canvas,prop,1);
+   assert.notEqual(JSON.stringify(calls),still,`${region.id} ${kind}`);
+  }
+ }
+});

@@ -1,6 +1,6 @@
 import {renderRegionAtlas} from './region-atlas.js';
 import {openMarket,pendingMarketTransfer} from './market-ui.js';
-import {drawCamp,drawFrontier} from './frontier-art.js';
+import {drawCamp,drawFrontier,drawFrontierProp,frontierProps} from './frontier-art.js';
 import {FRONTIER_VENDOR} from './frontier.js';
 import {drawBoneValley,valleyProps,drawValleyProp} from './bone-valley-art.js';
 import {drawValleyMonster} from './valley-monster-art.js';
@@ -868,7 +868,8 @@ renderEnemies.sort((a,b)=>a.y-b.y);let drawnHero=false;
 // Meadow trees, pillars and the gate sort with the actors; one standing in front of the hero turns see-through.
 const isForest=run.mode==='meadow'&&run.outdoorRegion==='forest';
 const isValley=run.mode==='meadow'&&run.outdoorRegion==='valley';
-const props=isValley?valleyProps(left,right,top,bottom):isForest?twilightProps(left,right,top,bottom):
+const frontier=run.mode==='meadow'&&!isValley&&!isForest&&run.outdoorRegion!=='meadow'?outdoorRegion(run.outdoorRegion):null;
+const props=frontier?frontierProps(frontier,left,right,top,bottom):isValley?valleyProps(left,right,top,bottom):isForest?twilightProps(left,right,top,bottom):
  run.mode==='meadow'&&run.outdoorRegion==='meadow'?meadowProps(left,right,top,bottom):[];
 if(run.mode==='meadow'&&outdoorRegion(run.outdoorRegion).camp)props.push({...FRONTIER_VENDOR,camp:true});
 if(run.mode==='meadow'){
@@ -885,7 +886,8 @@ const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(
   ctx.save();
   if(p.y>run.p.y&&p.y-run.p.y<235&&Math.abs(p.x-run.p.x)<132)ctx.globalAlpha=.56;
   drawOutdoorGate(ctx,p,run.t,Boolean(p.level&&run.level<p.level));ctx.restore();continue;
- }drawOutdoorProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
+ }if(frontier){drawFrontierProp(ctx,p,run.t);continue;}
+ drawOutdoorProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
 for(const enemy of renderEnemies){if(!drawnHero&&enemy.y>run.p.y){propsTo(run.p.y);hero(run.p.x,run.p.y);drawnHero=true;}propsTo(enemy.y);monster(enemy);}
 if(!drawnHero){propsTo(run.p.y);hero(run.p.x,run.p.y);}propsTo(Infinity);
 {const rb=run.raid&&run.enemies.find(e=>e.raid);if(rb){const list=run.raid.raiders.filter(x=>x.x!==undefined).slice(0,30);list.forEach((x,i)=>{const px=x.x,py=x.y;drawHero(ctx,px,py,{job:x.job,appearance:x.appearance,look:x.look,tier:x.tier,plus:x.plus|0,armor:x.armor,helmet:x.helmet,time:run.t+i*.7,moving:x.moving,attacking:!!x.atk,facing:x.face,direction:x.direction||'se'});ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#10203a';const tag=`${x.name} Lv.${x.lv}`;ctx.strokeText(tag,px,py-120);ctx.fillStyle='#bff0ff';ctx.fillText(tag,px,py-120);});}}

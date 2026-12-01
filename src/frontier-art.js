@@ -1,8 +1,128 @@
-import {ARENA_POLYGON} from './arena.js';
+import {ARENA_POLYGON,isInArena} from './arena.js';
 import {FRONTIER_BACK,FRONTIER_FORWARD,FRONTIER_VENDOR} from './frontier.js';
 import {rnd,oval,poly,rr,line,glow,text} from './town-art.js';
 
 const terrainCache=new Map();
+const propCache=new Map();
+const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
+const landmarks={
+ fern:'บ้านเก็บสมุนไพรร้าง',amber:'สถานีขุดอำพัน',mist:'กระท่อมคนพายเรือ',
+ snow:'บ้านพักกลางหิมะ',glacier:'หอสำรวจธารน้ำแข็ง',thunder:'สถานีเสาล่อฟ้า',
+ cinder:'บ้านคนเฝ้าป่าที่ถูกไฟไหม้',magma:'โรงหลอมร้าง',ruins:'หอประตูเมืองร้าง',
+ lotus:'เรือนจันทร์ริมน้ำ',prism:'หอดูดาวหินแตก',crown:'ป้อมยอดฟ้า',
+};
+const ruinKinds={amber:'mine',magma:'mine',glacier:'tower',thunder:'tower',ruins:'tower',prism:'tower',crown:'tower'};
+const anchors=[[-750,365],[-320,365],[230,360],[645,190],[-870,-260],[-290,-390],[250,-555],[720,-300],[-1000,670],[425,680]];
+
+export function frontierProps(region,left,right,top,bottom){
+ let props=propCache.get(region.id);
+ if(!props){
+  const seed=region.stage*109;
+  const trees=anchors.map(([x,y],i)=>({
+   x:x+(rnd(seed+i)-.5)*115,y:y+(rnd(seed+i+30)-.5)*105,
+   kind:'tree',size:170+rnd(seed+i+52)*100,seed:seed+i,
+  })).filter(p=>isInArena(p,90)&&(!region.camp||Math.hypot(p.x-FRONTIER_VENDOR.x,p.y-FRONTIER_VENDOR.y)>225));
+  props=[
+   ...trees.map(p=>({...p,w:p.size*1.4,h:p.size*1.3})),
+   ...[-1,1].map((side,i)=>({
+    x:side*(440+rnd(seed+i+74)*80),y:side*(280+rnd(seed+i+85)*130),
+    kind:'ruin',size:145+i*25,w:245,h:195,seed:seed+i+21,
+    landmark:i===0&&!region.camp?landmarks[region.id]:null,
+   })),
+   ...[[175,-85],[-310,190],[535,-490],[-655,580]].map(([x,y],i)=>({
+    x,y,kind:'beacon',size:55,w:56,h:110,seed:seed+i,
+   })),
+  ].map(prop=>({...prop,region}));
+  propCache.set(region.id,props);
+ }
+ return props.filter(p=>p.x+p.w/2>left&&p.x-p.w/2<right&&p.y+30>top&&p.y-p.h<bottom);
+}
+
+function ancientTree(c,prop,t){
+ const {region,seed,size:s}=prop;
+ const cold=region.terrain==='ice',charred=['cinder','magma','ruins'].includes(region.id);
+ const sway=Math.sin(t*1.35+seed)*5;
+ oval(c,0,9,s*.38,s*.105,'#17233255');
+ poly(c,[[-s*.22,9],[-s*.09,-16],[-s*.045,-s*.64],[s*.06,-s*.65],[s*.09,-12],[s*.22,9],[s*.08,5],[0,13],[-s*.08,6]],charred?'#4a3743':'#6e524e','#302c3b',3);
+ line(c,-s*.035,-s*.59,-s*.055,-9,'#a88a6f',3);
+ for(const side of [-1,1]){
+  line(c,0,-s*.4,side*s*.25+sway,-s*.79,'#483746',s*.045);
+  line(c,side*s*.17,-s*.67,side*s*.31+sway,-s*.72,'#483746',s*.025);
+ }
+ c.save();c.translate(sway,0);
+ if(cold||charred){
+  for(let i=0;i<4;i++){
+   const y=-s*(.43+i*.14),w=s*(.41-i*.073);
+   poly(c,[[-w,y+8],[-w*.42,y-s*.11],[0,y-s*.35],[w*.38,y-s*.12],[w,y],[w*.2,y+s*.07]],cold?'#465f76':'#503f58','#2c3349',2);
+   line(c,-w*.83,y-2,0,y-s*.27,region.accent,3);
+  }
+ }else{
+  for(const [x,y,rx,ry] of [[-.29,-.67,.27,.19],[.28,-.71,.28,.2],[-.13,-.86,.34,.21],[.17,-.93,.28,.22],[0,-1.04,.25,.18]]){
+   const shade=c.createLinearGradient(0,s*(y-ry),0,s*(y+ry));
+   shade.addColorStop(0,region.accent);shade.addColorStop(1,'#294654');
+   oval(c,s*x,s*y,s*rx,s*ry,shade);
+   for(let i=0;i<4;i++)oval(c,s*(x+(rnd(seed+i+y*17)-.5)*rx),s*(y-ry*.33+i*.024),s*.027,s*.014,'#e9f3c425');
+  }
+ }
+ c.restore();
+ for(let i=0;i<4;i++){
+  const a=seed+i*2.2+t*.85;
+  oval(c,(i-1.5)*s*.22+Math.cos(a)*17,-s*(.38+i*.12)+Math.sin(a)*9,2.3,2.3,region.accent);
+ }
+}
+
+function ruin(c,prop,t){
+ const {size:s,region,seed,landmark}=prop;
+ const tower=ruinKinds[region.id]==='tower', mine=ruinKinds[region.id]==='mine';
+ const h=tower?s*.93:s*.57, w=s*(tower?.47:.65);
+ oval(c,0,8,w*1.31,26,'#1b263559');
+ poly(c,[[-w,3],[-w,-h],[-w*.59,-h-8],[-w*.46,-h+8],
+  [0,-h*.82],[w*.3,-h+15],[w,-h-3],[w,3]],'#847b89','#3b374b',3);
+ poly(c,[[w*.59,-h*.89],[w,-h-3],[w,3],[w*.56,3]],'#555065');
+ for(let y=-h*.64;y<0;y+=18){
+  line(c,-w+3,y,w-2,y,'#5b536a',2);
+  for(let i=-2;i<=2;i++){
+   const x=(i+Math.round(y/18)%2*.31)*w*.39;
+   line(c,x,y,x-2,y+15,'#5b536a',1);
+  }
+ }
+ if(!tower){
+  poly(c,[[-w*1.13,-h+3],[-w*.14,-h-s*.4],[w*.15,-h-s*.34],[w*.07,-h-s*.19],
+   [w*.27,-h-s*.09],[w*.69,-h+s*.035]],mine?'#675072':'#735c68','#40384d',3);
+  for(let i=0;i<4;i++)line(c,-w*.92+i*15,-h,w*-.12+i*11,-h-s*.32+i*8,'#ae8580',2);
+ }else{
+  for(const x of [-w*.83,w*.78])rr(c,x-8,-h-16,18,20,2,'#85778f','#473d52',2);
+ }
+ rr(c,-w*.21,-h*.59,w*.42,h*.59,[19,19,0,0],'#342b43','#524460',3);
+ poly(c,[[-w*.29,-1],[-w*.24,-h*.36],[w*.20,-h*.30],[w*.16,-1]],'#6e5657','#40364b',2);
+ for(let i=0;i<5;i++){
+  const x=(rnd(seed+i)-.5)*w*2.5,y=4+i*2;
+  poly(c,[[x-11,y],[x-6,y-8],[x+8,y-7],[x+12,y+2]],'#88818f','#494255',1.4);
+ }
+ c.beginPath();c.moveTo(w*.52,-h*.69);
+ c.quadraticCurveTo(w*.72+Math.sin(t*2+seed)*9,-h*.53,w*.56,-h*.27);
+ c.lineTo(w*.37,-h*.31);c.lineTo(w*.35,-h*.66);c.closePath();c.fillStyle=region.accent;c.fill();
+ if(landmark){
+  rr(c,-78,14,156,23,4,'#2c2636dc','#b09271',1);
+  text(c,landmark,0,26,13);
+ }
+}
+
+export function drawFrontierProp(c,prop,time){
+ const t=reducedMotion?.matches?0:time;
+ c.save();c.translate(prop.x,prop.y);
+ if(prop.kind==='tree')ancientTree(c,prop,t);
+ else if(prop.kind==='ruin')ruin(c,prop,t);
+ else{
+  const {region,seed}=prop,h=-67+Math.sin(t*2+seed)*6;
+  oval(c,0,2,23,8,'#191f305c');
+  poly(c,[[-18,1],[-12,-35],[0,-42],[12,-35],[18,1]],'#5c536c','#312b47',2);
+  glow(c,0,h,36,'rgba(173,228,242,.42)');
+  poly(c,[[0,h-16],[10,h],[0,h+13],[-10,h]],region.accent,'#f5d8ae',1.5);
+ }
+ c.restore();
+}
+
 function feature(c,x,y,region,size){
  const {accent,terrain}=region;
  oval(c,x,y,size*.53,size*.16,'#141c294c');
@@ -60,6 +180,7 @@ export function drawFrontier(c,region){
 }
 export function drawCamp(c,time){
  const {x,y}=FRONTIER_VENDOR;
+ if(reducedMotion?.matches)time=0;
  c.save();c.translate(x,y);
  oval(c,0,15,147,48,'#23314085');
  for(const side of[-1,1]){
@@ -67,6 +188,10 @@ export function drawCamp(c,time){
   poly(c,[[tx-56,15],[tx-17,-61],[tx+22,-68],[tx+68,15]],'#bd8e68','#473a50',4);
   poly(c,[[tx-25,15],[tx+4,-52],[tx+34,15]],'#52465d','#51435d',2);
   line(c,tx+4,-52,tx+4,15,'#e5be87',2);
+ }
+ for(let i=0;i<5;i++){
+  const drift=(time*19+i*17)%85;
+  oval(c,Math.sin(drift*.045)*12,-4-drift,4+drift*.11,2+drift*.06,'#e9d6b735');
  }
  glow(c,0,27,65,'rgba(255,166,99,.5)');
  poly(c,[[-17,34],[-12,12],[0,-6+Math.sin(time*6)*4],[13,16],[16,34]],'#ef9b5b','#f9c87d',2);
