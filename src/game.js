@@ -26,7 +26,7 @@ import {mergeGoldGrants} from './gold-grants.js';
 import {track} from './analytics.js';
 import {mountSocial} from './social-ui.js';
 import {PartyLink} from './party.js';
-import {leaderboard,townRivals} from './rivals.js';
+import {leaderboard} from './rivals.js';
 import {createCharacterStore,CHARACTER_LIMIT,CURRENT_ROSTER} from './characters.js?v=novice1';
 import {paintHeroPortrait,paintLobby} from './lobby-art.js';
 import {openHeroCreator} from './hero-creator.js';
@@ -457,7 +457,7 @@ function syncPartyBtn(){const n=party.members.size,here=party.list().filter(ally
 $('topupBtn').onclick=showTopup;
 $('goldPacksBtn').onclick=()=>{if(run.state==='goldPacks')closePanel();else if(started&&run.state==='playing'){run.state='goldPacks';uiState='';}};
 $('partyBtn').onclick=()=>{if(run.state==='party')closePanel();else openPanel('party');};
-// Leaderboard and online list: real players from the server, NPC rivals always marked "NPC".
+// Leaderboard and online list from real player data.
 const ranks={online:null,top:[],at:Date.now()-55000,tab:'rank'};
 // The viewer is online too, even before their first presence update reaches the server.
 function onlineNow(){if(!ranks.online)return null;const list=[...ranks.online];if(!list.some(p=>p.name===run.name&&p.job===run.job))list.push({name:run.name,job:run.job,level:run.level,stage:run.stage,hard:run.hard});return list;}
@@ -467,15 +467,15 @@ function syncRankBtn(){if(!started)return;const me=myRank();$('rankInfo').textCo
 $('rankBtn').onclick=()=>{if(run.state==='ranking')closePanel();else{openPanel('ranking');pollRanking(true);}};
 function renderRanking(){
   const overlay=$('overlay'),job=id=>CLASSES.find(c=>c.id===id)?.name||'นักผจญภัย',me={name:run.name,job:run.job,level:run.level,cleared:run.cleared.normal|0,cp:Math.round(run.combatPower())};
-  const npc='<i class="npc-tag" title="ตัวละครคู่แข่งที่ระบบสร้าง ไม่ใช่ผู้เล่นจริง">NPC</i>',stageOf=n=>n?stageInfo(Math.min(LAST_STAGE,n)).label:'—';
+  const stageOf=n=>n?stageInfo(Math.min(LAST_STAGE,n)).label:'—';
   const rows=leaderboard(ranks.top,me),mine=rows.find(r=>r.you),shown=rows.slice(0,30);if(mine&&!shown.includes(mine))shown.push(mine);
-  const rankRow=r=>`<li class="rank-row${r.you?' you':''}${r.npc?' npc':''}"><span class="rk${r.rank<=3?' top'+r.rank:''}">${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</span><b>${escapeText(r.name)} ${r.npc?npc:''}${r.online?'<i class="on-dot" title="ออนไลน์"></i>':''}</b><small>${job(r.job)} · ผ่านด่าน ${stageOf(r.cleared)} · พลัง ${r.cp.toLocaleString()}</small><em>Lv.${r.level}</em></li>`;
-  const live=onlineNow(),town=townRivals();
+  const rankRow=r=>`<li class="rank-row${r.you?' you':''}"><span class="rk${r.rank<=3?' top'+r.rank:''}">${r.rank<=3?['🥇','🥈','🥉'][r.rank-1]:r.rank}</span><b>${escapeText(r.name)} ${r.online?'<i class="on-dot" title="ออนไลน์"></i>':''}</b><small>${job(r.job)} · ผ่านด่าน ${stageOf(r.cleared)} · พลัง ${r.cp.toLocaleString()}</small><em>Lv.${r.level}</em></li>`;
+  const live=onlineNow();
   const onlineBody=live===null?'<p class="party-note">เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ ลองใหม่อีกครั้ง</p>'
-    :`<ul class="party-list online-list"><li class="rank-h">ผู้เล่นออนไลน์ตอนนี้ · ${live.length} คน</li>${live.length?live.map(p=>`<li class="party-row"><b>${escapeText(p.name)} <span>Lv.${p.level}</span></b><small>${job(p.job)} · ด่าน ${stageInfo(Math.min(LAST_STAGE,p.stage)).label}${p.hard?' (ยาก)':''}</small><em class="ok">ออนไลน์</em></li>`).join(''):'<li class="party-row"><small>ยังไม่มีผู้เล่นคนอื่นออนไลน์ ชวนเพื่อนมาเล่นด้วยกันได้ที่ปุ่มปาร์ตี้</small></li>'}<li class="rank-h">นักผจญภัย NPC ในเมือง</li>${town.map(p=>`<li class="party-row npc"><b>${escapeText(p.name)} ${npc} <span>Lv.${p.level}</span></b><small>${job(p.job)} · ผ่านด่าน ${stageOf(p.cleared)}</small><em class="dim">พักในเมือง</em></li>`).join('')}</ul>`;
+    :`<ul class="party-list online-list"><li class="rank-h">ผู้เล่นออนไลน์ตอนนี้ · ${live.length} คน</li>${live.length?live.map(p=>`<li class="party-row"><b>${escapeText(p.name)} <span>Lv.${p.level}</span></b><small>${job(p.job)} · ด่าน ${stageInfo(Math.min(LAST_STAGE,p.stage)).label}${p.hard?' (ยาก)':''}</small><em class="ok">ออนไลน์</em></li>`).join(''):'<li class="party-row"><small>ยังไม่มีผู้เล่นคนอื่นออนไลน์ ชวนเพื่อนมาเล่นด้วยกันได้ที่ปุ่มปาร์ตี้</small></li>'}</ul>`;
   overlay.innerHTML=`<div class="panel party-panel rank-panel"><header class="char-head"><h2>🏆 อันดับนักผจญภัย</h2><button class="close-x" id="closeRank" aria-label="ปิด">✕</button></header>
   <div class="rank-tabs"><button data-tab="rank" aria-pressed="${ranks.tab==='rank'}">อันดับ</button><button data-tab="online" aria-pressed="${ranks.tab==='online'}">ออนไลน์${live?` (${live.length})`:''}</button></div>
-  ${ranks.tab==='rank'?`<p class="awakening-note">เรียงตามเลเวล แล้วด่านที่ผ่าน · ผู้เล่นที่ออนไลน์ใน 30 วันล่าสุด รวมกับคู่แข่ง ${npc} ที่เก่งขึ้นทุกวัน${mine?` · คุณอยู่อันดับ <b>${mine.rank}</b>`:''}</p><ol class="rank-list">${shown.map(rankRow).join('')}</ol>`:onlineBody}
+  ${ranks.tab==='rank'?`<p class="awakening-note">เรียงตามเลเวล แล้วด่านที่ผ่าน · ผู้เล่นที่ออนไลน์ใน 30 วันล่าสุด${mine?` · คุณอยู่อันดับ <b>${mine.rank}</b>`:''}</p><ol class="rank-list">${shown.map(rankRow).join('')}</ol>`:onlineBody}
   <div class="row shop-actions"><button type="button" id="rankDuel" class="secondary">⚔ ประลองกับบอท</button><button class="primary" id="rankBack">กลับเข้าสนาม ↗</button></div></div>`;
   $('closeRank').onclick=$('rankBack').onclick=closePanel;
   $('rankDuel').onclick=showDuel;
