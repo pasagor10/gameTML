@@ -53,3 +53,25 @@ test('camps offer bulk supplies while legacy NPC weapon stock cannot be bought',
  assert.equal(run.buyGear(0),false);
  assert.equal(run.gold,500);
 });
+
+test('map travel restores visited destinations and keeps unexplored regions locked',()=>{
+ const run=new Run(()=>.42,{job:'knight'});
+ run.state='regionMap';
+ assert.equal(run.warpOutdoor('valley'),false);
+ run.state='playing';
+ run.enterOutdoor('valley');
+ const old=run.serialize();
+ delete old.visitedOutdoor;
+ const saved=Run.restore(old);
+ assert.deepEqual(saved.visitedOutdoor,['meadow','forest','valley']);
+ assert.ok(saved.enterTown());
+ saved.state='regionMap';
+ assert.equal(saved.warpOutdoor('camp-fern'),false);
+ assert.ok(saved.warpOutdoor('forest'));
+ assert.equal(saved.inTown,false);
+ assert.equal(saved.outdoorRegion,'forest');
+ assert.equal(saved.state,'playing');
+ assert.deepEqual(Run.restore(saved.serialize()).visitedOutdoor,['meadow','forest','valley']);
+ saved.state='regionMap';saved.mode='raid';
+ assert.equal(saved.warpOutdoor('valley'),false);
+});
