@@ -1,0 +1,192 @@
+/* Shared interface for the Crystal Frontier. Keep layout rules close to each surface. */
+#game, #safe-town-ui {
+  --hud-ink: #181627;
+  --hud-face: #2b2540;
+  --hud-edge: #a18a6a;
+  --hud-gold: #f1d9a8;
+  --hud-mint: #a5ece0;
+  --hud-muted: #d1c6df;
+  --hud-shadow: 0 3px 0 #121021, 0 7px 18px #110f2080;
+}
+
+#game .hero-card,
+#game .stage-plate,
+#safe-town-ui .refuge-banner {
+  border: 1px solid var(--hud-edge);
+  border-radius: 5px 15px;
+  background: linear-gradient(112deg, #36304de8, #1b182cee 72%);
+  box-shadow: var(--hud-shadow);
+  color: #fff6e5;
+}
+
+#game .hero-card::before,
+#game .stage-plate::before,
+#safe-town-ui .refuge-banner::before {
+  position: absolute;
+  top: -3px;
+  left: 17px;
+  width: 6px;
+  height: 6px;
+  content: "";
+  background: var(--hud-mint);
+  border: 1px solid var(--hud-ink);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+#game .hero-card .portrait {
+  border-color: var(--hud-edge);
+  background: radial-gradient(ellipse at 45% 25%, #686181, #29273c 75%);
+  border-radius: 5px 11px;
+}
+#game .lv-chip {
+  background: #e9cc94;
+  color: #2d2335;
+  text-shadow: none;
+}
+#game .power-pill,
+#game .res-pill {
+  background: #1e1b30f2;
+  border: 1px solid var(--hud-edge);
+  color: var(--hud-gold);
+  box-shadow: var(--hud-shadow);
+}
+#game .res-pill.kills { color: var(--hud-muted); border-color: #85799e; }
+#game .sp-head { color: var(--hud-gold); }
+#game .sp-mode {
+  background: #3d3655;
+  color: var(--hud-mint);
+  box-shadow: inset 0 0 0 1px #7ea6a477;
+}
+#game .sp-sub, #game .sp-time { color: var(--hud-muted); }
+#game .stage-plate .objective.sp-tip {
+  background: #161423a8;
+  color: #ede2ca;
+  border-radius: 4px;
+}
+#game .stage-plate .main-quest-hud { color: var(--hud-mint); }
+#game .stage-plate .sp-summon {
+  background: #433659;
+  border: 1px solid var(--hud-edge);
+  box-shadow: 0 2px 0 #20182a;
+  color: var(--hud-gold);
+}
+#game .hud .sys button,
+#game :is(.party-chip,.rank-chip,.raid-chip) {
+  border: 1px solid var(--hud-edge);
+  border-radius: 4px 10px;
+  background: #272238f5;
+  color: #f5ecd9;
+  box-shadow: var(--hud-shadow);
+}
+#game :is(.party-chip,.rank-chip,.raid-chip) small { color: var(--hud-muted); }
+#game .party-chip.on, #game .raid-chip.live { border-color: var(--hud-mint); }
+#game #minimap {
+  border-color: var(--hud-edge);
+  border-radius: 4px 12px;
+  box-shadow: var(--hud-shadow);
+}
+#game #bossbar {
+  color: #ffe6cd;
+  background: #251b32ef;
+  border-color: #d39591;
+}
+#game .skill-slot {
+  background: #272039;
+  border-color: #a69ac377;
+  border-radius: 5px 11px;
+}
+#game .skill-slot.ready { border-color: var(--hud-gold); }
+#game .skill-slot.always { border-color: #e1a188; }
+#game .skill-slot.casting { border-color: var(--hud-mint); }
+#game .play-actions .act {
+  border: 1px solid var(--hud-edge);
+  border-radius: 5px 13px;
+  background: linear-gradient(155deg, #493d60, #241d37 72%);
+  color: #fff2d6;
+  box-shadow: var(--hud-shadow);
+}
+#game .play-actions .act[aria-pressed=true] {
+  background: linear-gradient(155deg, #36625e, #253a4b);
+  border-color: var(--hud-mint);
+  color: #e0fff7;
+}
+#game .play-actions .act:disabled { border-color: #7b718d; }
+#game #dodgeBtn { background: #253e49; border-color: var(--hud-mint); }
+
+#safe-town-ui .refuge-banner h2 { color: var(--hud-gold); }
+#safe-town-ui .refuge-district { color: var(--hud-mint); }
+#safe-town-ui .refuge-dock {
+  background: #211c34f5;
+  border: 1px solid var(--hud-edge);
+  border-radius: 5px 15px;
+  box-shadow: var(--hud-shadow);
+  scrollbar-width: thin;
+  scrollbar-color: #85739d #211c34;
+}
+#safe-town-ui .refuge-dock button {
+  color: var(--hud-gold);
+  border-right-color: #a18a6a45;
+  border-radius: 4px 9px;
+}
+#safe-town-ui .refuge-dock b { color: var(--hud-mint); }
+#safe-town-ui .refuge-dock small { color: var(--hud-muted); }
+#safe-town-ui .refuge-dock button:is(:hover,.is-near) {
+  background: #544467;
+  border-color: var(--hud-edge);
+  transform: none;
+}
+#safe-town-ui .refuge-interact button {
+  background: #e6ca94;
+  color: #2b2135;
+  border-color: #fff1c5;
+  border-radius: 4px 10px;
+}
+
+/* Sheets, lobby, and encounters inherit the same materials and focus treatment. */
+#game #overlay > .panel {
+  color: #f6edf1;
+  border-color: var(--hud-edge);
+  background: linear-gradient(145deg, #302942, #1a1729 80%);
+  box-shadow: 0 16px 45px #0e0c1ac4;
+}
+#game #overlay[data-screen=intro] {
+  background: radial-gradient(ellipse at 24% 14%, #4a3b64, transparent 64%), #1a1729;
+}
+#game #overlay > .panel h2 { color: var(--hud-gold); }
+#game #overlay > .panel :is(.char-head,.bag-head) { border-color: #a18a6a66; }
+#game #overlay > .panel :is(.primary,.secondary,.close-x) {
+  border: 1px solid #9d88a8;
+  border-radius: 4px 10px;
+  background: #3b314f;
+  color: #ffefd8;
+}
+#game #overlay > .panel .primary {
+  border-color: #fff0c8;
+  background: #e6ca94;
+  color: #30243b;
+  text-shadow: none;
+}
+#game #overlay > .panel :is(.secondary,.close-x):enabled:hover { background: #534666; }
+#game :is(button,a,input,select):focus-visible,
+#safe-town-ui button:focus-visible {
+  outline: 2px solid var(--hud-mint);
+  outline-offset: 2px;
+}
+
+@media (min-width: 1000px) {
+  #game .hero-card { width: 264px; }
+  #game .stage-plate { width: clamp(264px, 25vw, 340px); }
+  #game .play-actions { gap: 5px; }
+  #game .play-actions .act { width: 54px; height: 57px; }
+  #safe-town-ui .refuge-dock { max-width: calc(100vw - 30px); }
+  #safe-town-ui .refuge-dock button { min-width: 94px; padding: 8px; gap: 6px; }
+  #safe-town-ui .refuge-dock b { width: 25px; font-size: 22px; }
+}
+@media (max-width: 700px) {
+  #game .play-actions .act { border-radius: 4px 9px; }
+  #safe-town-ui .refuge-dock { padding: 4px; }
+  #safe-town-ui .refuge-dock button { min-height: 44px; padding: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #game .skill-slot, #safe-town-ui .refuge-dock button { transition: none; }
+}
