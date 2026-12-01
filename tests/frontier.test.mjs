@@ -96,3 +96,16 @@ test('every frontier region has large foreground trees, ruins and animated landm
   }
  }
 });
+
+test('each frontier map has a distinct route and its landmarks stay inside the arena',async()=>{
+ const {frontierLayout}=await import('../src/frontier-layout.js');
+ const routes=new Set(),motifs=new Set();
+ for(const region of FRONTIER_REGIONS){
+  const {route,motif,site:[x,y]}=frontierLayout(region);
+  assert.ok(route.every(point=>isInArena(point,16)),region.id);
+  assert.ok(isInArena({x,y},16),region.id);
+  routes.add(JSON.stringify(route));motifs.add(motif);
+ }
+ assert.equal(routes.size,FRONTIER_REGIONS.length);
+ assert.equal(motifs.size,13);
+});

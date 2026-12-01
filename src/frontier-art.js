@@ -1,5 +1,6 @@
 import {ARENA_POLYGON,isInArena} from './arena.js';
-import {FRONTIER_BACK,FRONTIER_FORWARD,FRONTIER_VENDOR} from './frontier.js';
+import {FRONTIER_VENDOR} from './frontier.js';
+import {frontierLayout} from './frontier-layout.js';
 import {rnd,oval,poly,rr,line,glow,text} from './town-art.js';
 
 const terrainCache=new Map();
@@ -142,6 +143,47 @@ function feature(c,x,y,region,size){
   poly(c,[[x,y-size*peak],[x+size*.38,y-size*.4],[x+size*.45,y],[x+size*.13,y]],'#30395284');
  }
 }
+function groundLandmark(c,region,{motif,site:[x,y]}){
+ const {accent,ground,stage}=region;
+ c.save();c.translate(x,y);
+ if(['pools','lotuses','clearing'].includes(motif)){
+  const pools=motif==='clearing'?[[0,0,230,128]]:[[-132,70,155,82],[128,6,174,92],[20,-162,114,68]];
+  for(const [px,py,rx,ry] of pools){
+   oval(c,px,py,rx+13,ry+9,'#233c4c');
+   oval(c,px,py,rx,ry,motif==='clearing'?'#b4ac884f':motif==='pools'?'#658b98':'#455b80');
+   for(let i=0;i<12;i++){
+    const angle=i*2.4,r=Math.sqrt(i/12);
+    oval(c,px+Math.cos(angle)*rx*r,py+Math.sin(angle)*ry*r,8+i%3*3,2+i%4,accent+'a0');
+   }
+  }
+ }else if(['fissure','lava','roots'].includes(motif)){
+  const marks=[[-420,-220],[-215,-145],[-130,-5],[72,65],[125,175],[320,250]];
+  for(const [width,color] of [[92,'#252d45'],[66,motif==='lava'?'#d24d48':motif==='roots'?'#293f49':'#5089ad'],[11,accent]]){
+   c.beginPath();marks.forEach(([px,py],i)=>i?c.lineTo(px,py):c.moveTo(px,py));
+   c.lineJoin='round';c.lineCap='round';c.lineWidth=width;c.strokeStyle=color;c.stroke();
+  }
+ }else{
+  const glyph=motif==='sigil'||motif==='prisms';
+  const sizes=motif==='terraces'?[285,216,150,86]:motif==='quarry'?[260,192,122]:[215,159,96];
+  for(const [i,r] of sizes.entries()){
+   if(glyph){
+    c.beginPath();c.ellipse(0,0,r,r*.54,i*.16,0,Math.PI*2);
+    c.strokeStyle=i%2?accent:'#272d4d';c.lineWidth=i===0?6:3;c.stroke();
+   }else{
+    const points=[[-r,-r*.15],[-r*.54,-r*.58],[r*.23,-r*.63],[r,-r*.17],[r*.73,r*.37],[-r*.52,r*.46]];
+    poly(c,points,i%2?ground:accent+'44',accent+'ad',2);
+   }
+  }
+  for(let i=0;i<17;i++){
+   const px=(rnd(stage+i)-.5)*340,py=(rnd(stage+i+35)-.5)*160;
+   if(motif==='blocks')rr(c,px,py,32+i%4*12,14,2,'#ada1aa','#4c465c',2);
+   else if(motif==='drifts')oval(c,px,py,30+i%5*7,10,'#daecf0ad');
+   else if(motif==='embers')oval(c,px,py,11+i%5,5,i%3?'#342b3d':'#e58565');
+   else poly(c,[[px-7,py],[px,py-14],[px+7,py],[px,py+6]],accent+'b0');
+  }
+ }
+ c.restore();
+}
 function terrain(c,region){
  c.fillStyle='#203248';c.fillRect(-1800,-1800,3600,3600);
  poly(c,ARENA_POLYGON.map(({x,y})=>[x,y]),region.ground,region.accent,5);
@@ -151,8 +193,9 @@ function terrain(c,region){
   const x=-1300+rnd(seed+i)*2600,y=-1150+rnd(seed+i+4000)*2450;
   oval(c,x,y,13+rnd(seed+i+21)*25,7,i%3?'#ffffff12':'#0b19232b');
  }
- const route=[FRONTIER_BACK,{x:-500,y:560},{x:25,y:180},{x:380,y:-140},FRONTIER_FORWARD];
- for(const [color,width] of [['#26334e',94],[region.accent,78],['#524e6375',70]]){
+ const layout=frontierLayout(region),{route}=layout;
+ groundLandmark(c,region,layout);
+ for(const [color,width] of [['#26334e',region.camp?104:86],[region.accent,region.camp?88:70],['#524e6375',region.camp?76:58]]){
   c.beginPath();c.moveTo(route[0].x,route[0].y);
   for(const {x,y} of route.slice(1))c.lineTo(x,y);
   c.lineJoin='round';c.lineCap='round';c.lineWidth=width;c.strokeStyle=color;c.stroke();
