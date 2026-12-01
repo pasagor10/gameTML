@@ -1,4 +1,4 @@
-// Town shop: class gear, potions and buffs, and enhancement stones, bought with gold.
+// Town shop: defensive gear, potions and buffs, and enhancement stones, bought with gold.
 // Gear stock is rolled per refresh (free every 10 minutes of play, or paid); consumables are always in stock.
 import {REQ_LEVEL} from './weapons.js';
 
@@ -28,10 +28,10 @@ export const DROP_FROM = 6;
 // The best tier the hero can wear now.
 export function shopTier(level) {let t = 0;for (let i = 0; i < GEAR_PRICE.length; i++) if (level >= REQ_LEVEL[i]) t = i;return t;}
 export function rollStock(level, job, rng) {
-  const top = shopTier(level), kinds = job === 'novice' ? ['armor', 'helmet', 'ring'] : ['weapon', 'weapon', 'armor', 'helmet', 'ring'];
+  const top = shopTier(level), kinds = ['armor', 'helmet', 'ring'];
   return Array.from({length: SHOP_SIZE}, (_, i) => {
     const kind = i < kinds.length ? kinds[i] : kinds[Math.floor(rng() * kinds.length)];
     const tier = i < kinds.length ? top : Math.max(0, top - (rng() < .45 ? 1 : 0));
-    return {kind, tier, job: kind === 'weapon' ? job : null, price: GEAR_PRICE[tier], sold: false};
+    return {kind, tier, job: null, price: GEAR_PRICE[tier], sold: false};
   });
 }

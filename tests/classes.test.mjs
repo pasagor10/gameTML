@@ -138,8 +138,8 @@ test('EXP crystals vary by monster and roll, with rare gold crystals',()=>{
 test('town shop sells gear, potions, buffs and stones for gold',async()=>{
   const {supplyPrice,refreshPrice,GEAR_PRICE}=await import('../src/shop.js');
   const r=new Run(()=>.5,{job:'knight'});r.enemies=[];r.spawn=1000;r.level=15;r.gold=5000;
-  const stock=r.ensureShop();assert.equal(stock.length,6);assert.ok(stock.every(o=>o.tier<=1));assert.ok(stock.some(o=>o.kind==='weapon'&&o.job==='knight'));
-  const i=stock.findIndex(o=>o.kind==='weapon'),before=r.gold,item=r.buyGear(i);assert.ok(item);assert.equal(r.gold,before-stock[i].price);assert.equal(r.buyGear(i),false,'sold out');
+  const stock=r.ensureShop();assert.equal(stock.length,6);assert.ok(stock.every(o=>o.tier<=1));assert.ok(stock.every(o=>o.kind!=='weapon'));
+  const i=stock.findIndex(o=>o.kind==='armor'),before=r.gold,item=r.buyGear(i);assert.ok(item);assert.equal(r.gold,before-stock[i].price);assert.equal(r.buyGear(i),false,'sold out');
   assert.ok(r.buySupply('potion',5));assert.equal(r.supplies.potion,5);assert.ok(r.buySupply('xp'));assert.equal(r.buffs.xp,300);
   assert.ok(r.buySupply('luck'));assert.equal(r.supplies.luck,1);assert.equal(r.buySupply('nope'),false);
   const g=r.gold;assert.ok(r.refreshShop());assert.equal(r.gold,g-refreshPrice(1));assert.ok(supplyPrice('potion',3)>supplyPrice('potion',1));assert.equal(GEAR_PRICE.length,TIERS.length);

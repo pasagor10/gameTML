@@ -8,7 +8,7 @@ test('refuge freezes combat and farm rewards while walking remains possible; lea
  assert.equal(r.partyState().town,true);assert.ok(r.leaveTown());assert.equal(r.p.x,old.x);assert.equal(r.p.y,old.y);assert.equal(r.partyState().town,false);
 });
 test('saved town position restores safely and purchases persist when returning to the field',()=>{
- const r=new Run(()=>.5,{job:'knight'});r.gold=1000000;r.level=80;r.p.x=170;r.p.y=210;r.enterTown();r.p.x=-330;r.p.y=-180;r.townPosition={x:r.p.x,y:r.p.y};r.ensureShop();const offer=r.shopStock.findIndex(o=>o.kind==='weapon');const item=r.buyGear(offer);assert.ok(item);const gold=r.gold;
+ const r=new Run(()=>.5,{job:'knight'});r.gold=1000000;r.level=80;r.p.x=170;r.p.y=210;r.enterTown();r.p.x=-330;r.p.y=-180;r.townPosition={x:r.p.x,y:r.p.y};r.ensureShop();const offer=r.shopStock.findIndex(o=>o.kind==='armor');const item=r.buyGear(offer);assert.ok(item);const gold=r.gold;
  const b=Run.restore(r.serialize(),()=>.5);assert.ok(b.inTown);assert.equal(b.p.x,-330);assert.equal(b.p.y,-180);assert.equal(b.gold,gold);assert.ok(b.bag.some(i=>i.id===item.id));b.leaveTown();assert.equal(b.p.x,170);assert.equal(b.p.y,210);
 });
 test('town obstacles and NPC routes stay in bounds; overlays stop movement',()=>{

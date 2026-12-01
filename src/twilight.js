@@ -1,3 +1,4 @@
+import {FRONTIER_REGIONS, FRONTIER_FORWARD, FRONTIER_BACK, FRONTIER_RETURN} from './frontier.js';
 import {FOREST_VALLEY_GATE, FOREST_VALLEY_RETURN, VALLEY, VALLEY_FOREST_GATE, VALLEY_LEVEL} from './bone-valley.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HABITATS, MEADOW_NAME} from './meadow.js';
 
@@ -23,14 +24,22 @@ const forestHabitats=[
 
 const meadow={id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,entry:MEADOW_ENTRY,habitats:MEADOW_HABITATS};
 const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,entry:{x:-805,y:805},habitats:forestHabitats};
-const regions={meadow,forest,valley:VALLEY};
-export function outdoorRegion(id) {return regions[id]??meadow;}
+export const OUTDOOR_REGIONS=[meadow,forest,VALLEY,...FRONTIER_REGIONS];
+const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));
+export function outdoorRegion(id) {return regions.get(id)??meadow;}
 export function outdoorRegionForStage(stage) {
-  return Object.values(regions).find(region=>region.stage===stage)??meadow;
+  return OUTDOOR_REGIONS.find(region=>region.stage===stage)??meadow;
 }
 
 export function outdoorGates(id) {
+  const nextGate=region=>({...FRONTIER_FORWARD,label:region.name,to:region.id,level:region.level});
+  const index=FRONTIER_REGIONS.findIndex(region=>region.id===id);
+  if(index>=0){
+    const previous=FRONTIER_REGIONS[index-1]??VALLEY,next=FRONTIER_REGIONS[index+1];
+    return [{...FRONTIER_BACK,label:previous.name,to:previous.id,arrival:FRONTIER_RETURN},...(next?[nextGate(next)]:[])];
+  }
   if(id==='valley')return [
+    nextGate(FRONTIER_REGIONS[0]),
     {...VALLEY_FOREST_GATE,label:FOREST_NAME,to:'forest',arrival:FOREST_VALLEY_RETURN},
   ];
   if(id==='forest')return [

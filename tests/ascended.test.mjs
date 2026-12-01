@@ -26,10 +26,11 @@ test('ascension spends saved points and increases damage and HP without affectin
 test('new shop unlocks wearable tiers and upgrades old low-tier stock without a refresh fee',()=>{
  for(const lv of [1,36,45,50,55,60,70,80]){
   const stock=rollStock(lv,'gunner',()=>0);assert.ok(stock.every(o=>REQ_LEVEL[o.tier]<=lv));
-  for(const kind of ['weapon','armor','helmet','ring'])assert.ok(stock.some(o=>o.kind===kind&&o.tier===shopTier(lv)));
+  for(const kind of ['armor','helmet','ring'])assert.ok(stock.some(o=>o.kind===kind&&o.tier===shopTier(lv)));
+  assert.ok(stock.every(o=>o.kind!=='weapon'));
  }
  const r=new Run(()=>.5,{job:'mage'});r.level=36;r.ensureShop();r.level=70;r.gold=1000000;
- const stock=r.ensureShop();assert.ok(stock.some(o=>o.tier===9));const i=stock.findIndex(o=>o.kind==='weapon');
+ const stock=r.ensureShop();assert.ok(stock.some(o=>o.tier===9));const i=stock.findIndex(o=>o.kind==='armor');
  const item=r.buyGear(i);assert.equal(item.tier,9);assert.ok(r.equipItem(item.id));assert.equal(r.buyGear(i),false);
 });
 

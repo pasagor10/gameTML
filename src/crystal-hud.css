@@ -387,3 +387,12 @@
   #game .village-dialogue .vd-portrait { align-self: start; }
   #game .village-dialogue p { min-height: 0; }
 }
+
+#game #overlay > .region-map {
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+#game .region-map .region-route {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 156px), 1fr));
+}
+#game .region-map .region-entry { padding: 8px 10px; min-height: 54px; }

@@ -25,7 +25,7 @@ export const TOWN_BOUNDS={left:-1480,right:1480,top:-900,bottom:900};
 export const TOWN_SOLIDS=[{x:-470,y:30,w:110,h:40,kind:'stall',awning:'#3f7fd9'},{x:360,y:30,w:110,h:40,kind:'stall',awning:'#d9555f'},{x:-45,y:-640,w:90,h:50,kind:'statue'}];
 export const TOWN_BUILDINGS=[{x:-860,y:-880,w:420,h:260},{x:440,y:-880,w:420,h:260},{x:-1440,y:-380,w:400,h:270},{x:1040,y:-380,w:400,h:270},TOWN_HOME,{x:520,y:150,w:400,h:240},{x:-1440,y:220,w:320,h:250},{x:1120,y:220,w:320,h:250}];
 export const TOWN_NPCS=[
- {id:'arms',name:'บรอนน์ · ร้านอาวุธ',short:'ร้านอาวุธ',x:-650,y:-575,service:'gear',job:'knight',tier:3,icon:'⚔'},
+ {id:'arms',name:'บรอนน์ · ร้านชุดเกราะ',short:'ร้านชุดเกราะ',x:-650,y:-575,service:'gear',job:'knight',tier:3,icon:'⚔'},
  {id:'potions',name:'มีรา · ร้านยา',short:'ร้านยา',x:650,y:-575,service:'supply',job:'mage',tier:1,icon:'⚗'},
  {id:'forge',name:'โบลต์ · ช่างตีบวก',short:'ช่างตีบวก',x:-1240,y:-65,service:'forge',job:'knight',tier:0,icon:'⚒'},
  {id:'pets',name:'ลูน่า · สัตว์เลี้ยง',short:'สัตว์เลี้ยง',x:1240,y:-65,service:'pet',job:'gunner',tier:1,icon:'♧'},

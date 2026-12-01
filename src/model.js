@@ -1,3 +1,4 @@
+import {FRONTIER_VENDOR} from './frontier.js';
 import {MEADOW_RESPAWN_SECONDS} from './meadow.js';
 import {FOREST_LANDMARKS, FOREST_SPRING_COOLDOWN, nearbyOutdoorGate, outdoorRegion} from './twilight.js';
 import {advanceQuest, restoreQuestStep} from './quests.js';
@@ -468,6 +469,10 @@ fieldMarkOpen(mark){
 }
 nearFieldMark(){
   if(this.state!=='playing'||this.inTown)return null;
+  if(this.mode==='meadow'&&outdoorRegion(this.outdoorRegion).camp){
+    return Math.hypot(this.p.x-FRONTIER_VENDOR.x,this.p.y-FRONTIER_VENDOR.y)<=FIELD_MARK_RANGE
+      ?{...FRONTIER_VENDOR,id:'camp-supply',label:'ซื้อเสบียง'}:null;
+  }
   if(this.mode==='meadow'&&this.outdoorRegion==='forest'){
     return FOREST_LANDMARKS.find(mark=>
       Math.hypot(this.p.x-mark.x,this.p.y-mark.y)<=FIELD_MARK_RANGE&&
@@ -655,11 +660,11 @@ ensureShop(){if(!this.shopStock.length||this.shopClock<=0||Math.max(...this.shop
 refreshShop(){const cost=refreshPrice(this.stage);if(this.gold<cost)return false;this.gold-=cost;this.shopStock=rollStock(this.level,this.job,this.rng);this.shopClock=SHOP_REFRESH;this.cue('coin');return true;}
 buyGear(index){
   const offer=this.shopStock[index];if(!offer||offer.sold||this.gold<offer.price||this.bag.length>=BAG_MAX)return false;
-  if(offer.kind==='weapon'&&offer.job!==this.job)return false;
+  if(offer.kind==='weapon')return false;
   this.gold-=offer.price;offer.sold=true;const item=this.addItem(offer);this.cue('loot',TIERS[offer.tier].id);this.emit('bought',{name:itemName(item)});return item;
 }
 buySupply(id,count=1){
-  if(!(id in SUPPLIES||id in BUFFS)||!(count>=1))return false;const price=supplyPrice(id,this.stage)*count;if(this.gold<price)return false;this.gold-=price;
+  if(!(Object.hasOwn(SUPPLIES,id)||Object.hasOwn(BUFFS,id))||!Number.isSafeInteger(count)||count<1||count>100)return false;const price=supplyPrice(id,this.stage)*count;if(this.gold<price)return false;this.gold-=price;
   if(id in BUFFS)this.buffs[id]+=BUFFS[id].seconds*count;else this.supplies[id]+=count;
   this.cue('coin');this.emit('bought',{id,count});return true;
 }
@@ -787,7 +792,7 @@ hit(e,damage,continuous=false){
         this.valleyKills++;this.progressQuest({type:'valley_hunt',count:this.valleyKills});
       }else if(this.outdoorRegion==='forest'){
         this.forestKills++;this.progressQuest({type:'forest_hunt',count:this.forestKills});
-      }else{
+      }else if(this.outdoorRegion==='meadow'){
         this.meadowKills++;this.progressQuest({type:'meadow_hunt',count:this.meadowKills});
       }
     }

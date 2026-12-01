@@ -91,14 +91,10 @@ function stepStone(c,x,y,w){
  poly(c,[[x-9,y],[x+w+9,y],[x+w+16,y+11],[x-16,y+11]],'#77758b','#4d566e',2);
  poly(c,[[x-16,y+11],[x+w+16,y+11],[x+w+16,y+19],[x-16,y+19]],'#67647b','#4f4e67',1.5);
 }
-function swordRack(c,x,y){
+function armorDisplay(c,x,y){
  rr(c,x-28,y-61,56,66,6,'#293154','#576986',3);
- for(const off of [-13,13]){
-  const h=off<0?49:40;
-  poly(c,[[x+off-4,y-12],[x+off-3,y-h+7],[x+off,y-h],[x+off+4,y-h+7],[x+off+4,y-12]],'#adc5ca','#617b94',1.4);
-  line(c,x+off-7,y-11,x+off+7,y-11,'#d6b178',2.6);
-  line(c,x+off,y-9,x+off,y-3,'#9b7667',2.6);
- }
+ poly(c,[[x-16,y-48],[x,y-54],[x+16,y-48],[x+13,y-26],[x,y-17],[x-13,y-26]],'#a8c0d8','#546d91',2);
+ line(c,x,y-47,x,y-24,'#e2c692',3);
 }
 function armoryShop(c,w,h){
  const x=w/2,base=h-24;
@@ -109,7 +105,7 @@ function armoryShop(c,w,h){
   stoneWall(c,sx,7,100,base-7);
   poly(c,[[sx-8,17],[sx+108,17],[sx+108,-2],[sx+93,-2],[sx+93,-24],[sx+68,-24],[sx+68,-4],[sx+40,-4],[sx+40,-24],[sx+14,-24],[sx+14,-2],[sx-8,-2]],'#7e8eaa','#425573',3);
   for(let yy=37;yy<base;yy+=49)rr(c,sx,yy,100,8,2,'#a2a8b7','#697b97',1.3);
-  swordRack(c,sx+50,base-34);
+  armorDisplay(c,sx+50,base-34);
  }
  shingles(c,[[69,49],[x, -86],[w-69,49]],'#5275a2','#304866','#90adc1');
  poly(c,[[x-18,5],[x, -15],[x+18,5],[x+12,29],[x,39],[x-12,29]],'#d7bb7d','#4c5571',2);
@@ -119,7 +115,7 @@ function armoryShop(c,w,h){
  rr(c,x-47,base-105,94,104,[26,26,0,0],'#3e404e','#3a3544',3);
  for(let i=0;i<5;i++)line(c,x-35+i*17,base-73,x-35+i*17,base-5,'#6e625e',1.4);
  line(c,x,base-98,x,base-5,'#302c40',2);
- stepStone(c,x-62,base-1,124);serviceSign(c,'ร้านอาวุธ',x,base-130,166,'#334666');
+ stepStone(c,x-62,base-1,124);serviceSign(c,'ร้านชุดเกราะ',x,base-130,166,'#334666');
 }
 function pharmacyShop(c,w,h){
  const x=w/2,base=h-24;

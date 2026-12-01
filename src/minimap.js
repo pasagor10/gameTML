@@ -1,3 +1,4 @@
+import {FRONTIER_VENDOR} from './frontier.js';
 import {ARENA_POLYGON} from './arena.js';
 import {FOREST_LANDMARKS, outdoorGates, outdoorRegion} from './twilight.js';
 import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS} from './safe-town.js';
@@ -36,6 +37,7 @@ export function drawMinimap(canvas,run) {
       else ctx.lineTo(x(point.x),y(point.y));
     }
     ctx.closePath();ctx.fill();
+    if(outdoorRegion(run.outdoorRegion).camp)dot(FRONTIER_VENDOR,4,'#87e4c1');
     for(const habitat of outdoorRegion(run.outdoorRegion).habitats)dot(habitat,5,'#a96953');
     for(const enemy of run.enemies)if(enemy.hp>0&&enemy.habitat)dot(enemy,1.8,'#f5a98c');
     if(run.outdoorRegion==='forest')for(const mark of FOREST_LANDMARKS)dot(mark,4,mark.id==='forest-spring'?'#83e5ed':'#d3affe');

@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Run} from '../src/model.js';
+import {isInArena} from '../src/arena.js';
+import {FRONTIER_REGIONS, FRONTIER_VENDOR} from '../src/frontier.js';
+import {outdoorGates} from '../src/twilight.js';
+import {supplyPrice} from '../src/shop.js';
+
+test('linked outdoor route continues from Bone Valley to the level 150 region and back',()=>{
+ const run=new Run(()=>.42,{job:'knight'});
+ run.level=29;
+ assert.ok(run.enterOutdoor('valley'));
+ Object.assign(run.p,outdoorGates('valley').find(g=>g.level));
+ assert.equal(run.crossOutdoorGate(),'locked');
+ run.level=150;
+ for(const region of FRONTIER_REGIONS){
+  const gate=outdoorGates(run.outdoorRegion).find(g=>g.to===region.id);
+  assert.ok(isInArena(gate,16),region.name);
+  Object.assign(run.p,gate);
+  assert.equal(run.crossOutdoorGate(),region.id);
+  assert.equal(run.enemies.length,region.camp?0:36);
+  assert.ok(run.enemies.every(enemy=>Number.isFinite(enemy.hp)&&enemy.hp>0));
+  assert.equal(Run.restore(run.serialize()).outdoorRegion,region.id);
+ }
+ assert.equal(FRONTIER_REGIONS.at(-1).levels,'141–150');
+ for(const region of [...FRONTIER_REGIONS].reverse()){
+  assert.equal(run.outdoorRegion,region.id);
+  const back=outdoorGates(region.id).find(g=>!g.level);
+  assert.ok(isInArena(back,16),region.name);
+  Object.assign(run.p,back);
+  assert.equal(run.crossOutdoorGate(),back.to);
+ }
+ assert.equal(run.outdoorRegion,'valley');
+});
+
+test('camps offer bulk supplies while legacy NPC weapon stock cannot be bought',()=>{
+ const run=new Run(()=>.42,{job:'knight'});
+ run.enterOutdoor(FRONTIER_REGIONS[0].id,FRONTIER_VENDOR);
+ assert.equal(run.nearFieldMark().id,'camp-supply');
+ const cost=supplyPrice('potion',run.stage)*100;
+ run.gold=cost-1;
+ assert.equal(run.buySupply('potion',100),false);
+ run.gold=cost;
+ assert.equal(run.buySupply('potion',1.5),false);
+ assert.equal(run.buySupply('potion',101),false);
+ const before=run.supplies.potion;
+ assert.ok(run.buySupply('potion',100));
+ assert.equal(run.gold,0);
+ assert.equal(run.supplies.potion,before+100);
+ assert.equal(Run.restore(run.serialize()).supplies.potion,before+100);
+ run.gold=500;
+ run.shopStock=[{kind:'weapon',tier:0,price:20,job:'knight',sold:false}];
+ assert.equal(run.buyGear(0),false);
+ assert.equal(run.gold,500);
+});

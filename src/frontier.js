@@ -1,0 +1,32 @@
+const fields=[
+ ['fern','พงเฟิร์นโบราณ','#315e51','#87aa64','grove',['ภูตรากไม้','ผึ้งเฟิร์น','กิ้งก่าสีหยก']],
+ ['amber','ผาอำพัน','#7b4f42','#dfa05a','rock',['ตัวตุ่นอำพัน','เหยี่ยวผา','โกเลมอำพัน']],
+ ['mist','บึงหมอกเงิน','#365363','#91c2bc','marsh',['กบหมอก','แมลงปอเงิน','ปีศาจบึง']],
+ ['snow','ช่องเขาเกล็ดหิมะ','#536981','#d5ebf3','ice',['หมาป่าหิมะ','ผีเสื้อน้ำแข็ง','ยักษ์หิมะ']],
+ ['glacier','ธารน้ำแข็งคราม','#34577c','#8be0fb','ice',['แมลงเกล็ดน้ำแข็ง','วิหคคราม','ผู้เฝ้าธาร']],
+ ['thunder','ที่ราบอัสนี','#4d4d6d','#d8c583','spire',['เขี้ยวพายุ','ภูตสายฟ้า','เสาศิลามีชีวิต']],
+ ['cinder','ป่าเถ้าถ่าน','#503b4d','#dc836a','grove',['หมาป่าถ่าน','มอดเพลิง','ภูตไม้ไหม้']],
+ ['magma','ผาลาวาแดง','#53394c','#f09455','rock',['ตะกวดลาวา','ค้างคาวเพลิง','โกเลมแมกมา']],
+ ['ruins','นครเถ้าร้าง','#4b414e','#dbaf9a','spire',['นักรบเถ้า','วิญญาณลอย','ผู้เฝ้าซากนคร']],
+ ['lotus','บึงบัวจันทรา','#354858','#deb1d9','marsh',['กบบัว','ภูตกลีบบัว','จ้าวบึงจันทรา']],
+ ['prism','ทุ่งผลึกดารา','#444069','#9ae5ec','spire',['หมาป่าดารา','สะเก็ดดาว','โกเลมปริซึม']],
+ ['crown','ยอดฟ้าคริสตัล','#5a466c','#e8d7a3','rock',['อสูรยอดฟ้า','วิหคทอง','อัศวินคริสตัล']],
+];
+const shelters=['ค่ายป่าเฟิร์น','ค่ายสนหิมะ','ค่ายป่าสนเถ้า','ค่ายป่าจันทรา'];
+export const FRONTIER_VENDOR={x:22,y:115};
+export const FRONTIER_FORWARD={x:865,y:-690};
+export const FRONTIER_BACK={x:-910,y:975};
+export const FRONTIER_ENTRY={x:-810,y:800};
+export const FRONTIER_RETURN={x:755,y:-535};
+export const FRONTIER_REGIONS=fields.flatMap(([id,name,ground,accent,terrain,names],i)=>{
+ const stage=31+i*10;
+ const field={id,name,stage,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
+  habitats:[[-565,470],[25,130],[530,-410]].map(([x,y],j)=>({
+   id:`${id}-${j}`,name:names[j],type:['runner','emberbat','brute'][j],x,y,
+   levels:`${stage+j*3}–${stage+3+j*3}`,count:11+j,spread:135,aggro:220+j*20,
+  })),
+ };
+ if(i%3!==0)return [field];
+ return [{id:`camp-${id}`,name:shelters[i/3],stage:stage-2,level:field.level,levels:'จุดพักและเสบียง',
+  entry:FRONTIER_ENTRY,ground:'#345c51',accent,terrain:'grove',camp:true,habitats:[]},field];
+});
