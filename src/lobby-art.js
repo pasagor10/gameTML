@@ -1,8 +1,29 @@
 import {drawToonHero,drawToonMonster} from './toon.js';
 export function paintHeroPortrait(canvas,hero={}){
- const c=canvas.getContext('2d'),s=canvas.width/180;c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(s,s);
- c.fillStyle='#4b9e9580';c.beginPath();c.ellipse(90,154,52,12,0,0,Math.PI*2);c.fill();
- c.translate(90,139);c.scale(1.45,1.45);drawToonHero(c,0,0,{job:hero.job||'novice',appearance:hero.appearance||'a',look:hero.look,time:0,tier:0,direction:'se'});c.restore();
+ const c=canvas.getContext('2d');
+ const art=canvas.ownerDocument.createElement('canvas');
+ art.width=art.height=320;
+ const frame=art.getContext('2d',{willReadFrequently:true});
+ frame.translate(160,224);
+ drawToonHero(frame,0,0,{job:hero.job||'novice',appearance:hero.appearance||'a',
+   look:hero.look,time:0,tier:0,direction:'se'});
+ const pixels=frame.getImageData(0,0,art.width,art.height).data;
+ let left=art.width,top=art.height,right=-1,bottom=-1;
+ for(let y=0;y<art.height;y++)for(let x=0;x<art.width;x++){
+  if(pixels[(y*art.width+x)*4+3]===0)continue;
+  left=Math.min(left,x);right=Math.max(right,x);
+  top=Math.min(top,y);bottom=Math.max(bottom,y);
+ }
+ const {width,height}=canvas;
+ c.clearRect(0,0,width,height);
+ if(right<left)return;
+ const artWidth=right-left+1,artHeight=bottom-top+1;
+ const scale=Math.min(width*.82/artWidth,height*.79/artHeight);
+ const feet=height*.88;
+ c.fillStyle='#4b9e9580';c.beginPath();
+ c.ellipse(width/2,feet,width*.28,height*.055,0,0,Math.PI*2);c.fill();
+ c.drawImage(art,left,top,artWidth,artHeight,
+  (width-artWidth*scale)/2,feet-artHeight*scale,artWidth*scale,artHeight*scale);
 }
 // Head and shoulders for dialogue boxes, drawn at the canvas's own resolution.
 export function paintBustPortrait(canvas,hero={}){
