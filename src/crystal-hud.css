@@ -312,3 +312,75 @@
   }
   body[data-town=true] #gameChat { bottom: calc(var(--town-dock-top) + 8px); }
 }
+
+/* Dialogue stays at the foot of the scene, like a conversation in the world. */
+#game #overlay[data-screen=guardDialogue] {
+  align-items: end;
+  justify-content: center;
+  padding: 12px 18px max(24px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #15122620 10%, #15122655 45%, #151226e6);
+  backdrop-filter: none;
+  overflow-y: auto;
+}
+#game #overlay > .village-dialogue {
+  position: relative;
+  box-sizing: border-box;
+  width: min(760px, 100%);
+  grid-template-columns: clamp(86px, 15vw, 148px) minmax(0, 1fr);
+  align-items: stretch;
+  gap: clamp(14px, 3vw, 28px);
+  padding: clamp(14px, 3vw, 24px);
+  border: 1px solid #bc9d74;
+  border-radius: 6px 22px 6px 22px;
+  background: linear-gradient(115deg, #403454, #201a30 66%);
+  box-shadow: 0 16px 48px #100c1a99, inset 0 0 0 4px #18142476;
+}
+#game .village-dialogue .vd-portrait {
+  position: relative;
+  align-self: center;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  width: 100%;
+  height: auto;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #b69779;
+  border-radius: 4px 14px;
+  background: radial-gradient(ellipse at 50% 30%, #9188b5, #4b416f 65%, #302744);
+  box-shadow: inset 0 0 0 3px #221a3b77;
+}
+#game .village-dialogue canvas { width: 100%; height: auto; aspect-ratio: 1; }
+#game .village-dialogue .vd-body { display: grid; align-content: start; }
+#game .village-dialogue h2 { font-size: clamp(18px, 3.4vw, 28px); line-height: 1.25; }
+#game .village-dialogue h3 {
+  margin: 4px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #b6977955;
+  font-size: clamp(11px, 2vw, 14px);
+  color: var(--hud-mint);
+}
+#game .village-dialogue p {
+  min-height: 2.8em;
+  margin: 0 0 9px;
+  font-size: clamp(13px, 2.6vw, 18px);
+  line-height: 1.55;
+  color: #fff5e4;
+  overflow-wrap: anywhere;
+}
+#game #overlay > .village-dialogue .primary {
+  justify-self: end;
+  margin: 0;
+  width: auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 13px;
+  box-shadow: 0 2px 0 #846545;
+}
+#game .village-dialogue .primary::after { content: " ›"; margin-inline-start: 7px; }
+@media (max-width: 420px) {
+  #game #overlay[data-screen=guardDialogue] { padding-inline: 9px; }
+  #game #overlay > .village-dialogue { grid-template-columns: 65px minmax(0, 1fr); gap: 11px; }
+  #game .village-dialogue .vd-portrait { align-self: start; }
+  #game .village-dialogue p { min-height: 0; }
+}
