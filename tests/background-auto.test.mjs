@@ -9,6 +9,8 @@ test('hidden AUTO advances ordinary combat and preserves deliberate pauses and s
   assert.equal(canBackgroundFarm({...state,...changes},true),false);
  }
  assert.equal(canBackgroundFarm(state,false),false);
+ assert.equal(canBackgroundFarm(state,false,true),true);
+ assert.equal(canBackgroundFarm({...state,state:'paused'},false,true),false);
 });
 
 test('saved checkpoint retains an unprocessed backlog without replaying completed simulation',()=>{

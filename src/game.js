@@ -632,13 +632,13 @@ function townTalkStep(){const id=run.townTalk;if(!id)return;if(!run.inTown||run.
  if(d<100){if(!pointer){run.townTalk=null;townInteract(n);}}else if(!run.townGoal)run.townTalk=null;}
 function holdWalk(){if(!pointer?.mouse||run.state!=='playing')return;const r=canvas.getBoundingClientRect();walkTo(pointer.cx-r.left,pointer.cy-r.top);if(walkGoal&&!walkGoal.town)walkGoal.until=Infinity;}
 function drawWalkGoal(){if(!walkGoal)return;const t=performance.now()/1000,r=24+4*Math.sin(t*9);ctx.save();ctx.translate(walkGoal.x,walkGoal.y);ctx.scale(1,.55);ctx.lineWidth=9;ctx.strokeStyle='rgba(20,45,40,.45)';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();ctx.lineWidth=5;ctx.strokeStyle='#ffe7a0';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#ffe7a0';ctx.beginPath();ctx.arc(0,0,7,0,Math.PI*2);ctx.fill();ctx.restore();}
-addEventListener('blur',()=>{clearInput();if(started&&run.state==='playing'&&!autoPlay)pause();});
-// With AUTO on the hero keeps farming while the tab is hidden and even while the game is closed:
+addEventListener('blur',clearInput);
+// While hidden, eligible play temporarily uses AUTO. The saved AUTO setting controls closed-game farming:
 // a slow timer feeds the simulation in fixed steps, time away is replayed when the player is back,
 // and level-ups are banked for the player to pick.
 let awaySummary='',backlog=0,backlogTotal=0,awaySince=0,awayFrom=null,extrapolate=0;const STEP=.05,MAX_BACKLOG=8*3600,FULL_SIM=20*60;
 function goAway(){
- if(!started||!canBackgroundFarm(run,autoPlay))return;
+ if(!started||!canBackgroundFarm(run,autoPlay,true))return;
  run.holdPicks=true;
  awaySince=Date.now();
  awayFrom??={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};
@@ -646,7 +646,7 @@ function goAway(){
 function accrueBackgroundTime(){
  if(!awaySince)return;
  const now=Date.now();
- if(canBackgroundFarm(run,autoPlay))addAwayTime(Math.max(0,now-awaySince)/1000);
+ if(canBackgroundFarm(run,autoPlay,true))addAwayTime(Math.max(0,now-awaySince)/1000);
  awaySince=now;
 }
 // Up to 20 minutes away is replayed in full; beyond that, EXP and kills accrue at the rate the
@@ -655,12 +655,11 @@ function addAwayTime(seconds){const total=Math.min(MAX_BACKLOG,backlog+extrapola
 document.addEventListener('visibilitychange',()=>{
  if(document.hidden){
   clearInput();
-  if(started&&run.state==='playing'&&!autoPlay)pause();
-  else goAway();
+  goAway();
   saveRun();
  }else if(awaySince){accrueBackgroundTime();awaySince=0;}
 });
-function autoStep(){if(!canBackgroundFarm(run,autoPlay))return false;run.reviveOnDefeat=true;if(!run.magnetLimited()&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();run.update(STEP,run.autoInput());return true;}
+function autoStep(){if(!canBackgroundFarm(run,autoPlay,Boolean(awayFrom)))return false;run.reviveOnDefeat=true;if(!run.magnetLimited()&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();run.update(STEP,run.autoInput());return true;}
 function drain(budgetMs){const until=performance.now()+budgetMs;while(backlog>=STEP&&performance.now()<until){if(!autoStep()){backlog=0;break;}backlog-=STEP;run.cues.length=0;}}
 function finishAway(){if(!awayFrom)return;if(extrapolate>0&&run.t>awayFrom.t+30){const span=run.t-awayFrom.t,xp=Math.round((run.xpEarned-awayFrom.xp)/span*extrapolate),kills=Math.round((run.kills-awayFrom.kills)/span*extrapolate);const gold=Math.round((run.goldEarned-awayFrom.gold)/span*extrapolate);run.xp+=xp;run.xpEarned+=xp;run.kills+=kills;run.gold+=gold;run.goldEarned+=gold;run.checkLevel();}extrapolate=0;const picks=run.skillPoints,away=Math.round(backlogTotal/60);awaySummary=(`ฟาร์มระหว่างไม่อยู่${away?` ${away} นาที`:''}: กำจัด +${run.kills-awayFrom.kills} · Lv.${awayFrom.level}→${run.level} · 🪙+${(run.goldEarned-awayFrom.gold).toLocaleString()}${run.stage!==awayFrom.stage?` · อยู่ด่าน ${stageName()}`:''}${picks?` · แต้มสกิลรอลง ${picks}`:''}`);toast(awaySummary);awayFrom=null;backlogTotal=0;run.holdPicks=false;run.openPending();uiState='';saveRun();}
 setInterval(()=>{
@@ -680,7 +679,7 @@ function saveRun(){
   if(run.state==='ended')characterStore.removeItem(SAVE_KEY);
   else{
    const auto=canBackgroundFarm(run,autoPlay);
-   if(auto&&document.hidden)accrueBackgroundTime();
+   if(document.hidden)accrueBackgroundTime();
    const at=pendingFarmCheckpoint(Date.now(),auto?backlog+extrapolate:0);
    characterStore.setItem(SAVE_KEY,JSON.stringify({at,auto,run:run.serialize()}));
   }
