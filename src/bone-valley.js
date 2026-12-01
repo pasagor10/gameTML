@@ -17,3 +17,16 @@ export const VALLEY={
     {id:'valley-amber-pass',name:'โกเลมทางผ่านอำพัน',levels:'28–30',type:'brute',x:805,y:-330,count:11,spread:110,aggro:245,xpMultiplier:7},
   ],
 };
+
+export const VALLEY_TOWERS=[
+  {id:'valley-tower-west',name:'เสาผากระดูก',x:-730,y:345,level:23,guards:['runner','runner','emberbat']},
+  {id:'valley-tower-river',name:'เสาหุบทราย',x:-195,y:260,level:25,guards:['spitter','spitter','runner']},
+  {id:'valley-tower-ridge',name:'เสาสันเขา',x:270,y:-80,level:27,guards:['emberbat','emberbat','brute']},
+  {id:'valley-tower-amber',name:'เสาผลึกอำพัน',x:740,y:-535,level:29,guards:['brute','brute','spitter']},
+];
+export const VALLEY_TORCHES=[
+  {id:'valley-torch-west',name:'คบเพลิงซี่โครง',x:-430,y:70},
+  {id:'valley-torch-center',name:'คบเพลิงคาราวาน',x:-240,y:-115},
+  {id:'valley-torch-east',name:'คบเพลิงกะโหลก',x:20,y:55},
+];
+export const VALLEY_AMBER_EVENT={id:'valley-amber-event',name:'โกเลมอำพันหลับใหล',x:-80,y:-140,level:28,guards:['brute']};

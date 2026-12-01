@@ -38,7 +38,7 @@ export function drawOutdoorGate(ctx,gate,time,locked=false) {
   poly(ctx,[[-8,-174],[0,-189],[8,-174],[0,-161]],accent,'#f3effc',2);
   rr(ctx,-130,-264,260,57,10,'#21314bee','#ead49a',3);
   text(ctx,gate.label,0,-245,20,'#fff0ba');
-  text(ctx,locked?`ต้องการเลเวล ${gate.level}`:'เดินผ่านประตูเพื่อเดินทาง',0,-222,13,'#d5e5ec');
+  text(ctx,typeof locked==='string'?locked:locked?`ต้องการเลเวล ${gate.level}`:'เดินผ่านประตูเพื่อเดินทาง',0,-222,13,'#d5e5ec');
   if(!locked){
     const bob=Math.sin(time*3)*6;
     poly(ctx,[[-10,-284+bob],[10,-284+bob],[0,-270+bob]],accent,'#302b55',2);

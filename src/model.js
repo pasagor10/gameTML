@@ -1,3 +1,4 @@
+import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {FRONTIER_VENDOR} from './frontier.js';
 import {MEADOW_RESPAWN_SECONDS} from './meadow.js';
 import {FOREST_LANDMARKS, FOREST_SPRING_COOLDOWN, nearbyOutdoorGate, outdoorRegion, OUTDOOR_REGIONS} from './twilight.js';
@@ -295,12 +296,55 @@ warpOutdoor(id){
   this.state='playing';
   return this.enterOutdoor(id);
 }
+valleyTowersLit(){return VALLEY_TOWERS.filter(mark=>this.fieldClaims[mark.id]).length;}
+outdoorGateLock(gate){
+  if(gate.level&&this.level<gate.level)return 'locked';
+  if(this.outdoorRegion==='valley'&&gate.to==='camp-fern'&&!this.visitedOutdoor.includes(gate.to)&&
+    this.valleyTowersLit()<VALLEY_TOWERS.length)return 'towers';
+  return null;
+}
+valleyMarkStatus(mark){
+  if(this.fieldClaims[mark.id])return 'lit';
+  if(this.enemies.some(e=>e.valleyTrial===mark.id&&e.hp>0))return 'fighting';
+  if(this.fieldClaims[`${mark.id}:guard`])return 'ready';
+  return 'idle';
+}
+spawnValleyTrial(mark){
+  mark.guards.forEach((type,i)=>{
+    const a=-Math.PI/2+i*Math.PI*2/mark.guards.length;
+    this.addEnemy(type,110,a);
+    const e=this.enemies.at(-1);
+    const home=constrainToArena({x:mark.x+Math.cos(a)*91,y:mark.y+Math.sin(a)*91},e.r);
+    const trial=mark===VALLEY_AMBER_EVENT;
+    Object.assign(e,home,{home,aggro:275,valleyTrial:mark.id,trialLevel:mark.level,mod:null,
+      habitat:({runner:'valley-scouts',spitter:'valley-scorpions',emberbat:'valley-ridge',brute:'valley-amber-pass'})[type]});
+    const multiplier=trial?4:Math.pow(1.07,mark.level-21);
+    e.hp=e.max=Math.round(e.max*multiplier);
+    if(trial)e.r*=1.28;
+  });
+  this.cue('roar');
+}
+interactValley(mark){
+  if(mark.level&&this.level<mark.level)return {id:'valley-level',level:mark.level};
+  if(VALLEY_TORCHES.includes(mark)){
+    if(this.level<VALLEY_AMBER_EVENT.level)return {id:'valley-level',level:VALLEY_AMBER_EVENT.level};
+    this.fieldClaims[mark.id]=true;this.cue('portal');
+    return {id:'valley-torch',count:VALLEY_TORCHES.filter(torch=>this.fieldClaims[torch.id]).length};
+  }
+  if(this.valleyMarkStatus(mark)==='ready'){
+    this.fieldClaims[mark.id]=true;this.cue('portal');
+    return {id:'valley-tower-lit',count:this.valleyTowersLit()};
+  }
+  this.spawnValleyTrial(mark);
+  return {id:mark===VALLEY_AMBER_EVENT?'valley-amber-start':'valley-guard-start',level:mark.level};
+}
 crossOutdoorGate(){
   if(this.inTown||this.mode!=='meadow'||this.state!=='playing')return null;
   const gate=nearbyOutdoorGate(this.outdoorRegion,this.p);
   if(!gate)return null;
   if(gate.to==='town')return this.enterTown(GATE_RETURN)?'town':null;
-  if(gate.level&&this.level<gate.level)return 'locked';
+  const reason=this.outdoorGateLock(gate);
+  if(reason)return reason;
   return this.enterOutdoor(gate.to,gate.arrival)?gate.to:null;
 }
 spawnMeadow(){
@@ -518,6 +562,15 @@ fieldMarkOpen(mark){
 }
 nearFieldMark(){
   if(this.state!=='playing'||this.inTown)return null;
+  if(this.mode==='meadow'&&this.outdoorRegion==='valley'){
+    const marks=VALLEY_TORCHES.every(mark=>this.fieldClaims[mark.id])
+      ?[...VALLEY_TOWERS,VALLEY_AMBER_EVENT]:[...VALLEY_TOWERS,...VALLEY_TORCHES];
+    const mark=marks.find(mark=>Math.hypot(this.p.x-mark.x,this.p.y-mark.y)<=FIELD_MARK_RANGE&&
+      ['idle','ready'].includes(this.valleyMarkStatus(mark)));
+    if(!mark)return null;
+    const label=VALLEY_TORCHES.includes(mark)?'จุดคบเพลิง':this.valleyMarkStatus(mark)==='ready'?'เปิดหอพลัง':'ปลุกผู้เฝ้า';
+    return {...mark,label};
+  }
   if(this.mode==='meadow'&&outdoorRegion(this.outdoorRegion).camp){
     return Math.hypot(this.p.x-FRONTIER_VENDOR.x,this.p.y-FRONTIER_VENDOR.y)<=FIELD_MARK_RANGE
       ?{...FRONTIER_VENDOR,id:'camp-supply',label:'ซื้อเสบียง'}:null;
@@ -534,6 +587,10 @@ nearFieldMark(){
 interactField(){
   const mark=this.nearFieldMark();
   if(!mark)return null;
+  if(this.mode==='meadow'&&this.outdoorRegion==='valley'){
+    const source=[...VALLEY_TOWERS,...VALLEY_TORCHES,VALLEY_AMBER_EVENT].find(entry=>entry.id===mark.id);
+    return this.interactValley(source);
+  }
   if(mark.id==='forest-spring'){
     if(this.forestSpringAt>this.t)return {id:'forest-spring-cooldown',remaining:Math.ceil(this.forestSpringAt-this.t)};
     if(this.p.hp>=this.maxHp)return {id:'forest-spring-full'};
@@ -853,7 +910,18 @@ hit(e,damage,continuous=false){
     const drop=rollDrop(e.type,this.lootBase(),this.job,this.rng);if(drop){this.loot.push({...drop,x:e.x,y:e.y,id:this.nextId++});this.emit('loot_drop',{kind:drop.kind,tier:drop.tier});}
     if(this.skills.bloodlust||this.skills.soulsteal)this.p.hp=Math.min(this.maxHp,this.p.hp+this.maxHp*.004*((this.skills.bloodlust||0)+(this.skills.soulsteal||0)));
     if(e.mod==='burst'){this.effects.push({kind:'explosion',x:e.x,y:e.y,r:60,lv:1,style:'fire',hostile:true,life:.4,max:.4});if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<60+16)this.damage(10,'burst');}
-    if(this.mode==='meadow'&&e.habitat){
+    if(e.valleyTrial&&!this.enemies.some(peer=>peer.valleyTrial===e.valleyTrial&&peer.hp>0)){
+      if(e.valleyTrial===VALLEY_AMBER_EVENT.id&&!this.fieldClaims[e.valleyTrial]){
+        this.fieldClaims[e.valleyTrial]=true;
+        const xp=xpNeed(29)+Math.ceil(xpNeed(28)*.45);
+        this.xp+=xp;this.xpEarned+=xp;this.supplies.potion+=10;
+        this.emit('valley_amber_won',{xp});
+      }else if(!this.fieldClaims[`${e.valleyTrial}:guard`]){
+        this.fieldClaims[`${e.valleyTrial}:guard`]=true;
+        this.emit('valley_guard_won');
+      }
+    }
+    if(this.mode==='meadow'&&e.meadowSlot){
       this.meadowRespawns.set(e.meadowSlot,this.t+(outdoorRegion(this.outdoorRegion).respawnSeconds??MEADOW_RESPAWN_SECONDS));
       if(this.outdoorRegion==='valley'){
         this.valleyKills++;this.progressQuest({type:'valley_hunt',count:this.valleyKills});

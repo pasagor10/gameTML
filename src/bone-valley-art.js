@@ -3,6 +3,7 @@ import {oval,poly,rr,line} from './town-art.js';
 import {VALLEY_FOREST_GATE} from './bone-valley.js';
 
 let ground;
+const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 const ribs={x:-235,y:55,w:220,h:150,kind:'bone'};
 const props=[
   ribs,{x:-704,y:662,w:145,h:96,kind:'bone'},
@@ -103,4 +104,31 @@ export function drawValleyProp(ctx,p,time,fade){
     }
   }
   ctx.restore();
+}
+
+export function drawValleyTrial(c,mark,status,time,torch=false){
+ const lit=status==='lit',fighting=status==='fighting',ready=status==='ready';
+ const accent=lit?'#ffe092':fighting?'#ed786b':ready?'#a5f1cf':'#b38ea4';
+ const y=torch?-61:-151;
+ c.save();c.translate(mark.x,mark.y);
+ oval(c,0,7,torch?32:74,torch?9:20,'#31223678');
+ if(torch){
+  rr(c,-7,-49,14,52,4,'#6f5044','#473745',2);
+  poly(c,[[-19,-58],[19,-58],[12,-43],[-12,-43]],'#9a796c','#4b3748',3);
+ }else{
+  poly(c,[[-59,5],[-43,-18],[42,-18],[60,5],[32,18],[-32,18]],'#876674','#432e48',3);
+  rr(c,-36,-14,72,15,4,'#ad8183','#47334e',2);
+  poly(c,[[-26,-13],[-17,-102],[0,-127],[17,-102],[26,-13]],'#62526f','#432e48',3);
+  poly(c,[[0,-127],[17,-102],[26,-13],[0,-13]],'#4a3c60');
+  for(let i=0;i<3;i++)line(c,-12,-39-i*17,12,-39-i*17,accent,2);
+ }
+ const motion=reducedMotion?.matches?0:time;
+ const pulse=lit||fighting?Math.sin(motion*4)*4:0;
+ if(lit||fighting||ready)oval(c,0,y+8,torch?23:34,13,lit?'#ffac493b':'#b7d7f033');
+ poly(c,[[0,y-16+pulse],[11,y],[0,y+13],[-11,y]],accent,'#6c4357',2);
+ if(lit)for(let i=0;i<4;i++){
+  const t=(motion*.5+i*.25)%1;
+  oval(c,Math.sin(t*7+i)*17,y-9-t*33,2.5*(1-t),2.5*(1-t),'#fce8a7');
+ }
+ c.restore();
 }

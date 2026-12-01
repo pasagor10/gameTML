@@ -1,3 +1,4 @@
+import {VALLEY_TOWERS} from '../src/bone-valley.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Run} from '../src/model.js';
@@ -13,6 +14,7 @@ test('linked outdoor route continues from Bone Valley to the level 150 region an
  Object.assign(run.p,outdoorGates('valley').find(g=>g.level));
  assert.equal(run.crossOutdoorGate(),'locked');
  run.level=150;
+ for(const tower of VALLEY_TOWERS)run.fieldClaims[tower.id]=true;
  for(const region of FRONTIER_REGIONS){
   const gate=outdoorGates(run.outdoorRegion).find(g=>g.to===region.id);
   assert.ok(isInArena(gate,16),region.name);

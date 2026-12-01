@@ -1,8 +1,9 @@
+import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {renderRegionAtlas} from './region-atlas.js';
 import {openMarket,pendingMarketTransfer} from './market-ui.js';
 import {drawCamp,drawFrontier,drawFrontierProp,frontierProps} from './frontier-art.js';
 import {FRONTIER_VENDOR} from './frontier.js';
-import {drawBoneValley,valleyProps,drawValleyProp} from './bone-valley-art.js';
+import {drawBoneValley,valleyProps,drawValleyProp,drawValleyTrial} from './bone-valley-art.js';
 import {drawValleyMonster} from './valley-monster-art.js';
 import {drawOutdoorGate} from './outdoor-gate-art.js';
 import {drawMeadowMonster} from './meadow-monster-art.js';
@@ -75,6 +76,7 @@ function toast(text){$('toast').innerHTML=String(text).replace(/[&<>]/g,c=>({'&'
 function stageName(){const i=stageInfo(run.stage);return `${run.hard?'ยาก ':''}${i.label}`;}
 function objectiveText(){if(run.mode==='meadow'&&!run.inTown){
  const region=outdoorRegion(run.outdoorRegion),next=outdoorGates(region.id).find(g=>g.level);
+ if(region.id==='valley'&&!run.visitedOutdoor.includes('camp-fern'))return `เปิดหอพลัง ${run.valleyTowersLit()}/4 · ประตูค่ายต้อง Lv.30`;
  if(region.camp)return 'เดินไปที่เต็นท์แล้วกด E เพื่อซื้อเสบียง';
  return next?`ทางไป${next.label}อยู่ทิศตะวันออกเฉียงเหนือ · เลเวล ${next.level}`:'เขตล่าปลายทาง · ประตูกลับอยู่ตะวันตกเฉียงใต้';
 }if(run.rift)return RIFT_RULES[run.rift.rule];if(run.inTown)return'หมู่บ้าน · พื้นที่ปลอดภัย';if(run.raid?.key&&!run.raid.room)return 'กำลังเชื่อมต่อห้องบอสโลก';if(run.raid?.fell)return 'คุณล้มแล้ว · รอผลพร้อมผู้เล่นในห้อง';if(run.mode==='raid')return `ศึกบอสโลก • ติด 1–5 ลุ้นของสีรุ้ง • โอกาสได้ของ ${Math.round(raidGearChance(run.raidBoard().length)*100)}% (ครบ 5 คนได้แน่นอน)`;if(run.job==='novice'&&run.level<10&&run.stage===1&&run.t<8)return 'เดินเข้าหามอนเพื่อโจมตี · พุ่งหลบเมื่อโดนล้อม';const g=run.enemies.find(e=>e.guardian&&e.hp>0);
@@ -287,6 +289,7 @@ function travelOutdoor(){
  if(lastOutdoorGate===gate.to)return;
  lastOutdoorGate=gate.to;
  const destination=run.crossOutdoorGate();
+ if(destination==='towers'){toast(`ต้องเปิดหอพลังทั้ง 4 เสา · เปิดแล้ว ${run.valleyTowersLit()}/4`);return;}
  if(destination==='locked'){toast(`ต้องเลเวล ${gate.level} จึงเดินเข้า${gate.label}ได้`);return;}
  if(!destination)return;
  clearInput();walkGoal=null;uiState='';needsRender=true;saveRun();
@@ -561,7 +564,13 @@ function exploreField(){
   const result=run.interactField();
   if(!result)return;
   flushCues();saveRun();
+  const {count,level}=result;
   const forestText={
+   'valley-level':`ต้องเลเวล ${level} จึงเริ่มได้`,
+   'valley-guard-start':`ผู้เฝ้าหอ Lv.${level} ตื่นแล้ว · ปราบให้ครบแล้วกลับมาเปิดหอ`,
+   'valley-tower-lit':count===4?'เปิดครบสี่เสาแล้ว · ไปประตูค่ายป่าเฟิร์น':`เปิดหอพลังแล้ว ${count}/4`,
+   'valley-torch':count===3?'จุดคบไฟครบแล้ว · ไปยังลานโกเลมอำพัน':'จุดคบเพลิงแล้ว '+count+'/3',
+   'valley-amber-start':'โกเลมอำพันตื่นแล้ว · ปราบเพื่อรับ EXP และยาฟื้นพลัง',
    'forest-spring':'บ่อน้ำจันทราฟื้นพลังชีวิตเต็มแล้ว',
    'forest-spring-full':'พลังชีวิตเต็มอยู่แล้ว',
    'forest-spring-cooldown':`บ่อน้ำจะพร้อมใช้ในอีก ${result.remaining} วินาที`,
@@ -754,7 +763,7 @@ function renderRegionMap(){
  }});
 }
 function ui(){if(!started)return;townUI.update();const hudNow=performance.now();if(run.state===uiState&&hudNow-lastHudAt<100)return;lastHudAt=hudNow;drawMinimap($('minimap'),run);$('time').textContent=`${String(Math.floor(run.t/60)).padStart(2,'0')}:${String(Math.floor(run.t%60)).padStart(2,'0')}`;$('level').textContent=`Lv.${run.level}`;hudExtras();$('heroLabel').textContent=run.name;syncMagnet();syncDodge();syncPetBtn();syncRaid();$('classLabel').textContent=CLASSES.find(c=>c.id===run.job)?.name||'ฝึกหัด';$('hp').style.width=`${run.p.hp/run.maxHp*100}%`;$('kills').textContent=run.kills;$('gold').textContent=run.gold.toLocaleString();$('potionCount').textContent=run.supplies.potion;$('potionBtn').disabled=!run.supplies.potion||run.potionClock>0;$('buffs').innerHTML=[run.buffs.xp>0?`${ico('scroll')} EXP×2 ${buffLeft(run.buffs.xp)}`:'',run.buffs.gold>0?`${ico('clover')} เงิน×2 ${buffLeft(run.buffs.gold)}`:''].filter(Boolean).join(' · ');$('exp').style.width=`${Math.min(100,run.xp/run.need*100)}%`;$('xpText').textContent=`${Math.floor(run.xp/run.need*100)}%`;$('next').textContent=run.skillPoints?`✨ มีแต้มสกิล ${run.skillPoints} แต้ม · กด K เพื่ออัปสกิล`:'';skillHud();$('skillBtn').dataset.points=run.skillPoints||'';$('worldName').textContent=run.mode==='meadow'?`ระดับแนะนำ ${outdoorRegion(run.outdoorRegion).levels}`:WORLD_NAMES[stageInfo(run.stage).world-1];$('objective').textContent=objectiveText();const quest=QUEST_STEPS[run.questStep];$('mainQuestHud').textContent=quest?`${MAIN_QUEST_TITLE} · ${quest.text}`:'';$('stageLabel').textContent=run.mode==='meadow'?outdoorRegion(run.outdoorRegion).name:`ด่าน ${stageName()}`;$('weapon').textContent=weaponHud();const boss=run.enemies.find(e=>e.guardian&&e.hp>0);$('bossbar').hidden=!boss;if(boss){$('bossHp').style.width=`${boss.hp/boss.max*100}%`;$('bossName').textContent=`${boss.raid?`${RAID_BOSS_NAME} · ${Math.ceil(boss.hp/boss.max*100)}%`:boss.type==='boss'&&!boss.mini?themeFor(boss.stage).bossName:boss.mini?'ผู้พิทักษ์ย่อย':'อัศวินผู้พิทักษ์'} · ด่าน ${stageName()}`;}
-while(seen<run.events.length){const ev=run.events[seen++];if(awayFrom)continue;if(ev.type==='magnet_charges'){toast(`ได้ตัวดูดเพิ่ม +${ev.added} ครั้ง (มี ${ev.total}) · ใช้ไม่หมดทบไปด่านต่อไป`);}else if(ev.type==='perfect_dodge')toast('หลบพอดี! · ดาเมจสวน +35%');if(ev.type==='guardian_exposed')toast('ผู้พิทักษ์เสียหลัก · สวนได้!');if(ev.type==='forest_guardian_won'){saveRun();toast('ปราบผู้เฝ้าวิหารสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='field_rune_won'){saveRun();toast('ปราบผู้เฝ้ารูนสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='rift_open'){toast(`รอยแยกคริสตัลเปิด · ${RIFT_RULES[ev.rule]}`);beep('portal');}if(ev.type==='rift_wave'&&ev.wave===4)toast('มินิบอสปรากฏ!');if(ev.type==='rift_end'){if(ev.result==='won')saveRun();else toast(ev.result==='time'?'หมดเวลา · กลับมาฟาร์มต่อ':ev.result==='fell'?'พ่ายในรอยแยก · กลับมาฟาร์มต่อ':'กลับมาฟาร์มต่อ');}if(ev.type==='boss_rage'){toast('บอสเลือดครึ่ง! เรียกองครักษ์ และโจมตีถี่ขึ้น');}else if(ev.type==='boss_berserk'){toast('บอสคลั่งเต็มที่! ดาเมจที่รับ ×2 • ถ้าไม่ไหวให้กลับไปฟาร์มเพิ่มพลัง');}else if(ev.type==='crystal_burst'){toast('คริสตัลปรากฏ! เดินเข้าใกล้เพื่อรับพลัง');beep('loot');}if(ev.type==='evolution_unlocked'){toast('EVOLUTION! พลังเปลี่ยนร่างแล้ว');beep('portal');}if(ev.type==='elite_start')toast('ศัตรูพิเศษปรากฏ!');if(ev.type==='boss_start')toast(ev.kind==='boss'?`บอสโลก ${themeFor(ev.stage).bossName} ปรากฏ! ล้มให้ได้ใน ${BERSERK_AT} วิ ก่อนมันคลั่ง`:ev.kind==='mini'?'บอสย่อยปรากฏ! หลบวงเตือนสีแดง':'ผู้พิทักษ์ด่านปรากฏ!');if(ev.type==='level_up'&&run.job!=='novice')toast(`เลเวล ${ev.level}! ได้แต้มสกิล (กด K)`);if(ev.type==='hard_unlocked')toast(`ผ่านครบ ${LAST_STAGE} ด่าน! ปลดล็อกโหมดยาก`);if(ev.type==='stage_start')toast(`ด่าน ${stageName()} เริ่ม!`);if(ev.type==='weapon_up'){toast(`สวมอาวุธใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='armor_up'){toast(`สวมของใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='loot_pickup'&&!run.events.slice(seen).some(x=>x.type==='weapon_up'||x.type==='armor_up')){toast(`ได้ ${ev.name} · ${TIERS[ev.tier].label}${run.level<REQ_LEVEL[ev.tier]?` (ใส่ได้ Lv.${REQ_LEVEL[ev.tier]})`:''}`);}if(ev.type==='enhanced'||ev.type==='enhance_failed'||ev.type==='item_sold'||ev.type==='gear_changed'||ev.type==='bought'||ev.type==='potion')continue;if(ev.type==='gold_gem'){toast(`✦ คริสตัล EXP ทองคำ! +${ev.value} EXP`);}if(ev.type==='auto_sold'){toast(`กระเป๋าเต็ม • ขาย ${ev.name} อัตโนมัติ`);}if(ev.type==='stage_failed'){clearInput();walkGoal=null;saveRun();toast(ev.meadow?'พ่ายในทุ่งหญ้า · กลับมาที่ลานนาแล้ว':`พ่ายในด่าน ${stageInfo(ev.stage).label} · กลับมาที่เมืองแล้ว`);}if(ev.type==='stage_clear'){toast(`ผ่านด่าน ${ev.label}! ${'★'.repeat(ev.stars)}${'☆'.repeat(3-ev.stars)}${ev.first?' • โบนัสผ่านครั้งแรก':''}`);}}
+while(seen<run.events.length){const ev=run.events[seen++];if(awayFrom)continue;if(ev.type==='magnet_charges'){toast(`ได้ตัวดูดเพิ่ม +${ev.added} ครั้ง (มี ${ev.total}) · ใช้ไม่หมดทบไปด่านต่อไป`);}else if(ev.type==='perfect_dodge')toast('หลบพอดี! · ดาเมจสวน +35%');if(ev.type==='guardian_exposed')toast('ผู้พิทักษ์เสียหลัก · สวนได้!');if(ev.type==='valley_guard_won'){saveRun();toast('ปราบผู้เฝ้าครบแล้ว · กลับไปเปิดหอพลัง');}if(ev.type==='valley_amber_won'){saveRun();toast(`ปราบโกเลมอำพัน · ได้ ${ev.xp.toLocaleString()} EXP และยา 10 ขวด`);}if(ev.type==='forest_guardian_won'){saveRun();toast('ปราบผู้เฝ้าวิหารสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='field_rune_won'){saveRun();toast('ปราบผู้เฝ้ารูนสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='rift_open'){toast(`รอยแยกคริสตัลเปิด · ${RIFT_RULES[ev.rule]}`);beep('portal');}if(ev.type==='rift_wave'&&ev.wave===4)toast('มินิบอสปรากฏ!');if(ev.type==='rift_end'){if(ev.result==='won')saveRun();else toast(ev.result==='time'?'หมดเวลา · กลับมาฟาร์มต่อ':ev.result==='fell'?'พ่ายในรอยแยก · กลับมาฟาร์มต่อ':'กลับมาฟาร์มต่อ');}if(ev.type==='boss_rage'){toast('บอสเลือดครึ่ง! เรียกองครักษ์ และโจมตีถี่ขึ้น');}else if(ev.type==='boss_berserk'){toast('บอสคลั่งเต็มที่! ดาเมจที่รับ ×2 • ถ้าไม่ไหวให้กลับไปฟาร์มเพิ่มพลัง');}else if(ev.type==='crystal_burst'){toast('คริสตัลปรากฏ! เดินเข้าใกล้เพื่อรับพลัง');beep('loot');}if(ev.type==='evolution_unlocked'){toast('EVOLUTION! พลังเปลี่ยนร่างแล้ว');beep('portal');}if(ev.type==='elite_start')toast('ศัตรูพิเศษปรากฏ!');if(ev.type==='boss_start')toast(ev.kind==='boss'?`บอสโลก ${themeFor(ev.stage).bossName} ปรากฏ! ล้มให้ได้ใน ${BERSERK_AT} วิ ก่อนมันคลั่ง`:ev.kind==='mini'?'บอสย่อยปรากฏ! หลบวงเตือนสีแดง':'ผู้พิทักษ์ด่านปรากฏ!');if(ev.type==='level_up'&&run.job!=='novice')toast(`เลเวล ${ev.level}! ได้แต้มสกิล (กด K)`);if(ev.type==='hard_unlocked')toast(`ผ่านครบ ${LAST_STAGE} ด่าน! ปลดล็อกโหมดยาก`);if(ev.type==='stage_start')toast(`ด่าน ${stageName()} เริ่ม!`);if(ev.type==='weapon_up'){toast(`สวมอาวุธใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='armor_up'){toast(`สวมของใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='loot_pickup'&&!run.events.slice(seen).some(x=>x.type==='weapon_up'||x.type==='armor_up')){toast(`ได้ ${ev.name} · ${TIERS[ev.tier].label}${run.level<REQ_LEVEL[ev.tier]?` (ใส่ได้ Lv.${REQ_LEVEL[ev.tier]})`:''}`);}if(ev.type==='enhanced'||ev.type==='enhance_failed'||ev.type==='item_sold'||ev.type==='gear_changed'||ev.type==='bought'||ev.type==='potion')continue;if(ev.type==='gold_gem'){toast(`✦ คริสตัล EXP ทองคำ! +${ev.value} EXP`);}if(ev.type==='auto_sold'){toast(`กระเป๋าเต็ม • ขาย ${ev.name} อัตโนมัติ`);}if(ev.type==='stage_failed'){clearInput();walkGoal=null;saveRun();toast(ev.meadow?'พ่ายในทุ่งหญ้า · กลับมาที่ลานนาแล้ว':`พ่ายในด่าน ${stageInfo(ev.stage).label} · กลับมาที่เมืองแล้ว`);}if(ev.type==='stage_clear'){toast(`ผ่านด่าน ${ev.label}! ${'★'.repeat(ev.stars)}${'☆'.repeat(3-ev.stars)}${ev.first?' • โบนัสผ่านครั้งแรก':''}`);}}
 if(run.state===uiState)return;uiState=run.state;const overlay=$('overlay');setScreen(run.state);overlay.hidden=run.state==='playing';if(run.state==='awakening'){clearInput();renderAwakening();return;}if(run.state==='inventory'){clearInput();renderBag();return;}if(run.state==='shop'){clearInput();renderShop();return;}
 if(run.state==='market'){
  clearInput();marketPanel?.cleanup();
@@ -786,6 +795,14 @@ function drawOutdoorLandmarks(){
   ctx.font='14px "Noto Sans Thai",sans-serif';ctx.fillText(detail,x,y-8);
  };
  for(const mark of outdoorRegion(run.outdoorRegion).habitats)sign(mark.x,mark.y+112,mark.name,`ระดับแนะนำ ${mark.levels}`);
+ if(run.outdoorRegion==='valley'){
+  const allTorches=VALLEY_TORCHES.every(mark=>run.fieldClaims[mark.id]);
+  for(const mark of [...VALLEY_TOWERS,...VALLEY_TORCHES,...(allTorches?[VALLEY_AMBER_EVENT]:[])]){
+   const torch=VALLEY_TORCHES.includes(mark),status=run.valleyMarkStatus(mark);
+   sign(mark.x,mark.y+40,mark.name,status==='lit'?'สำเร็จแล้ว':status==='fighting'?'กำลังต่อสู้':
+    status==='ready'?'เปิดหอพลัง · F':torch?'จุดไฟ · Lv.28':'ผู้เฝ้า Lv.'+mark.level+' · F');
+  }
+ }
  if(run.outdoorRegion==='forest'){
   for(const mark of FOREST_LANDMARKS){
    const used=mark.id==='forest-ruins'&&run.fieldClaims[mark.id];
@@ -880,6 +897,13 @@ const frontier=run.mode==='meadow'&&!isValley&&!isForest&&run.outdoorRegion!=='m
 const props=frontier?frontierProps(frontier,left,right,top,bottom):isValley?valleyProps(left,right,top,bottom):isForest?twilightProps(left,right,top,bottom):
  run.mode==='meadow'&&run.outdoorRegion==='meadow'?meadowProps(left,right,top,bottom):[];
 if(run.mode==='meadow'&&outdoorRegion(run.outdoorRegion).camp)props.push({...FRONTIER_VENDOR,camp:true});
+if(isValley){
+ const amber=VALLEY_TORCHES.every(mark=>run.fieldClaims[mark.id])?[VALLEY_AMBER_EVENT]:[];
+ for(const mark of [...VALLEY_TOWERS,...VALLEY_TORCHES,...amber]){
+  if(mark.x+80>left&&mark.x-80<right&&mark.y>top&&mark.y-170<bottom)
+   props.push({...mark,trial:true,torch:VALLEY_TORCHES.includes(mark)});
+ }
+}
 if(run.mode==='meadow'){
  for(const gate of outdoorGates(run.outdoorRegion)){
   if(gate.x+175>left&&gate.x-175<right&&gate.y>top&&gate.y-300<bottom){
@@ -890,10 +914,11 @@ if(run.mode==='meadow'){
 }
 let pi=0;
 const drawOutdoorProp=isValley?drawValleyProp:isForest?drawTwilightProp:drawMeadowProp;
-const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(p.camp){drawCamp(ctx,run.t);continue;}if(p.gate){
+const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(p.camp){drawCamp(ctx,run.t);continue;}if(p.trial){drawValleyTrial(ctx,p,run.valleyMarkStatus(p),run.t,p.torch);continue;}if(p.gate){
   ctx.save();
   if(p.y>run.p.y&&p.y-run.p.y<235&&Math.abs(p.x-run.p.x)<132)ctx.globalAlpha=.56;
-  drawOutdoorGate(ctx,p,run.t,Boolean(p.level&&run.level<p.level));ctx.restore();continue;
+  const lock=run.outdoorGateLock(p);
+  drawOutdoorGate(ctx,p,run.t,lock==='towers'?`เปิดหอพลัง ${run.valleyTowersLit()}/4`:Boolean(lock));ctx.restore();continue;
  }if(frontier){drawFrontierProp(ctx,p,run.t);continue;}
  drawOutdoorProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
 for(const enemy of renderEnemies){if(!drawnHero&&enemy.y>run.p.y){propsTo(run.p.y);hero(run.p.x,run.p.y);drawnHero=true;}propsTo(enemy.y);monster(enemy);}

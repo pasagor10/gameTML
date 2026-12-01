@@ -1,3 +1,4 @@
+import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from '../src/bone-valley.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Run,xpNeed} from '../src/model.js';
@@ -215,5 +216,54 @@ test('upper Bone Valley offers faster farming from level 28 to the level 30 camp
   assert.equal(run.level,30);
   const gate=outdoorGates('valley').find(g=>g.to==='camp-fern');
   Object.assign(run.p,gate);
-  assert.equal(run.crossOutdoorGate(),'camp-fern');
+  assert.equal(run.crossOutdoorGate(),'towers');
+});
+
+test('four tower trials block the valley exit until cleared and activated',()=>{
+ const run=new Run(()=>.5,{job:'gunner'});
+ run.level=30;run.need=xpNeed(30);
+ run.enterOutdoor('valley');
+ const gate=outdoorGates('valley').find(g=>g.to==='camp-fern');
+ Object.assign(run.p,gate);assert.equal(run.crossOutdoorGate(),'towers');
+ for(const [i,tower] of VALLEY_TOWERS.entries()){
+  assert.ok(isInArena(tower,20));
+  Object.assign(run.p,tower);
+  if(i===0){run.level=22;assert.equal(run.interactField().id,'valley-level');run.level=30;}
+  assert.equal(run.interactField().id,'valley-guard-start');
+  const guards=run.enemies.filter(e=>e.valleyTrial===tower.id);
+  assert.equal(guards.length,3);assert.ok(guards.every(e=>e.trialLevel===tower.level));
+  assert.equal(run.interactField(),null);
+  for(const guard of guards)run.hit(guard,guard.hp+1);
+  assert.equal(run.valleyMarkStatus(tower),'ready');
+  assert.equal(run.valleyTowersLit(),i);
+  assert.equal(run.interactField().id,'valley-tower-lit');
+ }
+ const restored=Run.restore(run.serialize());
+ assert.equal(restored.valleyTowersLit(),4);
+ Object.assign(restored.p,gate);
+ assert.equal(restored.crossOutdoorGate(),'camp-fern');
+ restored.enterOutdoor('valley',gate);
+ restored.fieldClaims={};
+ assert.equal(restored.crossOutdoorGate(),'camp-fern','players who already reached the camp can still travel');
+});
+
+test('lighting all three torches unlocks a one-time amber golem challenge with a progression reward',()=>{
+ const run=new Run(()=>.5,{job:'gunner'});
+ run.level=28;run.need=xpNeed(28);run.xp=Math.round(run.need*.66);
+ run.enterOutdoor('valley');
+ Object.assign(run.p,VALLEY_AMBER_EVENT);
+ assert.equal(run.interactField(),null);
+ for(const torch of VALLEY_TORCHES){
+  Object.assign(run.p,torch);assert.equal(run.interactField().id,'valley-torch');
+ }
+ Object.assign(run.p,VALLEY_AMBER_EVENT);
+ assert.equal(run.interactField().id,'valley-amber-start');
+ const boss=run.enemies.find(e=>e.valleyTrial===VALLEY_AMBER_EVENT.id);
+ const potion=run.supplies.potion;
+ run.hit(boss,boss.hp+1);run.checkLevel();
+ assert.ok(run.level>=30);
+ assert.equal(run.supplies.potion,potion+10);
+ const restored=Run.restore(run.serialize());
+ Object.assign(restored.p,VALLEY_AMBER_EVENT);assert.equal(restored.interactField(),null);
+ assert.equal(restored.supplies.potion,potion+10);
 });
