@@ -262,6 +262,9 @@
 
 /* Keep the town map, services and character actions in separate rows on narrow screens. */
 @media (max-width: 700px) {
+  body:not([data-town=true]) #game #minimap {
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  }
   body[data-town=true] {
     --town-dock-bottom: calc(74px + var(--sab, 0px));
     --town-dock-height: 98px;
