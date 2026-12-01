@@ -259,3 +259,56 @@
   #game .survivor-lobby .hero-slot b { font-size: 16px; }
   #game .survivor-lobby .hero-slot em { font-size: 11px; }
 }
+
+/* Keep the town map, services and character actions in separate rows on narrow screens. */
+@media (max-width: 700px) {
+  body[data-town=true] {
+    --town-dock-bottom: calc(74px + var(--sab, 0px));
+    --town-dock-height: 116px;
+    --town-dock-top: calc(var(--town-dock-bottom) + var(--town-dock-height));
+  }
+  #safe-town-ui .refuge-banner {
+    width: max-content;
+    max-width: calc(100% - 130px);
+    padding: 7px 10px;
+    text-align: start;
+  }
+  #safe-town-ui .refuge-banner h2 { font-size: 16px; line-height: 1.25; }
+  #safe-town-ui .refuge-district { font-size: 10px; }
+  #safe-town-ui .refuge-banner .main-quest-hud { font-size: 10px; line-height: 1.35; }
+  #safe-town-ui .refuge-dock {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-auto-rows: minmax(49px, auto);
+    width: calc(100% - 18px);
+    height: var(--town-dock-height);
+    box-sizing: border-box;
+    bottom: var(--town-dock-bottom);
+    padding: 4px;
+    gap: 3px;
+    overflow-x: hidden;
+  }
+  #safe-town-ui .refuge-dock button {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 2px;
+    width: 100%;
+    min-width: 0;
+    padding: 2px;
+    text-align: center;
+  }
+  #safe-town-ui .refuge-dock b { width: auto; height: 18px; font-size: 18px; }
+  #safe-town-ui .refuge-dock button span { white-space: normal; font-size: 10px; line-height: 1.15; }
+  #safe-town-ui .refuge-dock small { display: none; }
+  body[data-town=true] #game #minimap {
+    left: auto;
+    right: 9px;
+    bottom: calc(var(--town-dock-top) + 8px);
+  }
+  #safe-town-ui .refuge-interact {
+    bottom: calc(var(--town-dock-top) + 8px);
+    width: calc(100% - 224px);
+  }
+  body[data-town=true] #gameChat { bottom: calc(var(--town-dock-top) + 8px); }
+}
