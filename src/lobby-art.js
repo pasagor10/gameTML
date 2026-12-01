@@ -6,7 +6,7 @@ export function paintHeroPortrait(canvas,hero={}){
  const frame=art.getContext('2d',{willReadFrequently:true});
  frame.translate(160,224);
  drawToonHero(frame,0,0,{job:hero.job||'novice',appearance:hero.appearance||'a',
-   look:hero.look,time:0,tier:0,direction:'se'});
+   look:hero.look,time:0,tier:hero.tier??0,armor:hero.armor,helmet:hero.helmet,direction:'se'});
  const pixels=frame.getImageData(0,0,art.width,art.height).data;
  let left=art.width,top=art.height,right=-1,bottom=-1;
  for(let y=0;y<art.height;y++)for(let x=0;x<art.width;x++){
@@ -24,11 +24,6 @@ export function paintHeroPortrait(canvas,hero={}){
  c.ellipse(width/2,feet,width*.28,height*.055,0,0,Math.PI*2);c.fill();
  c.drawImage(art,left,top,artWidth,artHeight,
   (width-artWidth*scale)/2,feet-artHeight*scale,artWidth*scale,artHeight*scale);
-}
-// Head and shoulders for dialogue boxes, drawn at the canvas's own resolution.
-export function paintBustPortrait(canvas,hero={}){
- const c=canvas.getContext('2d'),s=canvas.width/180;c.clearRect(0,0,canvas.width,canvas.height);c.save();c.scale(s,s);
- c.translate(92,262);c.scale(2.5,2.5);drawToonHero(c,0,0,{job:hero.job||'novice',appearance:hero.appearance||'a',look:hero.look,time:0,tier:hero.tier||0,armor:hero.armor??-1,helmet:hero.helmet??-1,direction:'se'});c.restore();
 }
 export function paintLobby(canvas,hero={}){
  const c=canvas.getContext('2d');

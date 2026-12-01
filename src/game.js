@@ -26,7 +26,7 @@ import {mountSocial} from './social-ui.js';
 import {PartyLink} from './party.js';
 import {leaderboard,townRivals} from './rivals.js';
 import {createCharacterStore,CHARACTER_LIMIT,CURRENT_ROSTER} from './characters.js?v=novice1';
-import {paintHeroPortrait,paintLobby,paintBustPortrait} from './lobby-art.js';
+import {paintHeroPortrait,paintLobby} from './lobby-art.js';
 import {openHeroCreator} from './hero-creator.js';
 import {starterLook} from './hero-look.js';
 import {whenCutoutReady} from './cutout.js';
@@ -311,7 +311,7 @@ function renderGuardDialogue(){
   'ประตูหมู่บ้านเปิดรอเจ้าเสมอ',
  ];
  overlay.innerHTML=`<div class="panel village-dialogue"><div class="vd-portrait"><canvas aria-label="${guard.name}"></canvas></div><div class="vd-body"><h2>${guard.name}</h2><h3>${MAIN_QUEST_TITLE}</h3><p aria-live="polite"></p><button type="button" class="primary"></button></div></div>`;
- {const cv=overlay.querySelector('canvas'),size=Math.round(140*Math.min(3,devicePixelRatio||1));cv.width=cv.height=size;paintBustPortrait(cv,{job:guard.job,appearance:'a',tier:guard.tier,armor:1});}
+ {const cv=overlay.querySelector('canvas'),size=Math.round(140*Math.min(3,devicePixelRatio||1));cv.width=cv.height=size;paintHeroPortrait(cv,{job:guard.job,appearance:'a',tier:guard.tier,armor:1});}
  const line=overlay.querySelector('p'),button=overlay.querySelector('button');
  let index=0;
  const showLine=()=>{
