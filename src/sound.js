@@ -302,12 +302,14 @@ const SFX = {
   hit(arg = {}) {
     (HIT_STYLES[hitStyle] || HIT_STYLES.pop).play(out(sfxBus), rnd(0.94, 1.06), arg);
   },
-  // Crits: a slightly fuller puk with one soft high note.
-  crit(arg) {
-    SFX.hit(arg);
-    const d = out(sfxBus, 0.12);
-    osc(d, { f: 140, to: 70, dur: 0.14, vol: 0.09 });
-    osc(d, { f: 1320, at: 0.02, dur: 0.18, vol: 0.02 });
+  // A compact double knock. No ringing tail, so it stays legible in a crowd.
+  crit() {
+    const d = out(sfxBus), p = rnd(0.95, 1.06);
+    for (const [at, strength] of [[0, 1], [0.049, 0.73]]) {
+      noise(d, { at, dur: 0.027, vol: 0.26 * strength, f: 1450 * p, to: 640 * p, q: 1.25, attack: 0.001 });
+      osc(d, { at, type: "triangle", f: 320 * p, to: 128 * p, dur: 0.041, vol: 0.18 * strength, attack: 0.001 });
+      osc(d, { at, f: 910 * p, to: 550 * p, dur: 0.02, vol: 0.05 * strength, attack: 0.001 });
+    }
   },
   hurt() {
     const d = out(sfxBus, 0.05);
@@ -602,19 +604,17 @@ export function sfx(name, arg, gap = 0.03) {
 }
 
 // ---------- music ----------
-// Calm procedural lo-fi made with WebAudio (no recordings, nothing to license): soft electric-piano chords,
-// a round sine bass, sparse pentatonic melody, brushed drums and a little vinyl crackle, all low-passed.
-// Town is the slowest and has no kick; the field adds a gentle beat; the world boss/guardian keeps the same
-// relaxed feel in a minor key so fights stay calm. Volume/mute go through musicBus (setMusic).
+// Procedural soundtrack. Town stays gentle; the field and boss use a brighter,
+// more defined beat so combat has a different pace from exploring the city.
 export const SONGS = {
   // chords as semitones above A2 (110 Hz); melody notes are scale degrees picked per bar.
   town:  { bpm: 68, gain: 0.9, kick: 0, hat: 0.35, cut: 1500, swing: 0.6,
            chords: [[8, 12, 15, 19], [7, 10, 14, 17], [5, 8, 12, 15], [3, 7, 10, 14]],   // Fmaj7 Em7 Dm7 Cmaj7
            scale: [3, 5, 7, 10, 12, 15, 17] },
-  field: { bpm: 76, gain: 0.85, kick: 1, hat: 0.6, cut: 1700, swing: 0.62,
+  field: { bpm: 106, gain: 0.83, kick: 1, hat: 0.78, cut: 2600, swing: 0.54, drive: 1,
            chords: [[0, 3, 7, 10, 14], [8, 12, 15, 19], [3, 7, 10, 14], [10, 14, 17, 21]], // Am9 Fmaj7 Cmaj7 G6
            scale: [0, 3, 5, 7, 10, 12, 15] },
-  boss:  { bpm: 82, gain: 0.8, kick: 1, hat: 0.8, cut: 1400, swing: 0.6,
+  boss:  { bpm: 126, gain: 0.8, kick: 1, hat: 0.95, cut: 3100, swing: 0.5, drive: 2,
            chords: [[5, 8, 12, 15, 19], [1, 5, 8, 12], [10, 13, 17, 20], [7, 11, 14, 17]], // Dm9 Bbmaj7 Gm7 E7
            scale: [5, 8, 10, 12, 15, 17, 20] },
 };
@@ -663,6 +663,11 @@ function playBar(S, bar, t) {
   // Bass: root on 1, fifth or root again on the "and" of 3.
   voice(d, { f: hz(chord[0] - 12), t, dur: beat * 1.6, vol: 0.16, attack: 0.03, release: 0.3 });
   voice(d, { f: hz(chord[0] - 12 + (bar % 2 ? 7 : 0)), t: eighth(5), dur: beat * 1.2, vol: 0.12, attack: 0.03, release: 0.3 });
+  if (cfg.drive) {
+    const rhythm = cfg.drive === 2 ? [0, 2, 3, 5, 6] : [0, 3, 4, 7];
+    for (const [i, n] of rhythm.entries())
+      keys(d, hz(chord[i % chord.length] + 12), eighth(n), beat * 0.33, i === 0 ? 0.053 : 0.032);
+  }
   // Melody: a few slow notes from the scale, sometimes resting for a whole bar.
   if (bar % 4 !== 3 && Math.random() < 0.8) {
     const picks = [0, 3, 4, 6].filter(() => Math.random() < 0.55);
@@ -673,7 +678,11 @@ function playBar(S, bar, t) {
   for (let n = 0; n < 8; n++) {
     if (cfg.hat && (n % 2 === 0 || Math.random() < 0.5)) hit(d, eighth(n), { dur: 0.05, vol: 0.022 * cfg.hat * (n % 2 ? 0.6 : 1) });
   }
-  if (cfg.kick) { kick(d, t, 0.22); if (Math.random() < 0.6) kick(d, eighth(5), 0.15); }
+  if (cfg.kick) {
+    kick(d, t, 0.22);
+    kick(d, eighth(cfg.drive === 2 ? 4 : 5), 0.17);
+    if (cfg.drive === 2) kick(d, eighth(7), 0.11);
+  }
   for (const b of [1, 3]) hit(d, t + beat * b, { dur: 0.12, vol: cfg.kick ? 0.035 : 0.018, type: "bandpass", f: 1800, q: 1.2 });
   // Vinyl crackle.
   for (let i = 0; i < 6; i++) if (Math.random() < 0.5) hit(d, t + Math.random() * beat * 4, { dur: 0.008, vol: 0.01 + Math.random() * 0.012, f: 3000 });

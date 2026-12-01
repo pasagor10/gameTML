@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {rollCritBonus,rollDrop,itemStats,statText} from '../src/loot.js';import{Run}from'../src/model.js';
+import {rollCritBonus,rollRaidCrit,rollDrop,itemStats,statText} from '../src/loot.js';import{Run}from'../src/model.js';
 test('only selected eligible monster drops roll bounded crit bonuses; shop-style items have none',()=>{
  assert.equal(rollCritBonus('armor',15,()=>0),0);assert.equal(rollCritBonus('weapon',1,()=>0),0);assert.equal(rollCritBonus('helmet',3,()=>0),0);
  for(const kind of ['weapon','helmet','ring'])for(const tier of [4,9,15]){const bonus=rollCritBonus(kind,tier,()=>0);assert.ok(bonus>0&&bonus<=.1);assert.equal(rollCritBonus(kind,tier,()=>.9),0);}
@@ -23,4 +23,18 @@ test('gear chance combines with Deadeye; direct hits crit for double damage, con
 test('automatic equipment prefers a crit roll only at equal tier/plus and junk selection protects crit alternatives',()=>{
  const r=new Run(()=>.5,{job:'mage'});r.level=80;const plain=r.addItem({kind:'ring',tier:4}),crit=r.addItem({kind:'ring',tier:4,crit:.04});r.equipped.ring=plain.id;r.equipBest();assert.equal(r.gearItem('ring').id,crit.id);
  const better=r.addItem({kind:'ring',tier:5});r.equipped.ring=better.id;r.applyGear();assert.ok(!r.junkIds().includes(crit.id));assert.ok(r.junkIds().includes(plain.id));
+});
+
+test('assassin can reach 100% with max passive and obtainable raid gear, and emits a distinct critical cue',()=>{
+ const r=new Run(()=>.999999,{job:'assassin'});r.level=150;r.skills.killerinstinct=5;
+ for(const kind of ['armor','weapon','helmet','ring']){
+  const item=r.addItem({kind,tier:15,job:kind==='weapon'?'assassin':null,crit:rollRaidCrit(kind,15,()=>.999999),raid:true});
+  assert.ok(r.equipItem(item.id));
+ }
+ assert.equal(r.critChance(),1);
+ r.enemies=[];r.addEnemy('elite',100,0);const enemy=r.enemies[0];enemy.hp=enemy.max=10000;
+ r.cues=[];r.hit(enemy,100);assert.equal(enemy.hp,9800);
+ assert.equal(r.cues.at(-1).name,'crit');
+ r.unequip('ring');r.cues=[];r.hit(enemy,100);
+ assert.equal(r.cues.at(-1).name,'hit');
 });

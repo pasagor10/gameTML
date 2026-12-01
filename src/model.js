@@ -219,7 +219,14 @@ power(){return this.weaponPower()*(1+.08*(this.skills.bowmastery||0))*(1+.08*(th
 // Skills scale with half the weapon's growth so the weapon stays the main upgrade.
 skillPower(){const weapon=this.weaponPower();return (1+(weapon-1)*.5)*(1+.1*(this.skills.might||0))*(1+this.ringBonus)*(1+.08*(this.skills.arcanemind||0))*(1+.07*(this.skills.blessedmind||0))*(1+.05*(this.skills.ascension||0))*(1+.06*(this.skills.warlord||0));}
 // One number for the UI: offence (gear, passives, skill levels) times the square root of toughness.
-critChance(){return Math.min(.6,Math.max(0,(this.gearCrit||0)+.03*(this.skills.spark||0)+.05*(this.skills.deadeye||0)+.03*(this.skills.eagleeye||0)+.04*(this.skills.killerinstinct||0)));}
+critChance(){
+  const total=(this.gearCrit||0)+.03*(this.skills.spark||0)+.05*(this.skills.deadeye||0)+.03*(this.skills.eagleeye||0);
+  if(this.job==='assassin'){
+    const chance=Math.round((total+.13*(this.skills.killerinstinct||0))*10000)/10000;
+    return Math.min(1,Math.max(0,chance));
+  }
+  return Math.min(.6,Math.max(0,total));
+}
 combatPower(){const levels=Object.values(this.skills).reduce((a,b)=>a+b,0),offence=this.power()*(1+.012*this.level)*(1+.03*levels),tough=this.maxHp/(1-this.guard);return Math.round(offence*Math.sqrt(tough)*6);}
 eff(){return effStage(this.stage,this.hard);}
 addEnemy(type,radius=430,angle=this.rng()*Math.PI*2,{guardian=false,mini=false}={}){
@@ -892,7 +899,7 @@ hit(e,damage,continuous=false){
     this.raid.dmg+=damage;
   }
   if(!e.raid||!this.raid?.key)e.hp-=damage;
-  if(!continuous)this.cue('hit',{cls:this.job==='mage'?'mage':this.job==='gunner'?'archer':'blade',volume:.55});e.flash=.12;
+  if(!continuous)this.cue(crit?'crit':'hit',{cls:this.job==='mage'?'mage':this.job==='gunner'?'archer':'blade',volume:crit?.88:.55});e.flash=.12;
   if(continuous&&e.damageText?.life>.12){e.damageText.value+=damage;}else{const text={kind:'number',targetId:e.id,x:e.x,y:e.y-e.r*2-12,life:continuous ? .4 : .75,max:continuous ? .4 : .75,value:damage,crit};this.effects.push(text);if(continuous)e.damageText=text;}
   if(e.hp<=0){
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}

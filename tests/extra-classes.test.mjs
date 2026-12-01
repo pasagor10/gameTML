@@ -21,7 +21,7 @@ test('each new basic attack damages targets and archer shots pierce',()=>{
 });
 test('new passives and healing have actual effects and bounded HP',()=>{
  const a=new Run(()=>.5,{job:'archer'});a.skills.eagleeye=5;assert.equal(a.critChance(),.15);const before=a.power();a.skills.bowmastery=5;assert.ok(a.power()>before);
- const b=new Run(()=>.5,{job:'assassin'});b.skills.killerinstinct=5;assert.equal(b.critChance(),.2);b.skills.soulsteal=5;b.p.hp=30;b.addEnemy('slime',50,0);b.hit(b.enemies[0],1e6);assert.ok(b.p.hp>30);
+ const b=new Run(()=>.5,{job:'assassin'});b.skills.killerinstinct=5;assert.equal(b.critChance(),.65);b.skills.soulsteal=5;b.p.hp=30;b.addEnemy('slime',50,0);b.hit(b.enemies[0],1e6);assert.ok(b.p.hp>30);
  const c=new Run(()=>.5,{job:'cleric'});c.skills.resolve=5;c.applyGear();assert.equal(c.maxHp,130);const sp=c.skillPower();c.skills.blessedmind=5;assert.ok(c.skillPower()>sp);c.skills.sanctuary=5;c.p.hp=50;c.addEnemy('elite',110,0);c.castSkills(1,['sanctuary']);assert.ok(c.p.hp>50&&c.p.hp<=c.maxHp);
 });
 test('new class artwork renders finite geometry in all directions, tiers and appearances',()=>{
