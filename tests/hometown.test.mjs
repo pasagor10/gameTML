@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {Run} from '../src/model.js';
+import {Run,xpNeed} from '../src/model.js';
+import {outdoorGates} from '../src/twilight.js';
 import {isInArena} from '../src/arena.js';
 import {QUEST_STEPS} from '../src/quests.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HUNT_TARGET, MEADOW_HABITATS, MEADOW_RESPAWN_SECONDS, atMeadowGate} from '../src/meadow.js';
@@ -180,7 +181,8 @@ test('the bone valley route opens at level 21 and resumes with its own hunt and 
   run.questStep=QUEST_STEPS.findIndex(step=>step.id==='valley-hunt');
   assert.equal(run.crossOutdoorGate(),'valley');
   assert.equal(run.stage,VALLEY.stage);
-  assert.equal(run.enemies.length,38);
+  assert.equal(run.enemies.length,VALLEY.habitats.reduce((total,habitat)=>total+habitat.count,0));
+  assert.ok(run.enemies.length>=80);
   for(const enemy of run.enemies.slice(0,VALLEY_HUNT_TARGET))run.hit(enemy,enemy.hp+1);
   assert.equal(run.questStep,QUEST_STEPS.length);
   const restored=Run.restore(run.serialize(),()=>.5);
@@ -192,4 +194,26 @@ test('the bone valley route opens at level 21 and resumes with its own hunt and 
   assert.equal(restored.crossOutdoorGate(),'forest');
   assert.deepEqual({x:restored.p.x,y:restored.p.y},FOREST_VALLEY_RETURN);
   assert.equal(restored.crossOutdoorGate(),null);
+});
+
+test('upper Bone Valley offers faster farming from level 28 to the level 30 camp gate',()=>{
+  const run=new Run(()=>.5,{job:'gunner'});
+  run.enterOutdoor('valley');
+  run.level=28;run.need=xpNeed(28);run.xp=Math.round(run.need*.66);
+  const upper=enemy=>enemy.hp>0&&['valley-constructs','valley-amber-pass'].includes(enemy.habitat);
+  const first=run.enemies.find(upper);
+  run.hit(first,first.hp+1);
+  assert.equal(run.gems[0].value,21);
+  assert.equal(run.meadowRespawns.get(first.meadowSlot),run.t+4);
+  run.xp+=run.gems.pop().value;run.checkLevel();
+  for(let wave=0;wave<10&&run.level<30;wave++){
+    for(const enemy of run.enemies.filter(upper))run.hit(enemy,enemy.hp+1);
+    run.xp+=run.gems.reduce((sum,gem)=>sum+gem.value,0);run.gems=[];
+    run.checkLevel();
+    run.t+=4;run.spawnMeadow();
+  }
+  assert.equal(run.level,30);
+  const gate=outdoorGates('valley').find(g=>g.to==='camp-fern');
+  Object.assign(run.p,gate);
+  assert.equal(run.crossOutdoorGate(),'camp-fern');
 });

@@ -305,7 +305,8 @@ crossOutdoorGate(){
 }
 spawnMeadow(){
   const occupied=new Set(this.enemies.filter(enemy=>enemy.hp>0).map(enemy=>enemy.meadowSlot));
-  for(const habitat of outdoorRegion(this.outdoorRegion).habitats){
+  const region=outdoorRegion(this.outdoorRegion);
+  for(const habitat of region.habitats){
     for(let index=0;index<habitat.count;index++){
       const key=`${habitat.id}:${index}`;
       if(occupied.has(key)||(this.meadowRespawns.get(key)??0)>this.t)continue;
@@ -314,7 +315,7 @@ spawnMeadow(){
       const reach=habitat.spread*Math.sqrt(index/(habitat.count-1));
       const home=constrainToArena({x:habitat.x+Math.cos(angle)*reach,y:habitat.y+Math.sin(angle)*reach},25);
       this.addEnemy(habitat.type);
-      Object.assign(this.enemies.at(-1),home,{habitat:habitat.id,meadowSlot:key,home,aggro:habitat.aggro});
+      Object.assign(this.enemies.at(-1),home,{habitat:habitat.id,meadowSlot:key,home,aggro:habitat.aggro,xpMultiplier:habitat.xpMultiplier??region.xpMultiplier});
     }
   }
 }
@@ -819,7 +820,7 @@ static restore(snap,rng=Math.random){
 // (x1 / x2 / x3). Rarely a gold crystal worth ~10x drops instead; elites often, bosses always add one.
 dropGems(e){
   const base=GEM_BASE[e.type]||1,r=this.rng(),mult=r<.12?3:r<.4?2:1;
-  this.gems.push({x:e.x,y:e.y,value:base*mult});
+  this.gems.push({x:e.x,y:e.y,value:Math.round(base*mult*(e.xpMultiplier??1))});
   const goldChance=e.type==='boss'?1:e.type==='elite'?.25:.03;
   if(this.rng()<goldChance){
     const value=e.type==='boss'?Math.min(600,300+10*(this.eff()-1)):Math.max(25,base*10);this.gems.push({x:e.x-10,y:e.y-6,value,gold:true});this.emit('gold_gem',{value});}
@@ -853,7 +854,7 @@ hit(e,damage,continuous=false){
     if(this.skills.bloodlust||this.skills.soulsteal)this.p.hp=Math.min(this.maxHp,this.p.hp+this.maxHp*.004*((this.skills.bloodlust||0)+(this.skills.soulsteal||0)));
     if(e.mod==='burst'){this.effects.push({kind:'explosion',x:e.x,y:e.y,r:60,lv:1,style:'fire',hostile:true,life:.4,max:.4});if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<60+16)this.damage(10,'burst');}
     if(this.mode==='meadow'&&e.habitat){
-      this.meadowRespawns.set(e.meadowSlot,this.t+MEADOW_RESPAWN_SECONDS);
+      this.meadowRespawns.set(e.meadowSlot,this.t+(outdoorRegion(this.outdoorRegion).respawnSeconds??MEADOW_RESPAWN_SECONDS));
       if(this.outdoorRegion==='valley'){
         this.valleyKills++;this.progressQuest({type:'valley_hunt',count:this.valleyKills});
       }else if(this.outdoorRegion==='forest'){

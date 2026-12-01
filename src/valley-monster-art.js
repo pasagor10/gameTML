@@ -63,6 +63,7 @@ function amberGolem(c,t){
 const designs={
   'valley-scouts':scout,'valley-vultures':vulture,'valley-scorpions':scorpion,
   'valley-boars':boar,'valley-constructs':amberGolem,
+  'valley-ridge':vulture,'valley-amber-pass':amberGolem,
 };
 export function drawValleyMonster(c,enemy,time){
   const draw=designs[enemy.habitat];
