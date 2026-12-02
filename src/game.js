@@ -358,22 +358,54 @@ function renderShop(){
   let body='';
   if(shopTab==='gear'){body=`<div class="shop-grid">${stock.map((o,i)=>{if(o.kind==='weapon')return '';const cur=run.gearItem(o.kind),better=!cur||o.tier>cur.tier,lock=run.level<REQ_LEVEL[o.tier];return `<article class="shop-card ${o.sold?'sold':''}"><div class="shop-icon" data-gear="${i}" style="border-color:${TIERS[o.tier].color}"></div><div class="shop-text"><b style="color:${TIERS[o.tier].color}">${itemName(o)}</b><small>${TIERS[o.tier].label} · ${SLOT_NAMES[o.kind]} · ${statText(o)}</small><small class="${lock?'warn':better?'good':''}">${o.sold?'ขายแล้ว':lock?`ใส่ได้ Lv.${REQ_LEVEL[o.tier]}`:better?'▲ ดีกว่าที่ใส่อยู่':cur?`ที่ใส่อยู่: ${itemName(cur)}`:''}</small></div><button class="gold-btn" data-buy="${i}" ${o.sold||run.gold<o.price||run.bag.length>=60?'disabled':''}>${o.sold?'—':`${coin()}${o.price.toLocaleString()}`}</button></article>`;}).join('')}</div><div class="shop-foot"><small>สินค้าใหม่ฟรีในอีก ${free} นาที (เวลาในสนาม)</small><button class="secondary" id="reroll" ${run.gold<refresh?'disabled':''}>สุ่มสินค้าใหม่ ${coin()}${refresh}</button></div>`;}
   else if(shopTab==='potion'){body=`<div class="shop-grid">${[1,10,25,50,100].map(n=>card(SUPPLIES.potion.ico,`${SUPPLIES.potion.name} ×${n}`,n===1?`${SUPPLIES.potion.desc} · มี ${run.supplies.potion} ขวด`:`ซื้อ ${n} ขวด`,supplyPrice('potion',run.stage)*n,`data-supply="potion" data-count="${n}"`)).join('')}${Object.entries(BUFFS).map(([id,b])=>card(b.ico,b.name,b.desc,supplyPrice(id,run.stage),`data-supply="${id}"`,run.buffs[id]>0?`<small class="good">ทำงานอยู่ · เหลือ ${buffLeft(run.buffs[id])} (ซื้อเพิ่มต่อเวลา)</small>`:'')).join('')}</div>`;}
-  else if(shopTab==='pet'){const cur=run.pet(),egg=eggPrice(run.stage);
-    const reveal=lastEggs?`<div class="egg-reveal">${lastEggs.map(o=>`<div class="egg-hit" style="--rar:${TIERS[o.tier].color}"><canvas width="96" height="80" data-petart="${o.id}"></canvas><small>${o.fresh?'<b class="good">ใหม่!</b>':o.lv?`<b class="good">+1 · Lv.${o.lv}</b>`:`MAX · +${coin()}${o.refund.toLocaleString()}`}</small></div>`).join('')}</div>`:'';
-    body=`${reveal}<div class="pet-grid">${PETS.map(p=>{const own=run.pets.includes(p.id),on=run.petId===p.id&&own;return `<button class="pet-tile ${own?'':'locked'} ${on?'on':''}" data-pet="${p.id}" ${own?'':'disabled'} style="--rar:${TIERS[p.tier].color}"><canvas width="120" height="90" data-petart="${p.id}" ${own?'':'data-shadow="1"'}></canvas><b>${own?p.name:'???'}</b><small>${TIERS[p.tier].label}${own?` · Lv.${run.petLevel(p.id)}`:''}</small>${on?'<em>ออกเก็บอยู่</em>':''}</button>`;}).join('')}</div>
-    <p class="shop-note">${cur?`${ico('magnet')} <b>${cur.name}</b> · ${petPerks(cur)} · แตะตัวอื่นเพื่อเปลี่ยน`:'ยังไม่มีสัตว์เลี้ยง · สัตว์เลี้ยงจะวิ่งไปเก็บ EXP และเงินที่อยู่ไกลมาให้'}</p>
-    <div class="shop-grid">${run.pets.includes('chick')?'':`<article class="shop-card"><div class="shop-icon"><canvas width="88" height="88" data-petart="chick"></canvas></div><div class="shop-text"><b>${PETS[0].name}</b><small>${TIERS[0].label} · ${petPerks(petStats(PETS[0],1))}</small><small>วิ่งช้า แต่ช่วยเก็บของได้ทันที</small></div><button class="gold-btn" data-buypet ${run.gold<PET_PRICE?'disabled':''}>${coin()}${PET_PRICE.toLocaleString()}</button></article>`}
-    <article class="shop-card egg-card"><div class="shop-icon"><canvas width="88" height="88" data-egg></canvas></div><div class="shop-text"><b>ไข่สัตว์เลี้ยงปริศนา</b><small>สุ่มได้ Common ถึง Mythic · ตัวซ้ำ +1 เลเวล · Lv.MAX คืนทอง</small><small class="good">การันตี Legendary ขึ้นไปในอีก ${run.petsLeftToPity()} ไข่</small></div><div class="egg-btns">${run.supplies.egg?`<button class="primary-btn" data-free-n="${Math.min(10,run.supplies.egg)}">ฟักฟรี ×${Math.min(10,run.supplies.egg)} (มี ${run.supplies.egg})</button>`:''}<button class="gold-btn" data-egg-n="1" ${run.gold<egg?'disabled':''}>×1 ${coin()}${egg.toLocaleString()}</button><button class="gold-btn" data-egg-n="10" ${run.gold<egg*10?'disabled':''}>×10 ${coin()}${(egg*10).toLocaleString()}</button></div></article></div>
-    <p class="shop-note">อัตรา: ${EGG_RATES.map((r,i)=>`<span style="color:${TIERS[i].color}">${TIERS[i].label} ${+(r*100).toFixed(1)}%</span>`).join(' · ')}</p>`;}
+  else if(shopTab==='pet'){
+    const current=run.pet(),egg=eggPrice(run.stage),featured=current??PETS[0];
+    const roster=PETS.map(p=>{
+      const own=run.pets.includes(p.id),active=own&&run.petId===p.id;
+      return `<button type="button" class="sanctuary-pet" data-pet="${p.id}" aria-pressed="${active}" ${own?'':'disabled'} style="--rar:${TIERS[p.tier].color}">
+       <canvas width="210" height="156" data-petart="${p.id}" ${own?'':'data-shadow="1"'} aria-hidden="true"></canvas>
+       <b>${own?p.name:'ยังไม่พบ'}</b><small>${TIERS[p.tier].label}${own?` · Lv.${run.petLevel(p.id)}`:''}</small>
+      </button>`;
+    }).join('');
+    const reveal=lastEggs?.length?`<section class="sanctuary-results" aria-label="ผลการฟักไข่"><h3>ผลการฟักไข่</h3><ul>${lastEggs.map(o=>`<li style="--rar:${TIERS[o.tier].color}">
+      <canvas width="164" height="120" data-petart="${o.id}" aria-hidden="true"></canvas><b>${petDef(o.id).name}</b>
+      <small>${o.fresh?'คู่หูตัวใหม่':o.lv?`อัปเป็น Lv.${o.lv}`:`คืนทอง ${o.refund.toLocaleString()}`}</small>
+     </li>`).join('')}</ul></section>`:'';
+    body=`<div class="sanctuary-layout">
+     <section class="sanctuary-feature" aria-label="คู่หู" style="--rar:${TIERS[featured.tier].color}">
+      <div class="sanctuary-stage"><canvas width="448" height="288" data-petart="${featured.id}" aria-hidden="true"></canvas></div>
+      <div class="sanctuary-spec"><small>${current?'คู่หูที่ใช้งาน':run.pets.includes('chick')?'คู่หูเริ่มต้น':'คู่หูตัวแรก'}</small>
+       <h3>${featured.name}</h3><p>${TIERS[featured.tier].label}${current?` · Lv.${run.petLevel(current.id)}`:''}</p>
+       <p>${petPerks(current??petStats(featured,1))}</p>
+       ${run.pets.includes('chick')?'':`<button type="button" class="gold-btn" data-buypet ${run.gold<PET_PRICE?'disabled':''}>ซื้อ${PETS[0].name} ${coin()}${PET_PRICE.toLocaleString()}</button>`}
+      </div>
+     </section>
+     <section class="sanctuary-egg" aria-labelledby="sanctuary-egg-title">
+      <div class="sanctuary-egg-art"><canvas width="168" height="168" data-egg aria-hidden="true"></canvas></div>
+      <div><h3 id="sanctuary-egg-title">ไข่สัตว์เลี้ยงปริศนา</h3><p>การันตี Legendary ขึ้นไปในอีก <strong>${run.petsLeftToPity()} ฟอง</strong></p></div>
+      <div class="sanctuary-buy">
+       ${run.supplies.egg?`<button type="button" class="gold-btn" data-free-n="${Math.min(10,run.supplies.egg)}">ฟักฟรี ×${Math.min(10,run.supplies.egg)} · มี ${run.supplies.egg} ฟอง</button>`:''}
+       ${[1,10].map(n=>`<button type="button" class="gold-btn" data-egg-n="${n}" ${run.gold<egg*n?'disabled':''}>ฟัก ×${n} <span>${coin()}${(egg*n).toLocaleString()}</span></button>`).join('')}
+      </div>
+      <details><summary>อัตราฟักและกติกา</summary><p>ตัวซ้ำเพิ่ม 1 เลเวล ถ้าเลเวลเต็มจะคืนทอง</p>
+       <ul>${EGG_RATES.map((r,i)=>`<li><span style="color:${TIERS[i].color}">${TIERS[i].label}</span><b>${+(r*100).toFixed(1)}%</b></li>`).join('')}</ul>
+      </details>
+     </section>
+    </div>${reveal}
+    <section class="sanctuary-collection" aria-labelledby="sanctuary-collection-title"><h3 id="sanctuary-collection-title">คู่หูที่พบ <small>${run.pets.length}/${PETS.length}</small></h3><div class="sanctuary-roster">${roster}</div></section>`;
+  }
   else{body=`<div class="shop-grid">${['luck','guard'].map(id=>card(SUPPLIES[id].ico,`${SUPPLIES[id].name} · มี ${run.supplies[id]}`,SUPPLIES[id].desc,supplyPrice(id,run.stage),`data-supply="${id}"`)).join('')}</div><p class="shop-note">โอกาสตีบวก: +1 ถึง +3 สำเร็จเสมอ · +4 ${ENHANCE_RATE[3]*100}% · +6 ${ENHANCE_RATE[5]*100}% · +8 ${ENHANCE_RATE[7]*100}% · +10 ${ENHANCE_RATE[9]*100}%<br>ตั้งแต่ +${DROP_FROM} ขึ้นไป ถ้าพลาดจะลดขั้น 1 ขั้น · ตีบวกได้ที่หน้ากระเป๋า</p>`;}
-  overlay.innerHTML=`<div class="panel shop-panel"><canvas class="town-banner" width="920" height="150" aria-hidden="true"></canvas><div class="bag-head"><h2>${shopTitle}</h2><span class="bag-gold">${coin()} ${run.gold.toLocaleString()}</span><small class="supply-count">${ico('potion')} ${run.supplies.potion} · ${ico('luck')} ${run.supplies.luck} · ${ico('guard')} ${run.supplies.guard}</small></div><div class="bag-tabs">${(camp?[['potion','ยาและบัฟ'],['stone','หินตีบวก']]:[['gear','ชุดเกราะ'],['potion','ยาและบัฟ'],['stone','หินตีบวก'],['pet','สัตว์เลี้ยง']]).map(([k,l])=>`<button data-tab="${k}" aria-pressed="${shopTab===k}">${l}</button>`).join('')}</div>${body}<div class="row shop-actions"><button class="secondary" id="shopBag">ตัวละคร / กระเป๋า</button><button class="primary" id="closeShop">${run.inTown?'กลับไปเดินในเมือง':'กลับเข้าสนาม'} ↗</button></div></div>`;
-  drawTownBanner(overlay.querySelector('.town-banner'));
+  const sanctuary=shopTab==='pet';
+  const previous=overlay.querySelector('.pet-sanctuary'),scroll=previous?.scrollTop??0;
+  overlay.innerHTML=`<div class="panel shop-panel${sanctuary?' pet-sanctuary':''}">${sanctuary?'':'<canvas class="town-banner" width="920" height="150" aria-hidden="true"></canvas>'}<div class="bag-head"><h2>${shopTitle}</h2><span class="bag-gold">${coin()} ${run.gold.toLocaleString()}</span><small class="supply-count">${ico('potion')} ${run.supplies.potion} · ${ico('luck')} ${run.supplies.luck} · ${ico('guard')} ${run.supplies.guard}</small></div><div class="bag-tabs">${(camp?[['potion','ยาและบัฟ'],['stone','หินตีบวก']]:[['gear','ชุดเกราะ'],['potion','ยาและบัฟ'],['stone','หินตีบวก'],['pet','สัตว์เลี้ยง']]).map(([k,l])=>`<button data-tab="${k}" aria-pressed="${shopTab===k}">${l}</button>`).join('')}</div>${body}<div class="row shop-actions"><button class="secondary" id="shopBag">ตัวละคร / กระเป๋า</button><button class="primary" id="closeShop">${run.inTown?'กลับไปเดินในเมือง':'กลับเข้าสนาม'} ↗</button></div></div>`;
+  if(!sanctuary)drawTownBanner(overlay.querySelector('.town-banner'));
+  else overlay.querySelector('.pet-sanctuary').scrollTop=scroll;
   overlay.querySelectorAll('[data-gear]').forEach(el=>el.append(itemIcon(stock[Number(el.dataset.gear)],44)));
   overlay.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{shopTab=b.dataset.tab;lastEggs=null;renderShop();});
   petArt(overlay);
   overlay.querySelectorAll('canvas[data-egg]').forEach(cv=>drawEgg(cv.getContext('2d'),cv.width,run.t));
-  overlay.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{if(run.setPet(b.dataset.pet)){toast(`${petDef(b.dataset.pet).name} ออกไปเก็บของแล้ว`);beep();}renderShop();});
-  overlay.querySelectorAll('[data-buypet]').forEach(b=>b.onclick=()=>{if(run.buyPet()){flushCues();toast(`ได้${PETS[0].name}แล้ว! มันจะวิ่งไปเก็บของให้`);}renderShop();});
+  overlay.querySelectorAll('[data-pet]').forEach(b=>b.onclick=()=>{if(run.setPet(b.dataset.pet)){saveRun();toast(`${petDef(b.dataset.pet).name} ออกไปเก็บของแล้ว`);beep();}renderShop();overlay.querySelector(`[data-pet="${b.dataset.pet}"]`)?.focus({preventScroll:true});});
+  overlay.querySelectorAll('[data-buypet]').forEach(b=>b.onclick=()=>{if(run.buyPet()){saveRun();flushCues();toast(`ได้${PETS[0].name}แล้ว! มันจะวิ่งไปเก็บของให้`);}renderShop();});
   overlay.querySelectorAll('[data-free-n], [data-egg-n]').forEach(b=>b.onclick=()=>{
     const free=b.hasAttribute('data-free-n'),out=run.hatchEggs(Number(free?b.dataset.freeN:b.dataset.eggN),{free});
     if(out){
@@ -383,6 +415,7 @@ function renderShop(){
       saveRun();
     }
     renderShop();
+    if(out)overlay.querySelector('.sanctuary-results')?.scrollIntoView({block:'nearest'});
   });
   overlay.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const item=run.buyGear(Number(b.dataset.buy));flushCues();if(item){run.equipBest();flushCues();toast(`ซื้อ ${itemName(item)} แล้ว${canEquip(item,run.level,run.job)?'':' (เก็บในกระเป๋า)'}`);}renderShop();});
   overlay.querySelectorAll('[data-supply]').forEach(b=>b.onclick=()=>{const id=b.dataset.supply,n=Number(b.dataset.count||1);if(run.buySupply(id,n)){saveRun();flushCues();toast(`ซื้อ ${(SUPPLIES[id]||BUFFS[id]).name}${n>1?` ×${n}`:''} แล้ว`);}renderShop();});
@@ -510,7 +543,7 @@ function renderParty(){
 }
 party.resume();
 
-function petArt(root){root.querySelectorAll('canvas[data-petart]').forEach(cv=>{const c=cv.getContext('2d'),s=cv.height/50;c.translate(cv.width/2-2*s,cv.height-cv.height*.12);c.scale(s,s);if(cv.dataset.shadow)c.filter='brightness(0) opacity(.55)';drawToonPet(c,cv.dataset.petart,1.1,false,1);});}
+function petArt(root){root.querySelectorAll('canvas[data-petart]').forEach(cv=>{const c=cv.getContext('2d'),s=Math.min(cv.height/64,cv.width/82);c.translate(cv.width/2,cv.height*.85);c.scale(s,s);if(cv.dataset.shadow)c.filter='brightness(0) opacity(.55)';drawToonPet(c,cv.dataset.petart,1.1,false,1);});}
 // Pet panel: the pet that is out, and every pet with switch / level-up buttons.
 function renderPets(){
   const overlay=$('overlay'),cur=run.pet();
@@ -952,7 +985,7 @@ for(const enemy of renderEnemies){if(!drawnHero&&enemy.y>run.p.y){propsTo(run.p.
 if(!drawnHero){propsTo(run.p.y);hero(run.p.x,run.p.y);}propsTo(Infinity);
 {const rb=run.raid&&run.enemies.find(e=>e.raid);if(rb){const list=run.raid.raiders.filter(x=>x.x!==undefined).slice(0,30);list.forEach((x,i)=>{const px=x.x,py=x.y;drawHero(ctx,px,py,{job:x.job,appearance:x.appearance,look:x.look,tier:x.tier,plus:x.plus|0,armor:x.armor,helmet:x.helmet,time:run.t+i*.7,moving:x.moving,attacking:!!x.atk,facing:x.face,direction:x.direction||'se'});ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#10203a';const tag=`${x.name} Lv.${x.lv}`;ctx.strokeText(tag,px,py-120);ctx.fillStyle='#bff0ff';ctx.fillText(tag,px,py-120);});}}
 for(const m of party.list()){if(!allyHere(m))continue;const s=m.s,a=m.ally||{},sw=a.swing>0;drawHero(ctx,m.x,m.y,{job:s.job,appearance:s.app,look:s.look,tier:s.tier,plus:s.plus|0,armor:s.armor,helmet:s.helmet,time:run.t+m.id*.9,moving:s.mv,attacking:s.atk||sw,facing:sw?a.face:s.face,direction:s.dir});const label=`${s.name} Lv.${s.lv}`;ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.lineWidth=3.5;ctx.strokeStyle='#0c2a18';ctx.strokeText(label,m.x,m.y-124);ctx.fillStyle='#8dffb0';ctx.fillText(label,m.x,m.y-124);ctx.fillStyle='#0c2a18';ctx.fillRect(m.x-24,m.y-118,48,6);ctx.fillStyle=s.hp>.35?'#5ce07a':'#ff5a5a';ctx.fillRect(m.x-23,m.y-117,46*s.hp,4);}
-if(run.petPos&&run.pet()){ctx.save();ctx.translate(run.petPos.x,run.petPos.y);const petScale=run.mode==='meadow'?1.42:1.8;ctx.scale(petScale,petScale);drawToonPet(ctx,run.petId,run.t,run.petPos.moving,run.petPos.face);if(run.petPos.bite>0){const k=run.petPos.bite/.15;ctx.globalAlpha=k;ctx.strokeStyle='#fff6c8';ctx.lineWidth=3;for(const o of [-5,0,5]){ctx.beginPath();ctx.arc(run.petPos.face*22,-14+o,11,-.9,.9);ctx.stroke();}ctx.globalAlpha=1;}ctx.restore();}
+if(run.petPos&&run.pet()){ctx.save();ctx.translate(run.petPos.x,run.petPos.y);const petScale=run.mode==='meadow'?1.73:2.05;ctx.scale(petScale,petScale);drawToonPet(ctx,run.petId,run.t,run.petPos.moving,run.petPos.face);if(run.petPos.bite>0){const k=run.petPos.bite/.15;ctx.globalAlpha=k;ctx.strokeStyle='#fff6c8';ctx.lineWidth=3;for(const o of [-5,0,5]){ctx.beginPath();ctx.arc(run.petPos.face*22,-14+o,11,-.9,.9);ctx.stroke();}ctx.globalAlpha=1;}ctx.restore();}
 for(const d of run.dronePositions())drawDrone(ctx,d,run.t,run.weaponTier);
 if(artStyle==='painted'&&!sceneStatus.ground)for(let i=0;i<20;i++){const a=i*2.399;tree(Math.cos(a)*(720+(i%3)*110),Math.sin(a)*(720+(i%3)*110),1+(i%3)*.2);}
 if(run.skills.fire){const n=run.evolved.inferno?6:1+run.skills.fire,r=85*(1+(run.skills.area||0)*.2);for(let i=0;i<n;i++){const a=run.t*2.4+i*Math.PI*2/n,x=run.p.x+Math.cos(a)*r,y=run.p.y+Math.sin(a)*r;drawFire(ctx,x,y,a,run.t,run.evolved.inferno);}}

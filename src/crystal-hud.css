@@ -520,3 +520,104 @@
   .atlas-scroll { max-height: 48dvh; }
   .atlas-entry { padding: 12px; }
 }
+
+#game #overlay > .pet-sanctuary {
+  width: min(1100px, 100%);
+  max-width: none;
+  max-height: calc(100dvh - 28px);
+  padding: clamp(12px, 2.2vw, 26px);
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-color: #8f7298 #201a31;
+  border: 1px solid #b29576;
+  border-radius: 8px 22px;
+  background: radial-gradient(ellipse at 20% 0, #392d48 0, #211b31 48%, #171525 100%);
+}
+.pet-sanctuary .bag-head { align-items: center; gap: 8px; }
+.pet-sanctuary .bag-head h2 { font-size: clamp(21px, 4vw, 34px); margin: 0; }
+.pet-sanctuary .supply-count { display: none; }
+.pet-sanctuary .bag-tabs { margin: 0; flex-wrap: wrap; }
+.sanctuary-layout { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(240px, 1fr); gap: 14px; }
+.sanctuary-feature, .sanctuary-egg {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #94779a;
+  border-radius: 5px 20px;
+  background: #29213b;
+}
+.sanctuary-stage {
+  display: grid;
+  place-items: center;
+  min-height: clamp(150px, 25dvh, 260px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 82%, #d5ad7630 0 11%, transparent 12%),
+    radial-gradient(ellipse at 50% 82%, transparent 22%, #c1a78860 23% 23.5%, transparent 24%),
+    radial-gradient(ellipse at 50% 65%, color-mix(in srgb, var(--rar) 38%, #252544), #1d192d 64%);
+  border-bottom: 1px solid #b99b7a70;
+}
+.sanctuary-stage canvas { display: block; width: min(100%, 410px); height: auto; max-height: 250px; object-fit: contain; }
+.sanctuary-spec { padding: 12px 16px 15px; }
+.sanctuary-spec small { color: var(--hud-mint); }
+.sanctuary-layout h3, .sanctuary-results h3, .sanctuary-collection h3 { margin: 0; color: var(--hud-gold); }
+.sanctuary-spec h3 { font-size: clamp(19px, 3.6vw, 28px); }
+.sanctuary-spec p, .sanctuary-egg p { margin: 4px 0; color: #eee0e9; font-size: 13px; }
+.sanctuary-egg { display: grid; align-content: start; gap: 8px; padding: 12px 15px 15px; }
+.sanctuary-egg-art {
+  display: grid;
+  place-items: center;
+  background: radial-gradient(ellipse, #82634c46, transparent 65%);
+}
+.sanctuary-egg-art canvas { width: clamp(76px, 12vw, 130px); height: auto; }
+.sanctuary-buy { display: grid; gap: 6px; }
+#game .pet-sanctuary .gold-btn {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 5px 10px;
+  background: #483959;
+  border: 1px solid #bb9a70;
+  border-radius: 5px 11px;
+  color: #ffe9bd;
+}
+#game .pet-sanctuary .gold-btn:enabled:hover { background: #604b69; border-color: #f5d6a0; }
+#game .sanctuary-buy [data-egg-n] { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sanctuary-egg details { border-top: 1px solid #957d9a6b; padding-top: 6px; }
+.sanctuary-egg summary { cursor: pointer; padding: 5px 0; color: #e5d4e9; font-size: 13px; }
+.sanctuary-egg ul { list-style: none; padding: 0; margin: 5px 0 0; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 3px 12px; }
+.sanctuary-egg li { display: flex; gap: 4px; justify-content: space-between; font-size: 11px; }
+.sanctuary-collection small { color: var(--hud-mint); }
+.sanctuary-roster, .sanctuary-results ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+#game .sanctuary-pet, .sanctuary-results li {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  padding: 4px 5px 8px;
+  background: radial-gradient(ellipse at 50% 44%, color-mix(in srgb, var(--rar) 25%, #30263c), #211b32 73%);
+  border: 1px solid #7d6c8c;
+  border-radius: 4px 12px;
+  color: #fff5e5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+#game .sanctuary-pet[aria-pressed=true] { border-color: #f5cf93; box-shadow: inset 0 -2px #e1b579; }
+#game .sanctuary-pet:enabled:hover { border-color: var(--hud-mint); }
+#game .sanctuary-pet:disabled { opacity: .68; }
+.sanctuary-pet canvas, .sanctuary-results canvas { width: 100%; height: auto; max-width: 145px; }
+.sanctuary-pet small, .sanctuary-results small { color: var(--rar); font-size: 11px; }
+#game .pet-sanctuary .shop-actions { margin-top: 0; }
+@media (max-width: 680px) {
+  .sanctuary-layout { grid-template-columns: minmax(0,1fr); }
+  .sanctuary-stage canvas { max-height: 188px; }
+  .sanctuary-egg { grid-template-columns: auto minmax(0,1fr); align-items: center; }
+  .sanctuary-buy, .sanctuary-egg details { grid-column: 1 / -1; }
+  .sanctuary-roster, .sanctuary-results ul { grid-template-columns: repeat(auto-fit,minmax(89px,1fr)); }
+}
