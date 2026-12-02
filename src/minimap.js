@@ -1,3 +1,4 @@
+import {caravanPoint} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {FRONTIER_VENDOR} from './frontier.js';
 import {ARENA_POLYGON} from './arena.js';
@@ -41,6 +42,7 @@ export function drawMinimap(canvas,run) {
     if(outdoorRegion(run.outdoorRegion).camp)dot(FRONTIER_VENDOR,4,'#87e4c1');
     for(const habitat of outdoorRegion(run.outdoorRegion).habitats)dot(habitat,5,'#a96953');
     for(const enemy of run.enemies)if(enemy.hp>0&&enemy.habitat)dot(enemy,1.8,'#f5a98c');
+    if(run.outdoorRegion==='meadow'&&caravanPoint(run))dot(run.caravanEscort??caravanPoint(run),4,'#ffdf88');
     if(run.outdoorRegion==='forest')for(const mark of FOREST_LANDMARKS)dot(mark,4,mark.id==='forest-spring'?'#83e5ed':'#d3affe');
     if(run.outdoorRegion==='valley'){
       for(const mark of VALLEY_TOWERS)dot(mark,4.5,run.fieldClaims[mark.id]?'#9ff5da':'#e8b161');

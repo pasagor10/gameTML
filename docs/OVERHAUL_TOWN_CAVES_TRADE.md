@@ -247,3 +247,9 @@ The four city shops now use separate building renderers. The armory is a stone k
 - The party relay now maintains one shared HP pool and countdown per scheduled world boss round. A defeat or timeout produces one final ranking for all participants. A fallen hero waits for the same result.
 - The relay counts bounded increments from cumulative damage reports and retains credit on WebSocket reconnect within the same game session. Boss attack animations and local hit simulation still run on each client. The room is held in relay memory and does not survive a relay restart or a page refresh.
 - Verified shared health, terminal results, replayed counters, reconnect credit and round expiry in automated tests and through two real WebSocket connections. The local game preview uses the updated relay. Production rollout requires the matching client and relay release.
+
+## Meadow activity review
+
+Green Meadow has an optional caravan quest with four checkpoints, a three-monster ambush, and an escort that waits for the hero. The current objective and wagon appear on the HUD and minimap. A pack of six thorn boars has dedicated art near the eastern meadow. The existing story quest and gate requirements still apply.
+
+To test, enter Green Meadow from Lumina and follow the gold minimap marker. Use E or the action button at each checkpoint. After the ambush, stay near the wagon until it reaches the forest arch and interact to claim 180 gold and four potions. Returning to the meadow during the escort resumes from the start of the escort segment. Quest checkpoints use the existing field claims in save version 7. No server restart is required. Later regions are pending review.

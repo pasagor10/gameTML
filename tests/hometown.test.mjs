@@ -69,7 +69,7 @@ test('meadow residents hold habitat positions, respawn, and restore at the saved
   const group = run.enemies.filter(enemy => enemy.habitat==='slime');
   const population = MEADOW_HABITATS.reduce((total,habitat) => total+habitat.count,0);
   assert.equal(group.length, 8);
-  assert.equal(run.enemies.length, 44);
+  assert.equal(run.enemies.length, population);
   assert.ok(run.enemies.every(enemy=>Math.hypot(enemy.x-run.p.x,enemy.y-run.p.y)>enemy.aggro));
   run.hit(group[0], group[0].hp + 1);
   run.update(.05);

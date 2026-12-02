@@ -1,3 +1,4 @@
+import {advanceCaravan,caravanMark,caravanAmbush,resetCaravanEscort,moveCaravanEscort} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {FRONTIER_VENDOR} from './frontier.js';
 import {MEADOW_RESPAWN_SECONDS} from './meadow.js';
@@ -284,6 +285,7 @@ enterOutdoor(id,position){
   Object.assign(this.p,constrainToArena(position??region.entry));
   this.vel={x:0,y:0};this.spawn=1;
   this.meadowRespawns=new Map();
+  resetCaravanEscort(this);
   this.spawnMeadow();
   return true;
 }
@@ -569,6 +571,7 @@ fieldMarkOpen(mark){
 }
 nearFieldMark(){
   if(this.state!=='playing'||this.inTown)return null;
+  if(this.mode==='meadow'&&this.outdoorRegion==='meadow')return caravanMark(this,FIELD_MARK_RANGE);
   if(this.mode==='meadow'&&this.outdoorRegion==='valley'){
     const marks=VALLEY_TORCHES.every(mark=>this.fieldClaims[mark.id])
       ?[...VALLEY_TOWERS,VALLEY_AMBER_EVENT]:[...VALLEY_TOWERS,...VALLEY_TORCHES];
@@ -594,6 +597,7 @@ nearFieldMark(){
 interactField(){
   const mark=this.nearFieldMark();
   if(!mark)return null;
+  if(mark.id==='meadow-caravan')return advanceCaravan(this);
   if(this.mode==='meadow'&&this.outdoorRegion==='valley'){
     const source=[...VALLEY_TOWERS,...VALLEY_TORCHES,VALLEY_AMBER_EVENT].find(entry=>entry.id===mark.id);
     return this.interactValley(source);
@@ -904,6 +908,7 @@ hit(e,damage,continuous=false){
   if(e.hp<=0){
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
     if(this.mode==='rift')return;
+    if(e.caravanGuard&&!caravanAmbush(this))this.fieldClaims['meadow-caravan-ambush']=true;
     if(e.forestGuardian&&!this.fieldClaims['forest-ruins']){
       this.fieldClaims['forest-ruins']=true;this.supplies.luck++;
       this.emit('forest_guardian_won');this.cue('loot','rare');
@@ -1162,6 +1167,7 @@ update(dt,input={x:0,y:0}){
   this.move(dt,input);p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
   const st=this.t-this.stageStart,info=stageInfo(this.stage),opening=this.mode==='challenge'&&!this.hard&&this.stage<=3,guardianUp=this.bossSpawned&&this.enemies.some(e=>e.guardian&&e.hp>0);
   if(this.mode==='meadow'){
+    if(this.outdoorRegion==='meadow')moveCaravanEscort(this,dt);
     this.spawn-=dt;if(this.spawn<=0){this.spawn=1;this.spawnMeadow();}
   }else if(this.mode==='raid'){this.raidStep(dt);}
   else if(this.mode!=='rift'){this.spawn-=dt;}if(this.mode!=='meadow'&&this.mode!=='raid'&&this.mode!=='rift'&&this.spawn<=0&&!(guardianUp&&info.guardian!=='elite')){this.spawn=Math.max(.3,1.2-.05*info.sub-.05*(info.world-1)-(this.hard?.2:0))*(guardianUp?2:1)*(1 + (enemyPressure(this.level) - 1) / 4);if(this.enemies.length<(opening?15:95)){

@@ -1,3 +1,4 @@
+import {caravanObjective,caravanPoint,drawCaravanMark} from './meadow-caravan.js';
 import {canBackgroundFarm,pendingFarmCheckpoint} from './background-auto.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {renderRegionAtlas} from './region-atlas.js';
@@ -77,6 +78,7 @@ function toast(text){$('toast').innerHTML=String(text).replace(/[&<>]/g,c=>({'&'
 function stageName(){const i=stageInfo(run.stage);return `${run.hard?'ยาก ':''}${i.label}`;}
 function objectiveText(){if(run.mode==='meadow'&&!run.inTown){
  const region=outdoorRegion(run.outdoorRegion),next=outdoorGates(region.id).find(g=>g.level);
+ if(region.id==='meadow'&&caravanObjective(run))return caravanObjective(run);
  if(region.id==='valley'&&!run.visitedOutdoor.includes('camp-fern'))return `เปิดหอพลัง ${run.valleyTowersLit()}/4 · ประตูค่ายต้อง Lv.30`;
  if(region.camp)return 'เดินไปที่เต็นท์แล้วกด E เพื่อซื้อเสบียง';
  return next?`ทางไป${next.label}อยู่ทิศตะวันออกเฉียงเหนือ · เลเวล ${next.level}`:'เขตล่าปลายทาง · ประตูกลับอยู่ตะวันตกเฉียงใต้';
@@ -603,6 +605,12 @@ function exploreField(){
    'valley-level':`ต้องเลเวล ${level} จึงเริ่มได้`,
    'valley-guard-start':`ผู้เฝ้าหอ Lv.${level} ตื่นแล้ว · ปราบให้ครบแล้วกลับมาเปิดหอ`,
    'valley-tower-lit':count===4?'เปิดครบสี่เสาแล้ว · ไปประตูค่ายป่าเฟิร์น':`เปิดหอพลังแล้ว ${count}/4`,
+   'caravan-start':'รับภารกิจเปิดทางกองเกวียน · ไปซ่อมสะพาน',
+   'caravan-bridge':'ซ่อมสะพานแล้ว · ไปเคลียร์ทางแยก',
+   'caravan-ambush':'ฝูงมอนบุกทางแยก!',
+   'caravan-fighting':'กำจัดมอนที่ขวางทางให้หมด',
+   'caravan-road':'ทางปลอดภัยแล้ว · เดินใกล้เกวียนเพื่อพาไปส่งที่ซุ้มประตู',
+   'caravan-done':'ส่งเกวียนสำเร็จ · ได้ 180 ทองและยา 4 ขวด',
    'valley-torch':count===3?'จุดคบไฟครบแล้ว · ไปยังลานโกเลมอำพัน':'จุดคบเพลิงแล้ว '+count+'/3',
    'valley-amber-start':'โกเลมอำพันตื่นแล้ว · ปราบเพื่อรับ EXP และยาฟื้นพลัง',
    'forest-spring':'บ่อน้ำจันทราฟื้นพลังชีวิตเต็มแล้ว',
@@ -965,6 +973,11 @@ if(isValley){
  }
 }
 if(run.mode==='meadow'){
+ if(run.outdoorRegion==='meadow'){
+  const point=caravanPoint(run);
+  const mark=point&&(run.caravanEscort??point);
+  if(mark&&mark.x+60>left&&mark.x-60<right&&mark.y>top&&mark.y-90<bottom)props.push({...mark,caravan:mark});
+ }
  for(const gate of outdoorGates(run.outdoorRegion)){
   if(gate.x+175>left&&gate.x-175<right&&gate.y>top&&gate.y-300<bottom){
    props.push({...gate,gate:true,w:290,h:280});
@@ -974,7 +987,7 @@ if(run.mode==='meadow'){
 }
 let pi=0;
 const drawOutdoorProp=isValley?drawValleyProp:isForest?drawTwilightProp:drawMeadowProp;
-const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(p.camp){drawCamp(ctx,run.t);continue;}if(p.trial){drawValleyTrial(ctx,p,run.valleyMarkStatus(p),run.t,p.torch);continue;}if(p.gate){
+const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(p.caravan){drawCaravanMark(ctx,p.caravan,run.t);continue;}if(p.camp){drawCamp(ctx,run.t);continue;}if(p.trial){drawValleyTrial(ctx,p,run.valleyMarkStatus(p),run.t,p.torch);continue;}if(p.gate){
   ctx.save();
   if(p.y>run.p.y&&p.y-run.p.y<235&&Math.abs(p.x-run.p.x)<132)ctx.globalAlpha=.56;
   const lock=run.outdoorGateLock(p);

@@ -94,7 +94,22 @@ function mossBoulder(c,t){
   eyes(c,[[-4,-26],[12,-27]]);
 }
 
-const designs={slime:berrySlime,'west-slime':mossSlime,runner:swiftHare,bramble:flowerSprite,'north-bramble':bellSprout,brute:mossBoulder};
+function thornBoar(c,t){
+  for(const [i,x] of [-16,-7,8,17].entries()){
+    const stride=Math.sin(t*9+i*Math.PI)*3;
+    line(c,x,-12,x+stride,-1,'#493335',5);
+  }
+  c.beginPath();
+  c.ellipse(-4,-19,24,14,0,0,Math.PI*2);
+  body(c,'#865748');
+  poly(c,[[-24,-27],[-22,-38],[-14,-32],[-9,-40],[-3,-33],[3,-39],[9,-31],[14,-25]],'#624041',ink,2);
+  poly(c,[[7,-27],[13,-35],[18,-27],[25,-23],[30,-14],[19,-10],[9,-16]],'#a2765a',ink,2);
+  oval(c,26,-17,6,4,'#bf886a');
+  poly(c,[[20,-13],[25,-12],[30,-21],[28,-12],[23,-8]],'#fff0c1',ink,1.2);
+  eyes(c,[[18,-24]]);
+}
+
+const designs={boar:thornBoar,slime:berrySlime,'west-slime':mossSlime,runner:swiftHare,bramble:flowerSprite,'north-bramble':bellSprout,brute:mossBoulder};
 
 export function drawMeadowMonster(ctx,enemy,time){
   const draw=designs[enemy.habitat];
