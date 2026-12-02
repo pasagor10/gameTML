@@ -469,7 +469,7 @@ $('magnet').onclick=()=>{if(started&&run.magnet())toast('ดูด EXP ทั้
 // Pet button: a live portrait of the pet that is out, with its level.
 let petFaceKey='';
 function syncPetBtn(){const pet=run.pet(),key=pet?`${pet.id}:${pet.lv}`:'none';if(key===petFaceKey)return;petFaceKey=key;const cv=$('petBtn').querySelector('canvas'),c=cv.getContext('2d');c.clearRect(0,0,64,64);
-  if(pet){c.save();c.translate(32,54);c.scale(.82,.82);drawToonPet(c,pet.id,1.1,false,1);c.restore();}else{c.font='34px sans-serif';c.textAlign='center';c.fillText('🥚',32,46);}
+  if(pet){c.save();c.translate(32,54);c.scale(.73,.73);drawToonPet(c,pet.id,1.1,false,1);c.restore();}else{c.font='34px sans-serif';c.textAlign='center';c.fillText('🥚',32,46);}
   $('petLv').hidden=!pet;$('petLv').textContent=pet?`${pet.lv}`:'';$('petBtn').style.setProperty('--rar',pet?TIERS[pet.tier].color:'#79d6fa');}
 $('petBtn').onclick=()=>{if(run.state==='pets')closePanel();else openPanel('pets');};
 // Party: friends with the same code see each other in the same world and help hit monsters.
@@ -543,7 +543,7 @@ function renderParty(){
 }
 party.resume();
 
-function petArt(root){root.querySelectorAll('canvas[data-petart]').forEach(cv=>{const c=cv.getContext('2d'),s=Math.min(cv.height/64,cv.width/82);c.translate(cv.width/2,cv.height*.85);c.scale(s,s);if(cv.dataset.shadow)c.filter='brightness(0) opacity(.55)';drawToonPet(c,cv.dataset.petart,1.1,false,1);});}
+function petArt(root){root.querySelectorAll('canvas[data-petart]').forEach(cv=>{const c=cv.getContext('2d'),s=Math.min(cv.height/64,cv.width/90);c.translate(cv.width/2,cv.height*.85);c.scale(s,s);if(cv.dataset.shadow)c.filter='brightness(0) opacity(.55)';drawToonPet(c,cv.dataset.petart,1.1,false,1);});}
 // Pet panel: the pet that is out, and every pet with switch / level-up buttons.
 function renderPets(){
   const overlay=$('overlay'),cur=run.pet();
