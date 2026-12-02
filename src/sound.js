@@ -604,19 +604,23 @@ export function sfx(name, arg, gap = 0.03) {
 }
 
 // ---------- music ----------
-// Procedural soundtrack. Town stays gentle; the field and boss use a brighter,
-// more defined beat so combat has a different pace from exploring the city.
+// Written eight-bar themes. Notes are semitones above A2, positioned in swung eighths.
 export const SONGS = {
-  // chords as semitones above A2 (110 Hz); melody notes are scale degrees picked per bar.
-  town:  { bpm: 68, gain: 0.9, kick: 0, hat: 0.35, cut: 1500, swing: 0.6,
-           chords: [[8, 12, 15, 19], [7, 10, 14, 17], [5, 8, 12, 15], [3, 7, 10, 14]],   // Fmaj7 Em7 Dm7 Cmaj7
-           scale: [3, 5, 7, 10, 12, 15, 17] },
-  field: { bpm: 106, gain: 0.83, kick: 1, hat: 0.78, cut: 2600, swing: 0.54, drive: 1,
-           chords: [[0, 3, 7, 10, 14], [8, 12, 15, 19], [3, 7, 10, 14], [10, 14, 17, 21]], // Am9 Fmaj7 Cmaj7 G6
-           scale: [0, 3, 5, 7, 10, 12, 15] },
-  boss:  { bpm: 126, gain: 0.8, kick: 1, hat: 0.95, cut: 3100, swing: 0.5, drive: 2,
-           chords: [[5, 8, 12, 15, 19], [1, 5, 8, 12], [10, 13, 17, 20], [7, 11, 14, 17]], // Dm9 Bbmaj7 Gm7 E7
-           scale: [5, 8, 10, 12, 15, 17, 20] },
+  town: { bpm: 96, gain: 0.85, cut: 3800, swing: 0.54, bass: [0, 4, 6], drums: [0, 4],
+    chords: [[3, 7, 10], [10, 14, 17], [0, 3, 7], [8, 12, 15]],
+    melody: [[10, 15, 19, 22], [17, 19, 17, 14], [15, 19, 24, 22], [20, 19, 15, 12],
+      [15, 19, 22, 27], [26, 24, 22, 17], [19, 15, 19, 24], [22, 20, 19, 15]],
+    rhythm: [0, 2, 4, 6], accent: 0.035, instrument: "sine" },
+  field: { bpm: 116, gain: 0.83, cut: 4550, swing: 0.51, bass: [0, 3, 4, 6], drums: [0, 3, 4, 6],
+    chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]],
+    melody: [[12, 15, 19, 24, 22], [20, 19, 15, 17, 19], [22, 19, 15, 22, 24], [26, 24, 22, 17, 14],
+      [12, 19, 24, 27, 24], [20, 24, 27, 29, 27], [31, 27, 24, 22, 19], [26, 24, 22, 19, 14]],
+    rhythm: [0, 1, 3, 4, 6], accent: 0.065, instrument: "triangle" },
+  boss: { bpm: 136, gain: 0.81, cut: 4900, swing: 0.5, bass: [0, 2, 3, 4, 6, 7], drums: [0, 2, 4, 5, 7],
+    chords: [[5, 8, 12], [1, 5, 8], [10, 13, 17], [7, 11, 14]],
+    melody: [[17, 17, 20, 24, 22, 20], [17, 20, 25, 24, 20, 17], [22, 22, 25, 29, 27, 25], [23, 26, 31, 29, 26, 23],
+      [24, 24, 27, 29, 32, 29], [29, 25, 24, 20, 17, 20], [22, 25, 29, 34, 32, 29], [31, 29, 26, 23, 19, 17]],
+    rhythm: [0, 1, 2, 4, 5, 7], accent: 0.09, instrument: "triangle" },
 };
 const TRACKS = SONGS, FADE = 1.6, AHEAD = 1.6, A2 = 110;
 const hz = (semi) => A2 * 2 ** (semi / 12);
@@ -632,12 +636,6 @@ function voice(dest, { f, t, dur, vol, type = "sine", attack = 0.02, release = 0
   g.gain.exponentialRampToValueAtTime(vol * 0.45, t + attack + dur * 0.4);
   g.gain.exponentialRampToValueAtTime(0.0001, t + dur + release);
   o.connect(g).connect(dest); o.start(t); o.stop(t + dur + release + 0.05);
-}
-// Electric-piano-ish: sine fundamental, quiet octave and a soft bell partial.
-function keys(dest, f, t, dur, vol) {
-  voice(dest, { f, t, dur, vol, attack: 0.012, release: 0.6 });
-  voice(dest, { f: f * 2, t, dur: dur * 0.5, vol: vol * 0.18, attack: 0.01, release: 0.3, detune: 4 });
-  voice(dest, { f: f * 4.02, t, dur: 0.12, vol: vol * 0.05, attack: 0.004, release: 0.15 });
 }
 function hit(dest, t, { dur, vol, type = "highpass", f = 7000, q = 0.7 }) {
   const src = ctx.createBufferSource(), fl = ctx.createBiquadFilter(), g = ctx.createGain();
@@ -658,34 +656,26 @@ function kick(dest, t, vol) {
 function playBar(S, bar, t) {
   const cfg = S.cfg, beat = 60 / cfg.bpm, chord = cfg.chords[bar % cfg.chords.length], d = S.bus;
   const eighth = (n) => t + beat * (Math.floor(n / 2) + (n % 2 ? cfg.swing : 0));
-  // Chord: lightly strummed, held for the bar.
-  chord.forEach((semi, i) => keys(d, hz(semi + 12), t + i * 0.025 + Math.random() * 0.01, beat * 3.6, 0.05));
-  // Bass: root on 1, fifth or root again on the "and" of 3.
-  voice(d, { f: hz(chord[0] - 12), t, dur: beat * 1.6, vol: 0.16, attack: 0.03, release: 0.3 });
-  voice(d, { f: hz(chord[0] - 12 + (bar % 2 ? 7 : 0)), t: eighth(5), dur: beat * 1.2, vol: 0.12, attack: 0.03, release: 0.3 });
-  if (cfg.drive) {
-    const rhythm = cfg.drive === 2 ? [0, 2, 3, 5, 6] : [0, 3, 4, 7];
-    for (const [i, n] of rhythm.entries())
-      keys(d, hz(chord[i % chord.length] + 12), eighth(n), beat * 0.33, i === 0 ? 0.053 : 0.032);
+  const phrase = cfg.melody[bar % cfg.melody.length];
+  for (const [i, note] of phrase.entries()) {
+    const start = cfg.rhythm[i], length = (cfg.rhythm[i + 1] ?? 8) - start;
+    const f = hz(note), at = eighth(start), vol = i === 0 ? 0.115 : 0.085;
+    voice(d, { f, t: at, dur: beat * length * 0.34, vol, type: cfg.instrument, attack: 0.008, release: 0.1 });
+    voice(d, { f: f * 2, t: at, dur: 0.07, vol: vol * 0.2, attack: 0.005, release: 0.08 });
   }
-  // Melody: a few slow notes from the scale, sometimes resting for a whole bar.
-  if (bar % 4 !== 3 && Math.random() < 0.8) {
-    const picks = [0, 3, 4, 6].filter(() => Math.random() < 0.55);
-    for (const n of picks)
-      keys(d, hz(cfg.scale[Math.floor(Math.random() * cfg.scale.length)] + 24), eighth(n) + Math.random() * 0.02, beat * 0.9, 0.035);
+  for (const [i, n] of cfg.bass.entries()) {
+    const note = chord[0] - 12 + (i === 0 || i % 2 === 0 ? 0 : 7);
+    voice(d, { f: hz(note), t: eighth(n), dur: beat * 0.39, vol: i === 0 ? 0.16 : 0.105,
+      type: "triangle", attack: 0.012, release: 0.09 });
   }
-  // Drums: soft kick, brushed hats on the swung eighths, a quiet rim on 2 and 4.
-  for (let n = 0; n < 8; n++) {
-    if (cfg.hat && (n % 2 === 0 || Math.random() < 0.5)) hit(d, eighth(n), { dur: 0.05, vol: 0.022 * cfg.hat * (n % 2 ? 0.6 : 1) });
-  }
-  if (cfg.kick) {
-    kick(d, t, 0.22);
-    kick(d, eighth(cfg.drive === 2 ? 4 : 5), 0.17);
-    if (cfg.drive === 2) kick(d, eighth(7), 0.11);
-  }
-  for (const b of [1, 3]) hit(d, t + beat * b, { dur: 0.12, vol: cfg.kick ? 0.035 : 0.018, type: "bandpass", f: 1800, q: 1.2 });
-  // Vinyl crackle.
-  for (let i = 0; i < 6; i++) if (Math.random() < 0.5) hit(d, t + Math.random() * beat * 4, { dur: 0.008, vol: 0.01 + Math.random() * 0.012, f: 3000 });
+  for (const n of [1, 5])
+    chord.forEach(semi => voice(d, { f: hz(semi + 12), t: eighth(n), dur: beat * 0.32,
+      vol: 0.026, attack: 0.014, release: 0.16 }));
+  for (const [i, n] of cfg.drums.entries()) kick(d, eighth(n), cfg.accent * (i === 0 ? 2.2 : 1.45));
+  for (const beatIndex of [1, 3])
+    hit(d, t + beat * beatIndex, { dur: 0.083, vol: cfg.accent, type: "bandpass", f: 1940, q: 1.05 });
+  for (const n of [1, 3, 5, 7])
+    hit(d, eighth(n), { dur: 0.037, vol: cfg.accent * (n === 7 ? 0.44 : 0.28), f: 6200 });
 }
 
 function scheduleSong() {
