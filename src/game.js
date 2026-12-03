@@ -537,7 +537,7 @@ $('riftBtn').onclick=()=>{
   }else return;
   clearInput();flushCues();saveRun();
 };
-$('townBtn').title='กลับเมือง (T)';$('townBtn').setAttribute('aria-label','กลับเมือง (T)');$('townBtn').querySelector('.bl').textContent='กลับเมือง';$('bagBtn').onclick=openBag;$('skillBtn').onclick=()=>openPanel('skills');$('mapBtn').onclick=()=>openPanel('regionMap');$('townBtn').onclick=toggleTown;$('potionBtn').onclick=()=>{if(started&&run.usePotion()){flushCues();toast('ดื่มยาฟื้นพลัง!');}};
+$('townBtn').title='กลับเมือง (T)';$('townBtn').setAttribute('aria-label','กลับเมือง (T)');$('townBtn').querySelector('.bl').textContent='กลับเมือง';$('bagBtn').onclick=openBag;$('skillBtn').onclick=()=>openPanel('skills');$('mapBtn').onclick=()=>openPanel('regionMap');$('townBtn').onclick=()=>{if(!townUI.toggleShortcuts())toggleTown();};$('potionBtn').onclick=()=>{if(started&&run.usePotion()){flushCues();toast('ดื่มยาฟื้นพลัง!');}};
 $('magnet').onclick=()=>{if(started&&run.magnet())toast('ดูด EXP ทั้งสนาม!');};
 // Pet button: a live portrait of the pet that is out, with its level.
 let petFaceKey='';
@@ -546,7 +546,7 @@ function syncPetBtn(){const pet=run.pet(),key=pet?`${pet.id}:${pet.lv}`:'none';i
   $('petLv').hidden=!pet;$('petLv').textContent=pet?`${pet.lv}`:'';$('petBtn').style.setProperty('--rar',pet?TIERS[pet.tier].color:'#79d6fa');}
 $('petBtn').onclick=()=>{if(run.state==='pets')closePanel();else openPanel('pets');};
 // Party: friends with the same code see each other in the same world and help hit monsters.
-const party=new PartyLink();const social=mountSocial({party,getRun:()=>run,clearInput});const townUI=mountTownUI({getRun:()=>run,party,onInteract:townInteract,onLeave:walkToGate,onChat:()=>social.openTown()});let socialClock=0;let partyRefresh=0,partyKey='';
+const party=new PartyLink();const social=mountSocial({party,getRun:()=>run,clearInput});const townUI=mountTownUI({getRun:()=>run,onInteract:townInteract,onLeave:walkToGate,onChat:()=>social.openTown(),menuButton:$('townBtn'),minimap:$('minimap')});let socialClock=0;let partyRefresh=0,partyKey='';
 const PARTY_ERR={expired:'คำเชิญหมดเวลาแล้ว',notfound:'ไม่พบปาร์ตี้นี้ (โค้ดผิดหรือปาร์ตี้ปิดไปแล้ว)',full:'ปาร์ตี้เต็มแล้ว (สูงสุด 4 คน)',badcode:'ใส่โค้ดให้ครบ 6 ตัว',nosocket:'อุปกรณ์นี้ไม่รองรับการเล่นออนไลน์'};
 party.onchange=()=>{syncPartyBtn();if(run.state==='party'){const f=document.activeElement?.id==='pWho'?document.activeElement:null,at=f?f.selectionStart:0;renderParty();if(f&&$('pWho')){$('pWho').focus();$('pWho').setSelectionRange(at,at);}}};
 // Invites from other players: a small card with accept / decline that waits up to a minute.
@@ -1088,6 +1088,7 @@ function renderTown(){
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#274440';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,v.cy);ctx.scale(v.z,v.z);
  ctx.translate(-v.x,-v.y);
  drawSafeTown(ctx,run.townTime);drawWalkGoal();drawTownResidents(ctx,run.townTime,drawHero,party.townList(),run);drawQuestCelebration(ctx,run.p);ctx.restore();
+ townUI.position(v,w,h,run.p);
 }
 function drawFieldMarks(){
   for(const mark of FIELD_MARKS){

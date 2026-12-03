@@ -127,7 +127,7 @@ export function townCamera(player,width,height){
  return {
   z,
   x:mobile?center(player.x+152,770,60):center(player.x*.22,128,0),
-  y:mobile?center(player.y*.72-330,390,-120):Math.max(-135,Math.min(44,player.y*.15-55)),
+  y:mobile?Math.max(0,Math.min(151,player.y*.45-25)):Math.max(-135,Math.min(44,player.y*.15-55)),
   cy:height/2,
  };
 }

@@ -147,7 +147,7 @@ export function drawToonHero(c, x, y, o = {}) {
     else c.rotate(attacking ? (['mage','cleric','archer'].includes(job) ? -.25 : -1.1) : (['mage','cleric','archer'].includes(job) ? .08 : .35));
     drawWeapon(c, job, tier, time, {attacking, plus});c.restore();
   };
-  if (back) weapon();
+  if (back && !o.hideWeapon) weapon();
   // Cape / coat tails / long hair behind the body (in front of it when seen from behind).
   const behind = () => {
     if (['knight','novice','archer','assassin'].includes(job)) P(c, [[-9, -31], [9, -31], [13 - flutter, -6], [3, -9], [-4, -5], [-14 - flutter, -8]], fit.cape);
@@ -268,7 +268,7 @@ export function drawToonHero(c, x, y, o = {}) {
   c.restore();
   // Front arm (holds the weapon).
   if (pk === 'raise' || pk === 'thrust') glowDot(c, ax, ay, 10, `${accent}cc`);
-  if (!back) {limb(c, 10, -28, ax, ay, fit.sleeve, 6.2);cuff(10, -28, ax, ay);weapon();E(c, ax, ay, 3.5, 3.5, glove);}
+  if (!back) {limb(c, 10, -28, ax, ay, fit.sleeve, 6.2);cuff(10, -28, ax, ay);if (!o.hideWeapon) weapon();E(c, ax, ay, 3.5, 3.5, glove);}
   if (auraLv >= 3) auraMotes(c, auraLv, auraCol, time);
   c.restore();
   LW = 1.4;SHADE = false;

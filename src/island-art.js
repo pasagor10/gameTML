@@ -10,7 +10,7 @@ const TAU=Math.PI*2,GROW=135,CLIFF=175;
 const GATES=[{x:-910,y:975},{x:865,y:-690}];
 const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 
-export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall}={}){
+export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,fallLength}={}){
  const center=polygon.reduce((a,p)=>({x:a.x+p.x/polygon.length,y:a.y+p.y/polygon.length}),{x:0,y:0});
  const rim=Array.from({length:180},(_,i)=>{
   const a=i/180*TAU,ux=Math.cos(a),uy=Math.sin(a);
@@ -23,7 +23,7 @@ export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall}
   }
   return {a,r};
  });
- return {polygon,center,rim,grow,depth,roughness,fall};
+ return {polygon,center,rim,grow,depth,roughness,fall,fallLength};
 }
 const FIELD_RIM=createIslandRim(ARENA_POLYGON);
 function rimPoint(i,grow,dy=0,geometry=FIELD_RIM){
@@ -175,6 +175,15 @@ function cliff(c,th,geometry){
    poly(c,[[x-23,y+24],[x+9,y+27],[x+22,y+depth*.76],[x-1,y+depth*.87]],i%2?'#c08c7550':'#61547843');
    line(c,x+3,y+35,x+14,y+depth*.63,'#f5c6a136',2.3);
   }
+  // Exposed bedding below the southeast overlook, following the original rim.
+  for(const [offset,color,weight] of [[61,'#e2aa8588',7],[79,'#6f596f',10],[100,'#bb8993',6],[117,'#665471',8]]){
+   c.beginPath();
+   for(let j=7;j<38;j++){
+    const [x,y]=rimPoint(j,grow,offset+5*Math.sin(j*.36),geometry);
+    if(j===7)c.moveTo(x,y);else c.lineTo(x,y);
+   }
+   c.lineCap='round';c.lineJoin='round';c.lineWidth=weight;c.strokeStyle=color;c.stroke();
+  }
  }
  c.restore();
  for(let i=0;i<rim.length;i+=3){
@@ -206,10 +215,19 @@ function fallStill(c,th,geometry){
  if(!th.fall)return;
  const [x0,y0]=fall??rimPoint(FALL,grow-20,0,geometry),top=y0-30;
  const col=th.fall==='lava'?['#ffb070','#ff7a3a','#ff7a3a00']:th.fall==='ice'?['#f0fbffee','#cdeefacc','#cdeefa00']:['#c8f4ffee','#bdefffcc','#bdefff00'];
- const g=c.createLinearGradient(0,top,0,top+depth+540);
+ const length=geometry.fallLength??depth+540;
+ const g=c.createLinearGradient(0,top,0,top+length);
  g.addColorStop(0,col[0]);g.addColorStop(.4,col[1]);g.addColorStop(1,col[2]);
- c.fillStyle=g;c.fillRect(x0-44,top,88,depth+540);
- for(let k=0;k<7;k++)line(c,x0-34+k*11,top,x0-34+k*11,top+depth+120+rnd(k+9)*160,th.fall==='lava'?'#ffe0a0aa':'#ffffffaa',3);
+ c.fillStyle=g;c.fillRect(x0-44,top,88,length);
+ let streak=th.fall==='lava'?'#ffe0a0aa':'#ffffffaa';
+ if(geometry.fallLength){
+  streak=c.createLinearGradient(0,top,0,top+length);
+  streak.addColorStop(0,'#ffffffb3');streak.addColorStop(.5,'#ffffff7d');streak.addColorStop(1,'#ffffff00');
+ }
+ for(let k=0;k<7;k++){
+  const h=geometry.fallLength?length*(.79+rnd(k+9)*.21):depth+120+rnd(k+9)*160;
+  line(c,x0-34+k*11,top,x0-34+k*11,top+h,streak,3);
+ }
 }
 // A pool on the rim feeding the fall, drawn over the island top.
 function fallPool(c,th){
@@ -336,7 +354,11 @@ function islandLive(c,th,t,box,geometry){
  const {grow,depth,fall}=geometry;
  if(th.fall){
   const [wx,wy]=fall??rimPoint(FALL,grow-20,0,geometry),col=th.fall==='lava'?'#ffd08ab0':'#ffffffb0';
-  for(let k=0;k<8;k++){const q=(t*1.4+k/8)%1;line(c,wx-32+k*9,wy-30+q*(depth+200),wx-32+k*9,wy+q*(depth+200),col,3);}
+  for(let k=0;k<8;k++){
+   const q=(t*1.4+k/8)%1,reach=geometry.fallLength?geometry.fallLength-30:depth+200;
+   const y=wy-30+q*reach,color=geometry.fallLength?`rgba(255,255,255,${.8*(1-q)})`:col;
+   line(c,wx-32+k*9,y,wx-32+k*9,y+30,color,3);
+  }
   for(let k=0;k<5;k++)oval(c,wx-46+k*23,wy+depth-10+Math.sin(t*3+k)*4,18,9,th.fall==='lava'?'#ffb07055':'#ffffff55');
  }
  // Clouds drifting under the island.

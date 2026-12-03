@@ -338,3 +338,71 @@ body[data-town="true"] #game .sys button {
   body[data-town="true"] #safe-town-ui [data-town-exit] {order:-1;}
   body[data-town="true"] #game #minimap {bottom:130px;}
 }
+
+/* Keep town controls in their own corner so the southern waterfall has a clear run. */
+body[data-town="true"] #safe-town-ui :is(.refuge-banner,.refuge-dock,.town-talk)[hidden] {display:none;}
+body[data-town="true"] #safe-town-ui .town-talk {
+  position:fixed;
+  z-index:1;
+  transform:translate(-50%,-100%);
+  width:74px;
+  min-height:33px;
+  padding:2px 6px;
+  pointer-events:auto;
+  color:var(--town-ink);
+  font:700 12px/1.15 "Chakra Petch",sans-serif;
+  white-space:nowrap;
+  background:var(--town-paper);
+  border:1px solid var(--town-wood);
+  border-radius:12px;
+  box-shadow:var(--town-shadow);
+}
+body[data-town="true"] #safe-town-ui .town-talk::after {
+  content:"";
+  position:absolute;
+  top:100%;
+  left:calc(50% - 4px);
+  border:4px solid transparent;
+  border-top-color:#ae8264;
+}
+@media(min-width:700px) {
+ body[data-town="true"] #safe-town-ui .refuge-dock {
+   left:auto;right:15px;bottom:85px;transform:none;max-width:calc(100vw - 34px);
+ }
+ body[data-town="true"] #safe-town-ui .refuge-dock button {padding-inline:8px;}
+ body[data-town="true"] #game .play-actions {
+   width:max-content;max-width:calc(100% - 28px);left:auto;right:14px;
+   justify-content:flex-end;overflow:visible;
+ }
+ body[data-town="true"] #game .play-actions .act {flex:0 0 auto;width:58px;max-width:none;}
+}
+@media(max-width:699px) {
+ body[data-town="true"] #safe-town-ui .refuge-banner {
+   top:104px;bottom:auto;max-width:186px;padding:5px 9px;
+ }
+ body[data-town="true"] #safe-town-ui .refuge-banner .main-quest-hud {display:none;}
+ body[data-town="true"] #safe-town-ui .town-talk {width:60px;min-height:38px;}
+ body[data-town="true"] #safe-town-ui .refuge-dock {
+   bottom:calc(58px + env(safe-area-inset-bottom));max-width:calc(100vw - 18px);height:47px;
+ }
+ body[data-town="true"] #safe-town-ui .refuge-dock button {min-height:40px;}
+ body[data-town="true"] #game .play-actions {
+   left:9px;right:9px;bottom:max(8px,env(safe-area-inset-bottom));justify-content:space-between;
+ }
+ body[data-town="true"] #game .play-actions .act {flex:0 0 44px;width:44px;height:44px;}
+ body[data-town="true"] #game .play-actions .bi {width:23px;height:23px;}
+ body[data-town="true"] #game .play-actions .pet-face {width:21px;height:21px;}
+ body[data-town="true"][data-screen="playing"] #game #minimap {
+   width:65px;height:44px;left:auto;right:9px;
+   bottom:calc(114px + env(safe-area-inset-bottom));
+ }
+ body[data-town="true"][data-screen="playing"] #game #minimap[data-town-side="left"] {left:9px;right:auto;}
+ body[data-town="true"][data-screen="playing"] #game #toast {
+   top:174px;max-width:184px;padding:4px 8px;font-size:12px;line-height:1.28;
+ }
+ body[data-town="true"]:has(#safe-town-ui:not([hidden]) #town-shortcuts:not([hidden])) #game #toast {visibility:hidden;}
+ body[data-town="true"] #game .hero-card {width:174px;max-width:174px;min-height:50px;}
+ body[data-town="true"] #game .hero-card .portrait {width:36px;height:36px;flex:0 0 36px;}
+ body[data-town="true"] #game .hero-card .hero-info {min-width:0;}
+ body[data-town="true"] #game .hero-card .hero-nm {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+}
