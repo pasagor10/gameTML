@@ -1,0 +1,48 @@
+#game .stage-plate button.main-quest-hud {
+  display:block;width:100%;overflow:hidden;text-align:left;text-overflow:ellipsis;white-space:nowrap;
+  background:transparent;border:0;border-top:1px solid #b8c7a328;padding:.28rem 0 0;
+  color:#f8d996;font:inherit;font-size:.76em;cursor:pointer;
+}
+#game .stage-plate .main-quest-hud[hidden],.field-quest-hud[hidden],.quest-celebration[hidden]{display:none}
+#game .village-quest-log{
+  display:flex;flex-direction:column;max-height:min(84dvh,650px);width:min(760px,93vw);
+  text-align:left;gap:.6rem;color:#fff2d0;
+}
+.village-quest-log h2,.village-quest-log h3,.village-quest-log p{margin:0}
+.quest-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:.25rem;border-bottom:1px solid #c4a06155}
+.quest-tabs button{padding:.4rem .15rem;background:#101e29;color:#d9c7a2;border:1px solid #614f3b}
+.quest-tabs [aria-pressed=true]{background:#3c342b;color:#ffe6a3;border-color:#e8b866}
+.quest-pages{overflow:auto;min-height:0;overscroll-behavior:contain;display:grid;gap:.55rem;padding:.1rem .22rem}
+.quest-pages article{border-left:3px solid #bb9756;background:#102131;padding:.55rem .75rem;display:grid;gap:.35rem}
+.quest-pages article header,.quest-daily{display:flex;justify-content:space-between;align-items:center;gap:.5rem}
+.quest-pages article p{color:#e0d3b7;font-size:.9rem}
+.quest-pages article .quest-reward{color:#ffdd89}
+.quest-meter{display:grid;grid-template-columns:1fr auto;align-items:center;gap:.08rem .6rem;font-size:.82rem}
+.quest-meter progress{grid-column:1/-1;width:100%;height:6px;accent-color:#efd185}
+.quest-pages article button{justify-self:start;padding:.2rem .6rem}
+.field-quest-hud{position:absolute;top:max(env(safe-area-inset-top),12px);left:50%;transform:translateX(-50%);z-index:8;pointer-events:none;
+  width:min(340px,42vw);background:#152334e8;border:1px solid #c5a36e;border-radius:8px;text-align:center;color:#ffe2a3;padding:.28rem .65rem;font-size:clamp(10px,1.8vw,14px)}
+.field-quest-hud progress{display:block;width:100%;height:6px;accent-color:#f0c376}
+.quest-celebration{position:absolute;z-index:20;pointer-events:none;left:50%;top:36%;max-width:80vw;width:max-content;
+  transform:translate(-50%,-50%);display:grid;gap:.05em;text-align:center;
+  padding:.55em 1.3em;border-block:2px solid #efc376;
+  background:linear-gradient(90deg,#1d293411,#222939 14%,#2d322b 50%,#222939 86%,#1d293411);
+  color:#ffe5a0;text-shadow:0 2px #533719;animation:quest-arrive 2.6s both;font-size:clamp(16px,3.4vw,34px)}
+.quest-celebration small{font-size:.55em;color:#fff5d2}
+@keyframes quest-arrive{0%{opacity:0;transform:translate(-50%,-42%) scale(.85)}12%,81%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-55%)}}
+.atlas-pin .atlas-completion-ring{background:conic-gradient(#e8ae59 var(--explored),#314958 var(--explored));border:2px solid #785e40}
+@media(max-height:500px) and (orientation:landscape){
+ #game .village-quest-log{max-height:88dvh;gap:.25rem;padding:.55rem .8rem}
+ .village-quest-log h2{font-size:1.15rem}
+ .quest-tabs button{padding:.2rem .12rem}
+ .quest-pages article{padding:.3rem .5rem}
+ .field-quest-hud{top:4px;padding:.13rem .45rem;width:min(255px,35vw)}
+}
+@media(prefers-reduced-motion:reduce){.quest-celebration{animation:none}}
+.field-quest-countdown{position:absolute;z-index:9;pointer-events:none;left:50%;top:37%;
+ transform:translate(-50%,-50%);font-family:"Chakra Petch",sans-serif;font-size:clamp(52px,13vh,112px);font-weight:700;
+ color:#fff0b9;text-shadow:0 3px 0 #77451c,0 5px 22px #211815;
+ animation:field-count .85s both}
+.field-quest-countdown[hidden]{display:none}
+@keyframes field-count{0%{opacity:0;transform:translate(-50%,-60%) scale(1.25)}18%,78%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.field-quest-countdown{animation:none}}

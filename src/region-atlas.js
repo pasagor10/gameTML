@@ -1,3 +1,4 @@
+import {mapCompletion} from './quest-engine.js';
 import {OUTDOOR_REGIONS} from './twilight.js';
 
 const places=[
@@ -83,7 +84,7 @@ export function renderRegionAtlas({overlay,run,close,warp,challenge=''}){
   <div class="atlas-layout"><div class="atlas-scroll" tabindex="0" aria-label="เส้นทางเดินทาง เลื่อนเพื่อดูทั้งแผนที่">
    <div class="atlas-paper" role="group" aria-label="จุดหมายบนแผนที่">
     <canvas width="1000" height="630" aria-hidden="true"></canvas><span class="atlas-compass" aria-hidden="true">✧<sup>น</sup></span>
-    ${atlas.map(({id,x,y,name,icon,color})=>`<button class="atlas-pin" type="button" data-region="${id}" data-discovered="${id==='town'||run.visitedOutdoor.includes(id)}" style="--x:${x}%;--y:${y}%;--pin:${color}" aria-pressed="false"${id===location?' aria-current="location"':''}><span aria-hidden="true">${icon}</span><b>${name}</b></button>`).join('')}
+    ${atlas.map(({id,x,y,name,icon,color})=>`<button class="atlas-pin" type="button" data-region="${id}" data-discovered="${id==='town'||run.visitedOutdoor.includes(id)}" style="--x:${x}%;--y:${y}%;--pin:${color};--explored:${id==='town'?0:mapCompletion(run,id)}%" aria-pressed="false"${id===location?' aria-current="location"':''}><span class="atlas-completion-ring" aria-hidden="true">${icon}</span><b>${name}</b></button>`).join('')}
    </div></div>
    <aside class="atlas-entry"><div class="atlas-detail"></div>${challenge}</aside>
   </div></section>`;
@@ -96,7 +97,7 @@ export function renderRegionAtlas({overlay,run,close,warp,challenge=''}){
   const status=here?'ตำแหน่งปัจจุบัน':!region?'เมืองเริ่มต้น':run.visitedOutdoor.includes(id)?'เคยสำรวจแล้ว':region.level>run.level?`เปิดทางเมื่อเลเวล ${region.level}`:'เดินผ่านประตูเพื่อค้นพบ';
   pins.forEach(pin=>pin.setAttribute('aria-pressed',String(pin.dataset.region===id)));
   detail.innerHTML=`<div class="atlas-place"><span aria-hidden="true">${icon}</span><div><h3>${name}</h3><small>${status}</small></div></div>
-   ${region?`<p class="atlas-level">${region.camp?region.levels:`ระดับแนะนำ ${region.levels}`}</p>`:''}
+   ${region?`<p class="atlas-level">${region.camp?region.levels:`ระดับแนะนำ ${region.levels}`} · สำรวจ ${mapCompletion(run,id)}%</p>`:''}
    <h4>${headline}</h4><p class="atlas-story">${story}</p>
    ${run.canWarpOutdoor(id)?'<button type="button" class="primary atlas-warp">วาร์ปไปพื้นที่นี้ <span aria-hidden="true">↗</span></button>':''}`;
   const button=detail.querySelector('.atlas-warp');if(button)button.onclick=()=>warp(id);

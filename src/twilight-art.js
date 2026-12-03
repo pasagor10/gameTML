@@ -4,7 +4,7 @@ import {drawWoodlandFir} from './woodland-art.js';
 import {paintRegionSurface,regionPalette} from './region-paint.js';
 import {ARENA_POLYGON, isInArena} from './arena.js';
 import {FOREST_VALLEY_GATE} from './bone-valley.js';
-import {FOREST_LANDMARKS} from './twilight.js';
+import {FOREST_LANDMARKS,FOREST_LANTERNS} from './twilight.js';
 import {drawIsland,islandProps,drawIslandProp} from './island-art.js';
 
 let background;
@@ -132,7 +132,7 @@ const groves=[
   [-750,-180],[-405,-300],[135,-354],[785,448],[948,58],[-82,-696],[830,-450],
 ];
 const fixtures=[
- ...[[-688,649],[-332,449],[15,116],[265,-104],[610,-565]].map(([x,y])=>({x,y,w:46,h:104,kind:'lantern'})),
+ ...FOREST_LANTERNS.map(({x,y})=>({x,y,w:46,h:104,kind:'lantern'})),
  ...[[-139,-67,100],[-81,-106,151],[76,-104,130],[147,-59,107]].map(([dx,dy,h])=>({
   x:ruins.x+dx,y:ruins.y+dy,w:55,h,kind:'pillar',
  })),

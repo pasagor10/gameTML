@@ -10,6 +10,9 @@ export const FOREST_LANDMARKS = [
   {id:'forest-spring',name:'บ่อน้ำจันทรา',label:'ดื่มน้ำฟื้นพลัง',x:-1055,y:650},
   {id:'forest-ruins',name:'วิหารรากไม้',label:'ปลุกผู้เฝ้าวิหาร',x:410,y:-495},
 ];
+export const FOREST_LANTERNS=[[-688,649],[-332,449],[15,116],[265,-104],[610,-565]].map(([x,y],i)=>({
+ id:`forest-lantern-${i}`,region:'forest',kind:'trail',x,y,name:'ตะเกียงของเอลิน',label:'จุดตะเกียงของเอลิน',
+}));
 export const MEADOW_FOREST_GATE = {x:850,y:-730};
 export const MEADOW_FOREST_RETURN = {x:760,y:-550};
 export const FOREST_MEADOW_GATE = {x:-910,y:975};

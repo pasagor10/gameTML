@@ -1,3 +1,4 @@
+import {npcQuestBadge,drawQuestBadge} from './quest-ui.js';
 import {paintRegionSurface} from './region-paint.js';
 import{TOWN_BUILDINGS,TOWN_NPCS,TOWN_FOUNTAIN,TOWN_SOUTH_WALL,TOWN_SOLIDS,TOWN_BOUNDS}from'./safe-town.js';
 // Lumina: a crystal city on a floating island. The ground (sky, island, roads)
@@ -735,13 +736,7 @@ export function drawTownResidents(c,time,drawHero,peers,self){
  items.sort((a,b)=>a.y-b.y);for(const it of items)it.draw();
  // A faint copy on top keeps the player's own hero visible behind roofs and the gate.
  c.save();c.globalAlpha=.38;c.translate(self.p.x,self.p.y);c.scale(.68,.68);c.translate(-self.p.x,-self.p.y);drawSelf();c.restore();
- const guide=TOWN_NPCS.find(n=>n.service==='quest');
- if(self.questStep===0||self.questStep===2){
-  const py=guide.y-115+Math.sin(time*3)*6;
-  glow(c,guide.x,py,23,'#eec77985');
-  poly(c,[[guide.x,py-13],[guide.x+10,py],[guide.x,py+13],[guide.x-10,py]],'#ffdf85','#69513d',2);
-  text(c,'!',guide.x,py,16,'#4b3633');
- }
+ for(const npc of TOWN_NPCS)drawQuestBadge(c,{x:npc.x,y:npc.y-32},npcQuestBadge(self,npc.id));
  c.save();c.textAlign='center';c.font='bold 16px "Chakra Petch","Noto Sans Thai",sans-serif';c.lineWidth=4;c.strokeStyle='#1c2c4ae8';
  for(const[name,x,y,color]of labels){c.strokeText(name,x,y-82);c.fillStyle=color;c.fillText(name,x,y-82);}c.restore();}
 // The plaza crystal hovers above an octagonal pool.

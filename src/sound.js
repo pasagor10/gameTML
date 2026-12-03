@@ -394,6 +394,19 @@ const SFX = {
     for (let i = 0; i < 6; i++)
       osc(d, { f: 392 * 1.335 ** (i % 4), at: i * 0.1, dur: 0.8, vol: 0.05 });
   },
+  countIn() {
+    const d=out(sfxBus,.35);
+    bar(d,{f:587,dur:.2,vol:.17});
+  },
+  questClear() {
+    const d = out(sfxBus, .48);
+    [523, 659, 784, 1047].forEach((f, i) => {
+      bar(d, { f, at: i * .10, dur: .56, vol: .14 });
+      osc(d, { f: f / 2, at: i * .10, dur: .38, vol: .05 });
+    });
+    [523, 659, 784].forEach(f => bar(d, { f, at: .39, dur: .85, vol: .08 }));
+    metal(d, { f: 3040, at: .43, dur: .7, vol: .055 });
+  },
   clear() {
     const d = out(sfxBus, 0.4);
     [392, 523, 659, 784].forEach((f, i) =>

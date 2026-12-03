@@ -1,3 +1,11 @@
+import {renderJournal,trackerText,npcQuestBadge,drawQuestBadge} from './quest-ui.js';
+import {claimDailyChest,canAccept,journalQuests,trackedQuest,trackQuest} from './quest-engine.js';
+import {updateFieldHud,drawFieldProp,drawQuestCelebration,showQuestBanner,openFieldChest,rareImpact,hitStopped,shakeCamera} from './quest-feel.js';
+import {FIELD_CONTENT,FIELD_TEXT,CAMP_KEEPERS} from './field-content.js';
+import {FIELD_POINTS} from './field-points.js';
+import {fieldMarks,EVENT_RADIUS} from './field-events.js';
+import {MATERIALS,RECIPES} from './materials.js';
+import {QUEST_UI_TEXT} from './quest-data.js';
 import {MEADOW_DISCOVERIES} from './meadow.js';
 import {caravanObjective,caravanPoint,drawCaravanMark} from './meadow-caravan.js';
 import {canBackgroundFarm,pendingFarmCheckpoint} from './background-auto.js';
@@ -20,7 +28,7 @@ import{installPlayInsights,reportClientIssue}from'./play-insights.js';
 import{openFeedback}from'./feedback.js';
 import{TOWN_NPCS,HOME_START,GATE_RETURN,atTownGate,nearestTownNPC,townCamera,townNPCAt}from'./safe-town.js';
 import{GUARD_DIALOGUE,MAIN_QUEST_TITLE,QUEST_STEPS}from'./quests.js';
-import{drawSafeTown,drawTownResidents}from'./town-art.js';
+import{drawSafeTown,drawTownResidents,sprite}from'./town-art.js';
 import{mountTownUI}from'./town-ui.js';
 import {drawDamageNumbers} from './damage-numbers.js';
 import {openTopupPanel} from './topup-panel.js';
@@ -73,7 +81,7 @@ const cameraScale=.6;
 let autoPlay=false;try{const saved=localStorage.getItem('tilmo-auto');if(saved!==null)autoPlay=saved==='1';}catch{}
 let nameDraft='';
 const $=id=>document.getElementById(id),canvas=$('world'),ctx=canvas.getContext('2d',{alpha:false});let w=0,h=0,dpr=1,zoom=1,run=new Run(),started=false,last=0,seen=0,uiState='',keys=new Set(),pointer=null,move={x:0,y:0},toastUntil=0,saved=false,needsRender=true,lastHudAt=-1000;const renderEnemies=[];let history=[];try{history=JSON.parse(characterStore.getItem('tilmo-runs')||'[]');if(!Array.isArray(history))history=[];}catch{}
-function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,2);const pixelWidth=Math.round(w*dpr),pixelHeight=Math.round(h*dpr);if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}needsRender=true;zoom=cameraZoom(w,h)*cameraScale;}addEventListener('resize',resize);resize();
+function resize(){w=innerWidth;h=innerHeight;dpr=Math.min(devicePixelRatio||1,h<=500&&w>h&&matchMedia("(pointer: coarse)").matches?1.5:2);const pixelWidth=Math.round(w*dpr),pixelHeight=Math.round(h*dpr);if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight;}needsRender=true;zoom=cameraZoom(w,h)*cameraScale;}addEventListener('resize',resize);resize();
 function beep(name='click',arg){sfx(name,arg);}
 function toast(text){$('toast').innerHTML=String(text).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[c]).replaceAll('🪙',coin());toastUntil=performance.now()+2400;}
 function stageName(){const i=stageInfo(run.stage);return `${run.hard?'ยาก ':''}${i.label}`;}
@@ -95,7 +103,7 @@ function objectiveText(){if(run.mode==='meadow'&&!run.inTown){
 function weaponHud(){const weapon=run.job==='novice'?'⚔ ดาบฝึกหัด':`${TIERS[run.weaponTier].label} · ${weaponName(run.job,run.weaponTier)}`,locked=run.lockedUpgrade();return `${weapon} | 🛡 ${ARMOR[run.armorTier].name}${locked?` · ${itemName(locked)} รอ Lv.${REQ_LEVEL[locked.tier]}`:''}`;}
 function setScreen(name){needsRender=true;document.body.dataset.screen=name;$('overlay').dataset.screen=name;}
 function start(){track('start');try{characterStore.removeItem(SAVE_KEY);}catch{}setScreen('playing');run=new Run(Math.random,profile);try{run.loadStash(JSON.parse(characterStore.getItem('tilmo-stash')||'null'));}catch{}mergeGoldGrants(run,characterStore.active,localStorage);seen=0;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;run.returnToVillageOnDefeat=true;run.enterTown(HOME_START);saveRun();toast('ตื่นที่บ้านแล้ว · ไปพบนายเฝ้าประตู');beep();}
-const introMarkup=$('overlay').innerHTML;function resume(save){track('start');setScreen('playing');run=Run.restore(save.run);run.returnToVillageOnDefeat=true;mergeGoldGrants(run,characterStore.active,localStorage);seen=run.events.length;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;beep();
+const introMarkup=$('overlay').innerHTML;function resume(save){track('start');setScreen('playing');run=Run.restore(save.run);run.questSlot=characterStore.active;run.returnToVillageOnDefeat=true;mergeGoldGrants(run,characterStore.active,localStorage);seen=run.events.length;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;beep();
   if(run.inTown&&pendingMarketTransfer(characterStore)){run.state='market';return;}
   const away=save.auto&&canBackgroundFarm(run,autoPlay)?Math.min(MAX_BACKLOG,(Date.now()-save.at)/1000):0;
   if(away>=1){run.holdPicks=true;awayFrom={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};addAwayTime(away);toast('กำลังเก็บผลฟาร์มขณะปิดเกม…');}else{toast(run.inTown?'ยินดีต้อนรับกลับหมู่บ้าน':`เล่นต่อ · ด่าน ${run.stage} · Lv.${run.level}`);run.openPending();}saveRun();maybeOpenGoldPacks();}
@@ -206,6 +214,14 @@ function statRows(item,against){const a=itemStats(item),b=against?itemStats(agai
 // Character screen: hero in the middle with the four gear slots around, totals underneath,
 // and the bag as an icon grid with a detail card for the picked piece.
 function renderBag(){
+  if(charView==='materials'){
+   const root=$('overlay');
+   const rows=Object.entries(MATERIALS).filter(([id])=>run.materials[id]>0);
+   root.innerHTML=`<div class="panel char-panel village-quest-log"><h2>วัตถุดิบ</h2><div class="quest-pages">${rows.map(([id,m])=>`<article><b>${m.name}</b> · ${run.materials[id]}</article>`).join('')||'<p>ยังไม่มีวัตถุดิบ</p>'}</div><button type="button" class="secondary" data-back>กลับกระเป๋า</button><button type="button" class="primary" data-close>ปิด</button></div>`;
+   root.querySelector('[data-back]').onclick=()=>{charView='bag';renderBag();};
+   root.querySelector('[data-close]').onclick=closeBag;
+   return;
+  }
   const overlay=$('overlay'),worn=new Set(Object.values(run.equipped)),items=run.bag.filter(i=>(bagFilter==='all'||i.kind===bagFilter)&&!worn.has(i.id));
   if(bagPick&&!run.bag.some(i=>i.id===bagPick))bagPick=null;const pick=run.bag.find(i=>i.id===bagPick);
   const slot=k=>{const it=run.gearItem(k);return `<button class="eq-slot eq-${k} ${it?'filled':''}" data-slot="${k}" aria-pressed="${!!it&&it.id===bagPick}" style="${it?`--rar:${TIERS[it.tier].color}`:''}" aria-label="${SLOT_NAMES[k]}${it?` · ${itemName(it)}`:''}">${it?'':`<span class="eq-ghost">${SLOT_ICONS[k]}</span>`}<small>${SLOT_NAMES[k]}${it?.plus?` <b class="eq-plus${it.plus>=7?' hi':''}">+${it.plus}</b>`:''}</small></button>`;};
@@ -219,11 +235,11 @@ function renderBag(){
   else{const isWorn=worn.has(pick.id),cur=run.gearItem(pick.kind),ok=canEquip(pick,run.level,run.job),t=TIERS[pick.tier];
     const why=!ok?(pick.kind==='weapon'&&pick.job!==run.job?'ไม่ใช่อาวุธของอาชีพนี้':`ต้องถึง Lv.${REQ_LEVEL[pick.tier]}`):'';
     let actions;
-    if(isWorn){const cost=enhanceCost(pick),maxed=pick.plus>=MAX_PLUS,chance=Math.round(run.enhanceChance(pick.kind,useLuck)*100),risky=!maxed&&pick.plus>=DROP_FROM;
-      actions=maxed?`<p class="good">ตีบวกถึงขั้นสูงสุดแล้ว</p><div class="row"><button data-unequip="${pick.kind}">ถอด</button></div>`:`<div class="forge"><div class="forge-line"><span>ตีบวก +${pick.plus} → +${pick.plus+1}</span><b class="${chance<100?'warn':'good'}">${chance}%</b></div>${risky?`<small class="${useGuard&&run.supplies.guard?'good':'warn'}">${useGuard&&run.supplies.guard?`${ico('guard')} หินคุ้มครองกันลดขั้น`:'⚠ ถ้าพลาดจะลดขั้น'}</small>`:''}<label><input type="checkbox" id="useLuck" ${useLuck?'checked':''} ${run.supplies.luck?'':'disabled'}> ${ico('luck')} หินนำโชค +25% (มี ${run.supplies.luck})</label><label><input type="checkbox" id="useGuard" ${useGuard?'checked':''} ${run.supplies.guard?'':'disabled'}> ${ico('guard')} หินคุ้มครอง (มี ${run.supplies.guard})</label></div><div class="row"><button class="gold-btn" data-enhance="${pick.kind}" ${run.gold<cost?'disabled':''}>ตีบวก ${coin()}${cost.toLocaleString()}</button><button data-unequip="${pick.kind}">ถอด</button></div>`;}
+    if(isWorn){const ore=run.inTown?run.forgeMaterial():null,cost=Math.ceil(enhanceCost(pick)*(ore ? .7 : 1)),maxed=pick.plus>=MAX_PLUS,chance=Math.round(run.enhanceChance(pick.kind,useLuck)*100),risky=!maxed&&pick.plus>=DROP_FROM;
+      actions=maxed?`<p class="good">ตีบวกถึงขั้นสูงสุดแล้ว</p><div class="row"><button data-unequip="${pick.kind}">ถอด</button></div>`:`<div class="forge"><div class="forge-line"><span>ตีบวก +${pick.plus} → +${pick.plus+1}</span><b class="${chance<100?'warn':'good'}">${chance}%</b></div>${risky?`<small class="${useGuard&&run.supplies.guard?'good':'warn'}">${useGuard&&run.supplies.guard?`${ico('guard')} หินคุ้มครองกันลดขั้น`:'⚠ ถ้าพลาดจะลดขั้น'}</small>`:''}<label><input type="checkbox" id="useLuck" ${useLuck?'checked':''} ${run.supplies.luck?'':'disabled'}> ${ico('luck')} หินนำโชค +25% (มี ${run.supplies.luck})</label><label><input type="checkbox" id="useGuard" ${useGuard?'checked':''} ${run.supplies.guard?'':'disabled'}> ${ico('guard')} หินคุ้มครอง (มี ${run.supplies.guard})</label></div><div class="row"><button class="gold-btn" data-enhance="${pick.kind}" ${run.gold<cost?'disabled':''}>ตีบวก ${coin()}${cost.toLocaleString()}${ore?` · ${MATERIALS[ore].name} ×3`:''}</button><button data-unequip="${pick.kind}">ถอด</button></div>`;}
     else actions=`${why?`<p class="warn">${why}</p>`:''}<div class="row"><button class="primary-btn" data-equip="${pick.id}" ${ok?'':'disabled'}>${cur?'เปลี่ยนใส่':'ใส่'}</button><button class="gold-btn" data-sell="${pick.id}">ขาย ${coin()}${sellPrice(pick).toLocaleString()}</button></div>`;
     detail=`<div class="item-card" style="--rar:${t.color}"><div class="item-card-head"><span class="item-card-icon" data-icon="${pick.id}"></span><div><b>${itemName(pick)}</b><small>${t.label} · ${SLOT_NAMES[pick.kind]} · Lv.${REQ_LEVEL[pick.tier]}${isWorn?' · <span class="good">ใส่อยู่</span>':''}</small></div></div><ul class="item-stats">${statRows(pick,!isWorn&&cur?cur:null)}</ul>${!isWorn&&cur?`<small class="vs">เทียบกับ ${itemName(cur)}</small>`:''}${actions}</div>`;}
-  overlay.innerHTML=`<div class="panel char-panel" data-cv="${charView}"><header class="char-head"><h2>ตัวละคร</h2><div class="char-views"><button data-view="char" aria-pressed="${charView==='char'}">ตัวละคร</button><button data-view="bag" aria-pressed="${charView==='bag'}">กระเป๋า</button></div><span class="bag-gold">${coin()} ${run.gold.toLocaleString()}</span><button class="close-x" id="closeBag" aria-label="ปิด">✕</button></header>
+  overlay.innerHTML=`<div class="panel char-panel" data-cv="${charView}"><header class="char-head"><h2>ตัวละคร</h2><div class="char-views"><button data-view="char" aria-pressed="${charView==='char'}">ตัวละคร</button><button data-view="bag" aria-pressed="${charView==='bag'}">กระเป๋า</button><button data-view="materials">วัตถุดิบ</button></div><span class="bag-gold">${coin()} ${run.gold.toLocaleString()}</span><button class="close-x" id="closeBag" aria-label="ปิด">✕</button></header>
   <div class="char-body"><section class="char-left"><div class="char-name"><b>${run.name}</b><small>${job?`${job.icon} ${job.name}`:'นักผจญภัยฝึกหัด'} · Lv.${run.level}</small></div>
   <label class="helmet-display"><span>แสดงหมวก</span><select id="helmetDisplay">
     <option value="equipped" ${run.showEquippedHelmet===false?'':'selected'}>หมวกที่สวม</option>
@@ -251,7 +267,7 @@ function renderBag(){
   overlay.querySelectorAll('[data-filter]').forEach(b=>b.onclick=()=>{bagFilter=b.dataset.filter;renderBag();});
   overlay.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{if(run.equipItem(Number(b.dataset.equip))){flushCues();toast(`ใส่ ${itemName(pick)} แล้ว`);}renderBag();});
   overlay.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const price=run.sellItem(Number(b.dataset.sell));if(price){flushCues();toast(`ขายได้ 🪙${price}`);bagPick=null;}renderBag();});
-  overlay.querySelectorAll('[data-enhance]').forEach(b=>b.onclick=()=>{const slot=b.dataset.enhance,result=run.enhance(slot,{luck:useLuck,guard:useGuard});flushCues();const name=itemName(run.gearItem(slot));if(result==='success')toast(`ตีบวกสำเร็จ! ${name}`);else if(result==='drop')toast(`ตีบวกล้มเหลว… ลดขั้นเป็น ${name}`);else if(result==='fail')toast(`ตีบวกล้มเหลว · ${name} ยังอยู่ขั้นเดิม`);renderBag();});
+  overlay.querySelectorAll('[data-enhance]').forEach(b=>b.onclick=()=>{const slot=b.dataset.enhance,result=run.enhance(slot,{luck:useLuck,guard:useGuard,material:true});flushCues();const name=itemName(run.gearItem(slot));if(result==='success')toast(`ตีบวกสำเร็จ! ${name}`);else if(result==='drop')toast(`ตีบวกล้มเหลว… ลดขั้นเป็น ${name}`);else if(result==='fail')toast(`ตีบวกล้มเหลว · ${name} ยังอยู่ขั้นเดิม`);renderBag();});
   if($('useLuck'))$('useLuck').onchange=e=>{useLuck=e.target.checked;renderBag();};if($('useGuard'))$('useGuard').onchange=e=>{useGuard=e.target.checked;renderBag();};
   overlay.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{run.unequip(b.dataset.unequip);bagPick=null;renderBag();});
   $('closeBag').onclick=closeBag;
@@ -304,15 +320,33 @@ function travelOutdoor(){
  clearInput();walkGoal=null;uiState='';needsRender=true;saveRun();
  toast(destination==='town'?'กลับถึงเมืองแล้ว':outdoorRegion(destination).name);
 }
-let marketPanel=null,questLogReturn='paused';
-function townInteract(n=nearestTownNPC(run.p)){
+let marketPanel=null,questLogReturn='paused',questTab='main',questNpc=null,npcService=null,storyLines=null;
+function openJournal(tab='main',npc=null,returnTo='playing'){
+ questTab=tab;questNpc=npc;questLogReturn=returnTo;
+ run.refreshQuestDay(characterStore.active);
+ if(run.state==='paused'){run.state='questLog';uiState='';beep('open');}
+ else openPanel('questLog');
+}
+function npcHasQuests(id){
+ return journalQuests(run.quests).some(q=>q.giver===id&&q.kind==='side'&&run.visitedOutdoor.includes(q.region)&&canAccept(run.quests,q));
+}
+function questNpcTalk(npc,service=null){
+ npcService=service;
+ run.questTalk(npc.id);saveRun();
+ openJournal('side',npc.id);
+}
+
+function townInteract(n=nearestTownNPC(run.p),serviceOnly=false){
  if(!run.inTown||run.state!=='playing'||!n)return;
  clearInput();walkGoal=null;run.townGoal=null;
  if(n.service==='exit'){walkToGate();return;}
+ if(!serviceOnly&&n.service!=='quest'&&n.service!=='quest-board'&&(npcHasQuests(n.id)||npcQuestBadge(run,n.id))){
+  questNpcTalk(n,()=>townInteract(n,true));return;
+ }
  if(n.service==='quest'){openPanel('guardDialogue');return;}
  if(n.service==='forge'){openBag();return;}
  if(n.service==='market'){openPanel('market');return;}
- if(n.service==='quest-board'){questLogReturn='playing';openPanel('questLog');return;}
+ if(n.service==='quest-board'){openJournal('daily','board');return;}
  if(n.service==='inn'){
   if(run.p.hp>=run.maxHp){toast('พลังชีวิตเต็มแล้ว · โรงเตี๊ยมเปิดให้พักเสมอ');return;}
   run.p.hp=run.maxHp;run.cue('equip');saveRun();toast('พักที่โรงเตี๊ยม · ฟื้นพลังชีวิตเต็มแล้ว');return;
@@ -323,34 +357,56 @@ function renderGuardDialogue(){
  const overlay=$('overlay'),guard=TOWN_NPCS.find(n=>n.id==='guard');
  const first=run.questStep===0;
  const report=QUEST_STEPS[run.questStep]?.id==='report-guard';
- const lines=first?GUARD_DIALOGUE:report?['ถนนปลอดภัยขึ้นแล้ว ขอบใจที่กลับมาบอกข้า','เรื่องแสงที่เห็น ข้าจะเฝ้าดูจากกำแพงเมืองให้']: [
+ const story=storyLines;storyLines=null;
+ const lines=story?.lines??(first?GUARD_DIALOGUE:report?['ถนนปลอดภัยขึ้นแล้ว ขอบใจที่กลับมาบอกข้า','เรื่องแสงที่เห็น ข้าจะเฝ้าดูจากกำแพงเมืองให้']: [
   QUEST_STEPS[run.questStep]?.text||'เจ้าตามแสงไปจนสุดทางแล้ว',
   'ประตูหมู่บ้านเปิดรอเจ้าเสมอ',
- ];
- overlay.innerHTML=`<div class="panel village-dialogue"><div class="vd-portrait"><canvas aria-label="${guard.name}"></canvas></div><div class="vd-body"><h2>${guard.name}</h2><h3>${MAIN_QUEST_TITLE}</h3><p aria-live="polite"></p><button type="button" class="primary"></button></div></div>`;
+ ]);
+ overlay.innerHTML=`<div class="panel village-dialogue"><div class="vd-portrait"><canvas aria-label="${story?.name??guard.name}"></canvas></div><div class="vd-body"><h2>${story?.name??guard.name}</h2><h3>${story?.title??MAIN_QUEST_TITLE}</h3><p aria-live="polite"></p><button type="button" class="primary"></button></div></div>`;
  {const cv=overlay.querySelector('canvas'),size=Math.round(140*Math.min(3,devicePixelRatio||1));cv.width=cv.height=size;paintHeroPortrait(cv,{job:guard.job,appearance:'a',tier:guard.tier,armor:1});}
  const line=overlay.querySelector('p'),button=overlay.querySelector('button');
  let index=0;
  const showLine=()=>{
   line.textContent=lines[index];
-  button.textContent=index<lines.length-1?'ถัดไป':first?'รับแผนที่':report?'รายงานผล':'กลับ';
+  button.textContent=index<lines.length-1?'ถัดไป':story?'กลับ':first?'รับแผนที่':report?'รายงานผล':'กลับ';
  };
  button.onclick=()=>{
   if(++index<lines.length){showLine();return;}
-  if(run.progressQuest({type:'talk',npc:guard.id})){saveRun();toast(`${report?'สำเร็จภารกิจ':'รับภารกิจ'} · ${MAIN_QUEST_TITLE}`);}
-  closePanel();
+  if(!story)run.questTalk(guard.id);
+  saveRun();closePanel();
+  if(!story&&npcHasQuests(guard.id))openJournal('side',guard.id);
  };
  showLine();
  button.focus();
 }
 function renderQuestLog(){
  const overlay=$('overlay');
- const current=QUEST_STEPS[run.questStep];
- overlay.innerHTML=`<div class="panel char-panel village-quest-log"><h2>${MAIN_QUEST_TITLE}</h2><p>${current?current.text:'ทำภารกิจครบแล้ว'}</p><ol>${QUEST_STEPS.slice(0,Math.min(run.questStep+1,QUEST_STEPS.length)).map((step,index)=>
-  `<li${index===run.questStep?' aria-current="step"':''}>${step.title} · ${index<run.questStep?'สำเร็จแล้ว':'กำลังทำ'}</li>`).join('')}</ol><button type="button" class="primary">กลับ</button></div>`;
- overlay.querySelector('button').onclick=closePanel;
- overlay.querySelector('button').focus();
+ renderJournal(overlay,run,{
+  tab:questTab,npc:questNpc,save:saveRun,close:closePanel,
+  select:tab=>{questTab=tab;renderQuestLog();overlay.querySelector(`[data-tab="${tab}"]`)?.focus();},
+  accept:id=>{
+   const quest=journalQuests(run.quests).find(q=>q.id===id);
+   if(!quest||!run.acceptQuest(id,questNpc))return;
+   trackQuest(run.quests,id);saveRun();beep('portal');
+   toast(`รับภารกิจ · ${quest.title}`);renderQuestLog();
+  },
+  chest:()=>{
+   const reward=claimDailyChest(run.quests,run.level,run.outdoorRegion,run.rng);
+   if(!reward)return;
+   run.applyQuestReward({title:'กล่องสมบัติรายวัน',level:run.level},reward);
+   saveRun();renderQuestLog();
+  },
+ });
+ if(npcService){
+  const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='ใช้บริการร้าน';
+  button.onclick=()=>{const service=npcService;closePanel();service();};
+  overlay.querySelector('[data-close]').before(button);
+ }
 }
+$('mainQuestHud').onclick=()=>{if(started&&run.state==='playing'){
+ const kind=trackedQuest(run.quests)?.kind;
+ openJournal(kind==='side'?'side':kind==='daily'?'daily':'main');
+}};
 function openShop(){if(!started||run.state!=='playing')return;run.ensureShop();run.state='shop';uiState='';beep('open');}
 function closeShop(){if(run.state!=='shop')return;run.state='playing';uiState='';}
 function buffLeft(sec){return sec>0?`${Math.floor(sec/60)}:${String(Math.floor(sec%60)).padStart(2,'0')}`:'';}
@@ -403,6 +459,10 @@ function renderShop(){
     <section class="sanctuary-collection" aria-labelledby="sanctuary-collection-title"><h3 id="sanctuary-collection-title">คู่หูที่พบ <small>${run.pets.length}/${PETS.length}</small></h3><div class="sanctuary-roster">${roster}</div></section>`;
   }
   else{body=`<div class="shop-grid">${['luck','guard'].map(id=>card(SUPPLIES[id].ico,`${SUPPLIES[id].name} · มี ${run.supplies[id]}`,SUPPLIES[id].desc,supplyPrice(id,run.stage),`data-supply="${id}"`)).join('')}</div><p class="shop-note">โอกาสตีบวก: +1 ถึง +3 สำเร็จเสมอ · +4 ${ENHANCE_RATE[3]*100}% · +6 ${ENHANCE_RATE[5]*100}% · +8 ${ENHANCE_RATE[7]*100}% · +10 ${ENHANCE_RATE[9]*100}%<br>ตั้งแต่ +${DROP_FROM} ขึ้นไป ถ้าพลาดจะลดขั้น 1 ขั้น · ตีบวกได้ที่หน้ากระเป๋า</p>`;}
+  if(run.inTown&&['potion','pet'].includes(shopTab)){
+   const ids=shopTab==='pet'?['pet']:['potions','strong'];
+   body+=`<div class="row shop-actions">${ids.map(id=>{const r=RECIPES[id];return `<button type="button" class="secondary" data-craft="${id}">${r.title} · ${r.item?`${MATERIALS[r.item].name} ×${r.count} + ${r.gold} ทอง`:'วัตถุดิบชั้นดี ×1'}</button>`;}).join('')}</div>`;
+  }
   const sanctuary=shopTab==='pet';
   const previous=overlay.querySelector('.pet-sanctuary'),scroll=previous?.scrollTop??0;
   overlay.innerHTML=`<div class="panel shop-panel${sanctuary?' pet-sanctuary':''}">${sanctuary?'':'<canvas class="town-banner" width="920" height="150" aria-hidden="true"></canvas>'}<div class="bag-head"><h2>${shopTitle}</h2><span class="bag-gold">${coin()} ${run.gold.toLocaleString()}</span><small class="supply-count">${ico('potion')} ${run.supplies.potion} · ${ico('luck')} ${run.supplies.luck} · ${ico('guard')} ${run.supplies.guard}</small></div><div class="bag-tabs">${(camp?[['potion','ยาและบัฟ'],['stone','หินตีบวก']]:[['gear','ชุดเกราะ'],['potion','ยาและบัฟ'],['stone','หินตีบวก'],['pet','สัตว์เลี้ยง']]).map(([k,l])=>`<button data-tab="${k}" aria-pressed="${shopTab===k}">${l}</button>`).join('')}</div>${body}<div class="row shop-actions"><button class="secondary" id="shopBag">ตัวละคร / กระเป๋า</button><button class="primary" id="closeShop">${run.inTown?'กลับไปเดินในเมือง':'กลับเข้าสนาม'} ↗</button></div></div>`;
@@ -427,6 +487,11 @@ function renderShop(){
   });
   overlay.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const item=run.buyGear(Number(b.dataset.buy));flushCues();if(item){run.equipBest();flushCues();toast(`ซื้อ ${itemName(item)} แล้ว${canEquip(item,run.level,run.job)?'':' (เก็บในกระเป๋า)'}`);}renderShop();});
   overlay.querySelectorAll('[data-supply]').forEach(b=>b.onclick=()=>{const id=b.dataset.supply,n=Number(b.dataset.count||1);if(run.buySupply(id,n)){saveRun();flushCues();toast(`ซื้อ ${(SUPPLIES[id]||BUFFS[id]).name}${n>1?` ×${n}`:''} แล้ว`);}renderShop();});
+  overlay.querySelectorAll('[data-craft]').forEach(b=>b.onclick=()=>{
+   const id=b.dataset.craft;
+   if(run.craftMaterial(id)){saveRun();flushCues();toast(RECIPES[id].title);renderShop();}
+   else toast('วัตถุดิบหรือทองไม่พอ หรือต้องเลือกสัตว์เลี้ยงก่อน');
+  });
   if($('reroll'))$('reroll').onclick=()=>{if(run.refreshShop()){flushCues();toast('สุ่มสินค้าใหม่แล้ว');}renderShop();};
   $('shopBag').onclick=()=>{run.state='inventory';uiState='';};$('closeShop').onclick=closeShop;
   overlay.querySelectorAll('.shop-panel .egg-reveal,.shop-panel .pet-grid,.shop-panel>.shop-grid:not(.pet-grid~.shop-grid)').forEach((l,i)=>paginate(l,`shop-${shopTab}-${i}`));
@@ -602,14 +667,51 @@ function renderRaidResult(){
   if(g)overlay.querySelector('[data-rgear]').append(itemIcon(g,56));overlay.querySelectorAll('canvas[data-egg]').forEach(cv=>drawEgg(cv.getContext('2d'),cv.width,run.t));
   $('raidOk').onclick=()=>{run.equipBest();flushCues();run.state='playing';uiState='';};$('raidHatch').onclick=()=>{run.equipBest();shopTab='pet';run.state='shop';uiState='';};
 }
+function handleQuestEvent(ev){
+ const notices={outdoor_boss_replay_won:`โค่น${ev.name??''}แล้วอีกครั้ง!`,field_ready:`${ev.name??''} พร้อมให้ท้าทายอีกครั้ง`,gather_cancel:QUEST_UI_TEXT.gatherCancel,goblin_seen:QUEST_UI_TEXT.goblinSeen,
+  goblin_escaped:QUEST_UI_TEXT.goblinEscaped,escort_start:QUEST_UI_TEXT.escortStart,
+  escort_failed:QUEST_UI_TEXT.escortFailed,escort_won:QUEST_UI_TEXT.escortWon,field_failed:QUEST_UI_TEXT.eventFailed};
+ if(notices[ev.type]){toast(notices[ev.type]);return true;}
+ switch(ev.type){
+ case 'quest_complete':
+  saveRun();showQuestBanner(ev.title,ev.gold?`ภารกิจสำเร็จ · +${ev.gold.toLocaleString()} ทอง`:'ภารกิจสำเร็จ',ev.gold,run.p);
+  if(ev.ending){storyLines={title:MAIN_QUEST_TITLE,lines:ev.ending};openPanel('guardDialogue');}
+  return true;
+ case 'quest_ready':{
+  const name=TOWN_NPCS.find(n=>n.id===ev.npc)?.name??Object.values(CAMP_KEEPERS).find(n=>n.id===ev.npc)?.name??'ผู้มอบภารกิจ';
+  saveRun();toast(`${ev.title} · กลับไปส่งภารกิจกับ${name}`);return true;
+ }
+ case 'field_announce':toast(`${ev.name} · ${FIELD_TEXT.instructions[FIELD_CONTENT[run.outdoorRegion].kind]}`);return true;
+ case 'field_won':
+  saveRun();openFieldChest(run.p);showQuestBanner(ev.name,`คว้าชัย! · +${ev.gold.toLocaleString()} ทอง`,ev.gold,run.p);sfx('questClear');return true;
+ case 'named_elite_seen':toast(`⚠ ${ev.name} ปรากฏที่${ev.region}`);return true;
+ case 'named_elite_down':rareImpact();saveRun();toast(`โค่น${ev.name}แล้ว · วัตถุดิบชั้นดี!`);return true;
+ case 'goblin_caught':saveRun();showQuestBanner('จับก็อบลินได้!',`คืนถุงทอง · +${ev.gold.toLocaleString()} ทอง`,ev.gold,run.p);sfx('questClear');return true;
+ case 'gather_won':saveRun();toast(`เก็บ${ev.name} ×${ev.amount}`);return true;
+ default:return false;
+ }
+}
+function showDiscovery(mark,lines){
+ storyLines={name:mark.name,title:`ค้นพบ · +${mark.gold} ทอง · ยา ${mark.potions} ขวด`,lines};
+ openPanel('guardDialogue');
+}
 function exploreField(){
-  if(run.nearFieldMark()?.id==='camp-supply'){shopTab='potion';openShop();return;}
+  const mark=run.nearFieldMark();
+  if(mark?.kind==='keeper'){questNpcTalk({id:mark.npc});return;}
+  if(mark?.kind==='board'){openJournal('daily','board');return;}
+  if(mark?.id==='camp-supply'){shopTab='potion';openShop();return;}
   const result=run.interactField();
   if(!result)return;
   flushCues();saveRun();
+  if(result.id==='field-activity'){
+   const {mark}=result;
+   if(mark.kind==='discovery')showDiscovery(mark,[mark.lore]);
+   if(mark.kind==='campfire')toast('พักที่กองไฟ · ฟื้นพลังชีวิตเต็มแล้ว');
+   return;
+  }
   if(result.id==='meadow-discovered'){
    const {mark}=result;
-   toast(`ค้นพบ${mark.name} · ได้ ${mark.gold} ทองและยา ${mark.potions} ขวด`);
+   showDiscovery(mark,[FIELD_TEXT.meadowLore[mark.id]]);
    return;
   }
   const {count,level}=result;
@@ -759,7 +861,7 @@ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now(),mouse:e.poi
  if((p?.mouse||tap)&&run.state==='playing'){const r=canvas.getBoundingClientRect();walkTo(e.clientX-r.left,e.clientY-r.top);}});canvas.addEventListener('pointercancel',clearInput);
 // ---- Skills and world map panels; the field waits while they are open.
 function openPanel(name){if(!started||run.state!=='playing')return;run.state=name;uiState='';beep('open');}
-function closePanel(){if(!['skills','pets','party','ranking','goldPacks','topup','guardDialogue','questLog','regionMap'].includes(run.state))return;run.state=run.state==='questLog'?questLogReturn:'playing';uiState='';}
+function closePanel(){npcService=null;if(!['skills','pets','party','ranking','goldPacks','topup','guardDialogue','questLog','regionMap'].includes(run.state))return;run.state=run.state==='questLog'?questLogReturn:'playing';uiState='';}
 let skillPick=null;
 // Bottom skill bar: one tile per slotted skill with a cooldown sweep, seconds left and a flash on cast.
 let skillHudKey='';
@@ -878,8 +980,9 @@ function renderRegionMap(){
    saveRun();flushCues();toast(`เข้าสู่ด่าน ${stageName()}`);
  });
 }
-function ui(){if(!started)return;townUI.update();const hudNow=performance.now();if(run.state===uiState&&hudNow-lastHudAt<100)return;lastHudAt=hudNow;drawMinimap($('minimap'),run);$('time').textContent=`${String(Math.floor(run.t/60)).padStart(2,'0')}:${String(Math.floor(run.t%60)).padStart(2,'0')}`;$('level').textContent=`Lv.${run.level}`;hudExtras();$('heroLabel').textContent=run.name;syncMagnet();syncDodge();syncPetBtn();syncRaid();$('classLabel').textContent=CLASSES.find(c=>c.id===run.job)?.name||'ฝึกหัด';$('hp').style.width=`${run.p.hp/run.maxHp*100}%`;$('kills').textContent=run.kills;$('gold').textContent=run.gold.toLocaleString();$('potionCount').textContent=run.supplies.potion;$('potionBtn').disabled=!run.supplies.potion||run.potionClock>0;$('buffs').innerHTML=[run.buffs.xp>0?`${ico('scroll')} EXP×2 ${buffLeft(run.buffs.xp)}`:'',run.buffs.gold>0?`${ico('clover')} เงิน×2 ${buffLeft(run.buffs.gold)}`:''].filter(Boolean).join(' · ');$('exp').style.width=`${Math.min(100,run.xp/run.need*100)}%`;$('xpText').textContent=`${Math.floor(run.xp/run.need*100)}%`;$('next').textContent=run.skillPoints?`✨ มีแต้มสกิล ${run.skillPoints} แต้ม · กด K เพื่ออัปสกิล`:'';skillHud();$('skillBtn').dataset.points=run.skillPoints||'';$('worldName').textContent=run.mode==='meadow'?(outdoorRegion(run.outdoorRegion).camp?outdoorRegion(run.outdoorRegion).levels:`ระดับแนะนำ ${outdoorRegion(run.outdoorRegion).levels}`):WORLD_NAMES[stageInfo(run.stage).world-1];$('objective').textContent=objectiveText();const quest=QUEST_STEPS[run.questStep];$('mainQuestHud').textContent=quest?`${MAIN_QUEST_TITLE} · ${quest.text}`:'';$('stageLabel').textContent=run.mode==='meadow'?outdoorRegion(run.outdoorRegion).name:`ด่าน ${stageName()}`;$('weapon').textContent=weaponHud();const boss=run.enemies.find(e=>e.guardian&&e.hp>0);$('bossbar').hidden=!boss;if(boss){$('bossHp').style.width=`${boss.hp/boss.max*100}%`;$('bossName').textContent=`${boss.bossName??(boss.type==='boss'&&!boss.mini?themeFor(boss.stage).bossName:boss.mini?'ผู้พิทักษ์ย่อย':'อัศวินผู้พิทักษ์')} · ด่าน ${stageName()}`;}
-while(seen<run.events.length){const ev=run.events[seen++];if(awayFrom)continue;if(ev.type==='outdoor_boss_won'){lastOutdoorGate=null;saveRun();toast(`โค่น${ev.name}แล้ว${ev.region==='crown'?' · ผ่านด่านสุดท้าย':' · ประตูเปิดแล้ว'} · ${ev.stored?'ได้รับ':'ขายอัตโนมัติ'} ${ev.reward}`);}else if(ev.type==='magnet_charges'){toast(`ได้ตัวดูดเพิ่ม +${ev.added} ครั้ง (มี ${ev.total}) · ใช้ไม่หมดทบไปด่านต่อไป`);}else if(ev.type==='perfect_dodge')toast('หลบพอดี! · ดาเมจสวน +35%');if(ev.type==='guardian_exposed')toast('ผู้พิทักษ์เสียหลัก · สวนได้!');if(ev.type==='valley_guard_won'){saveRun();toast('ปราบผู้เฝ้าครบแล้ว · กลับไปเปิดหอพลัง');}if(ev.type==='valley_amber_won'){saveRun();toast(`ปราบโกเลมอำพัน · ได้ ${ev.xp.toLocaleString()} EXP และยา 10 ขวด`);}if(ev.type==='forest_guardian_won'){saveRun();toast('ปราบผู้เฝ้าวิหารสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='field_rune_won'){saveRun();toast('ปราบผู้เฝ้ารูนสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='rift_open'){toast(`รอยแยกคริสตัลเปิด · ${RIFT_RULES[ev.rule]}`);beep('portal');}if(ev.type==='rift_wave'&&ev.wave===4)toast('มินิบอสปรากฏ!');if(ev.type==='rift_end'){if(ev.result==='won')saveRun();else toast(ev.result==='time'?'หมดเวลา · กลับมาฟาร์มต่อ':ev.result==='fell'?'พ่ายในรอยแยก · กลับมาฟาร์มต่อ':'กลับมาฟาร์มต่อ');}if(ev.type==='boss_rage'){toast('บอสเลือดครึ่ง! เรียกองครักษ์ และโจมตีถี่ขึ้น');}else if(ev.type==='boss_berserk'){toast('บอสคลั่งเต็มที่! ดาเมจที่รับ ×2 • ถ้าไม่ไหวให้กลับไปฟาร์มเพิ่มพลัง');}else if(ev.type==='crystal_burst'){toast('คริสตัลปรากฏ! เดินเข้าใกล้เพื่อรับพลัง');beep('loot');}if(ev.type==='evolution_unlocked'){toast('EVOLUTION! พลังเปลี่ยนร่างแล้ว');beep('portal');}if(ev.type==='elite_start')toast('ศัตรูพิเศษปรากฏ!');if(ev.type==='boss_start')toast(ev.kind==='boss'?`บอสโลก ${themeFor(ev.stage).bossName} ปรากฏ! ล้มให้ได้ใน ${BERSERK_AT} วิ ก่อนมันคลั่ง`:ev.kind==='mini'?'บอสย่อยปรากฏ! หลบวงเตือนสีแดง':'ผู้พิทักษ์ด่านปรากฏ!');if(ev.type==='level_up'&&run.job!=='novice')toast(`เลเวล ${ev.level}! ได้แต้มสกิล (กด K)`);if(ev.type==='hard_unlocked')toast(`ผ่านครบ ${LAST_STAGE} ด่าน! ปลดล็อกโหมดยาก`);if(ev.type==='stage_start')toast(`ด่าน ${stageName()} เริ่ม!`);if(ev.type==='weapon_up'){toast(`สวมอาวุธใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='armor_up'){toast(`สวมของใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='loot_pickup'&&!run.events.slice(seen).some(x=>x.type==='weapon_up'||x.type==='armor_up')){toast(`ได้ ${ev.name} · ${TIERS[ev.tier].label}${run.level<REQ_LEVEL[ev.tier]?` (ใส่ได้ Lv.${REQ_LEVEL[ev.tier]})`:''}`);}if(ev.type==='enhanced'||ev.type==='enhance_failed'||ev.type==='item_sold'||ev.type==='gear_changed'||ev.type==='bought'||ev.type==='potion')continue;if(ev.type==='gold_gem'){toast(`✦ คริสตัล EXP ทองคำ! +${ev.value} EXP`);}if(ev.type==='auto_sold'){toast(`กระเป๋าเต็ม • ขาย ${ev.name} อัตโนมัติ`);}if(ev.type==='stage_failed'){clearInput();walkGoal=null;saveRun();toast(ev.meadow?'พ่ายในทุ่งหญ้า · กลับมาที่ลานนาแล้ว':`พ่ายในด่าน ${stageInfo(ev.stage).label} · กลับมาที่เมืองแล้ว`);}if(ev.type==='stage_clear'){toast(`ผ่านด่าน ${ev.label}! ${'★'.repeat(ev.stars)}${'☆'.repeat(3-ev.stars)}${ev.first?' • โบนัสผ่านครั้งแรก':''}`);}}
+function ui(){if(!started)return;townUI.update();const hudNow=performance.now();if(run.state===uiState&&hudNow-lastHudAt<100)return;lastHudAt=hudNow;drawMinimap($('minimap'),run);$('time').textContent=`${String(Math.floor(run.t/60)).padStart(2,'0')}:${String(Math.floor(run.t%60)).padStart(2,'0')}`;$('level').textContent=`Lv.${run.level}`;hudExtras();$('heroLabel').textContent=run.name;syncMagnet();syncDodge();syncPetBtn();syncRaid();$('classLabel').textContent=CLASSES.find(c=>c.id===run.job)?.name||'ฝึกหัด';$('hp').style.width=`${run.p.hp/run.maxHp*100}%`;$('kills').textContent=run.kills;$('gold').textContent=run.gold.toLocaleString();$('potionCount').textContent=run.supplies.potion+(run.supplies.strong??0);$('potionBtn').disabled=!(run.supplies.potion+(run.supplies.strong??0))||run.potionClock>0;$('buffs').innerHTML=[run.buffs.xp>0?`${ico('scroll')} EXP×2 ${buffLeft(run.buffs.xp)}`:'',run.buffs.gold>0?`${ico('clover')} เงิน×2 ${buffLeft(run.buffs.gold)}`:''].filter(Boolean).join(' · ');$('exp').style.width=`${Math.min(100,run.xp/run.need*100)}%`;$('xpText').textContent=`${Math.floor(run.xp/run.need*100)}%`;$('next').textContent=run.skillPoints?`✨ มีแต้มสกิล ${run.skillPoints} แต้ม · กด K เพื่ออัปสกิล`:'';skillHud();$('skillBtn').dataset.points=run.skillPoints||'';$('worldName').textContent=run.mode==='meadow'?(outdoorRegion(run.outdoorRegion).camp?outdoorRegion(run.outdoorRegion).levels:`ระดับแนะนำ ${outdoorRegion(run.outdoorRegion).levels}`):WORLD_NAMES[stageInfo(run.stage).world-1];$('objective').textContent=objectiveText();const tracker=trackerText(run);if($('mainQuestHud').textContent!==tracker)$('mainQuestHud').textContent=tracker;
+ $('mainQuestHud').hidden=!tracker;updateFieldHud(run);$('stageLabel').textContent=run.mode==='meadow'?outdoorRegion(run.outdoorRegion).name:`ด่าน ${stageName()}`;$('weapon').textContent=weaponHud();const boss=run.enemies.find(e=>e.guardian&&e.hp>0);$('bossbar').hidden=!boss;if(boss){$('bossHp').style.width=`${boss.hp/boss.max*100}%`;$('bossName').textContent=`${boss.bossName??(boss.type==='boss'&&!boss.mini?themeFor(boss.stage).bossName:boss.mini?'ผู้พิทักษ์ย่อย':'อัศวินผู้พิทักษ์')} · ด่าน ${stageName()}`;}
+while(seen<run.events.length){const ev=run.events[seen++];if(awayFrom)continue;if(handleQuestEvent(ev))continue;if(ev.type==='outdoor_boss_won'){lastOutdoorGate=null;saveRun();toast(`โค่น${ev.name}แล้ว${ev.region==='crown'?' · ผ่านด่านสุดท้าย':' · ประตูเปิดแล้ว'} · ${ev.stored?'ได้รับ':'ขายอัตโนมัติ'} ${ev.reward}`);}else if(ev.type==='magnet_charges'){toast(`ได้ตัวดูดเพิ่ม +${ev.added} ครั้ง (มี ${ev.total}) · ใช้ไม่หมดทบไปด่านต่อไป`);}else if(ev.type==='perfect_dodge')toast('หลบพอดี! · ดาเมจสวน +35%');if(ev.type==='guardian_exposed')toast('ผู้พิทักษ์เสียหลัก · สวนได้!');if(ev.type==='valley_guard_won'){saveRun();toast('ปราบผู้เฝ้าครบแล้ว · กลับไปเปิดหอพลัง');}if(ev.type==='valley_amber_won'){saveRun();toast(`ปราบโกเลมอำพัน · ได้ ${ev.xp.toLocaleString()} EXP และยา 10 ขวด`);}if(ev.type==='forest_guardian_won'){saveRun();toast('ปราบผู้เฝ้าวิหารสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='field_rune_won'){saveRun();toast('ปราบผู้เฝ้ารูนสำเร็จ · ได้หินนำโชค 1 ก้อน');}if(ev.type==='rift_open'){toast(`รอยแยกคริสตัลเปิด · ${RIFT_RULES[ev.rule]}`);beep('portal');}if(ev.type==='rift_wave'&&ev.wave===4)toast('มินิบอสปรากฏ!');if(ev.type==='rift_end'){if(ev.result==='won')saveRun();else toast(ev.result==='time'?'หมดเวลา · กลับมาฟาร์มต่อ':ev.result==='fell'?'พ่ายในรอยแยก · กลับมาฟาร์มต่อ':'กลับมาฟาร์มต่อ');}if(ev.type==='boss_rage'){toast('บอสเลือดครึ่ง! เรียกองครักษ์ และโจมตีถี่ขึ้น');}else if(ev.type==='boss_berserk'){toast('บอสคลั่งเต็มที่! ดาเมจที่รับ ×2 • ถ้าไม่ไหวให้กลับไปฟาร์มเพิ่มพลัง');}else if(ev.type==='crystal_burst'){toast('คริสตัลปรากฏ! เดินเข้าใกล้เพื่อรับพลัง');beep('loot');}if(ev.type==='evolution_unlocked'){toast('EVOLUTION! พลังเปลี่ยนร่างแล้ว');beep('portal');}if(ev.type==='elite_start')toast('ศัตรูพิเศษปรากฏ!');if(ev.type==='boss_start')toast(ev.kind==='boss'?`บอสโลก ${themeFor(ev.stage).bossName} ปรากฏ! ล้มให้ได้ใน ${BERSERK_AT} วิ ก่อนมันคลั่ง`:ev.kind==='mini'?'บอสย่อยปรากฏ! หลบวงเตือนสีแดง':'ผู้พิทักษ์ด่านปรากฏ!');if(ev.type==='level_up'&&run.job!=='novice')toast(`เลเวล ${ev.level}! ได้แต้มสกิล (กด K)`);if(ev.type==='hard_unlocked')toast(`ผ่านครบ ${LAST_STAGE} ด่าน! ปลดล็อกโหมดยาก`);if(ev.type==='stage_start')toast(`ด่าน ${stageName()} เริ่ม!`);if(ev.type==='weapon_up'){toast(`สวมอาวุธใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='armor_up'){toast(`สวมของใหม่! ${ev.name} · ${TIERS[ev.tier].label}`);}if(ev.type==='loot_pickup'&&!run.events.slice(seen).some(x=>x.type==='weapon_up'||x.type==='armor_up')){toast(`ได้ ${ev.name} · ${TIERS[ev.tier].label}${run.level<REQ_LEVEL[ev.tier]?` (ใส่ได้ Lv.${REQ_LEVEL[ev.tier]})`:''}`);}if(ev.type==='enhanced'||ev.type==='enhance_failed'||ev.type==='item_sold'||ev.type==='gear_changed'||ev.type==='bought'||ev.type==='potion')continue;if(ev.type==='gold_gem'){toast(`✦ คริสตัล EXP ทองคำ! +${ev.value} EXP`);}if(ev.type==='auto_sold'){toast(`กระเป๋าเต็ม • ขาย ${ev.name} อัตโนมัติ`);}if(ev.type==='stage_failed'){clearInput();walkGoal=null;saveRun();toast(ev.meadow?'พ่ายในทุ่งหญ้า · กลับมาที่ลานนาแล้ว':`พ่ายในด่าน ${stageInfo(ev.stage).label} · กลับมาที่เมืองแล้ว`);}if(ev.type==='stage_clear'){toast(`ผ่านด่าน ${ev.label}! ${'★'.repeat(ev.stars)}${'☆'.repeat(3-ev.stars)}${ev.first?' • โบนัสผ่านครั้งแรก':''}`);}}
 if(run.state===uiState)return;uiState=run.state;const overlay=$('overlay');setScreen(run.state);overlay.hidden=run.state==='playing';if(run.state==='awakening'){clearInput();renderAwakening();return;}if(run.state==='inventory'){clearInput();renderBag();return;}if(run.state==='shop'){clearInput();renderShop();return;}
 if(run.state==='market'){
  clearInput();marketPanel?.cleanup();
@@ -887,7 +990,7 @@ if(run.state==='market'){
  onClose:()=>{marketPanel=null;run.state='playing';uiState='';}});
  return;
 }if(run.state==='skills'){clearInput();renderSkills();return;}if(run.state==='regionMap'){clearInput();renderRegionMap();return;}if(run.state==='guardDialogue'){renderGuardDialogue();return;}if(run.state==='questLog'){renderQuestLog();return;}if(run.state==='pets'){clearInput();renderPets();return;}if(run.state==='topup'){clearInput();renderTopupInGame();return;}if(run.state==='goldPacks'){clearInput();openGoldPacks({root:overlay,getRun:()=>run,getCharacter:()=>characterStore.active,save:saveRun,onClose:closePanel,onTopup:showTopup});return;}if(run.state==='party'){clearInput();renderParty();return;}if(run.state==='ranking'){clearInput();renderRanking();return;}if(run.state==='riftResult'){clearInput();renderRiftResult();return;}if(run.state==='raidResult'){clearInput();renderRaidResult();return;}
-if(run.state==='paused'){overlay.innerHTML='<div class="panel"><h2>พักการผจญภัย</h2><button class="primary" id="resume">กลับเข้าสนาม ↗</button><button class="secondary" id="questLogPause">บันทึกภารกิจ</button><button class="secondary" id="editLookPause">✎ แต่งหน้าตา</button><button class="secondary" id="switchCharacter">เลือกตัวละครอื่น</button><button class="secondary" id="contactDev">✉ ติดต่อทีมพัฒนา</button></div>';$('resume').onclick=pause;$('questLogPause').onclick=()=>{questLogReturn='paused';run.state='questLog';uiState='';};$('editLookPause').onclick=renderLookInGame;$('switchCharacter').onclick=showCharacterLobby;$('contactDev').onclick=contactDev;$('resume').focus();}
+if(run.state==='paused'){overlay.innerHTML='<div class="panel"><h2>พักการผจญภัย</h2><button class="primary" id="resume">กลับเข้าสนาม ↗</button><button class="secondary" id="questLogPause">บันทึกภารกิจ</button><button class="secondary" id="editLookPause">✎ แต่งหน้าตา</button><button class="secondary" id="switchCharacter">เลือกตัวละครอื่น</button><button class="secondary" id="contactDev">✉ ติดต่อทีมพัฒนา</button></div>';$('resume').onclick=pause;$('questLogPause').onclick=()=>openJournal('main',null,'paused');$('editLookPause').onclick=renderLookInGame;$('switchCharacter').onclick=showCharacterLobby;$('contactDev').onclick=contactDev;$('resume').focus();}
 if(run.state==='ended'){if(!saved){saved=true;try{characterStore.removeItem(SAVE_KEY);characterStore.setItem('tilmo-stash',JSON.stringify(run.stash()));}catch{}history.push({at:new Date().toISOString(),reason:run.result,kills:run.kills,level:run.level,stage:run.stage,weaponTier:run.weaponTier,job:run.job,events:run.events});history=history.slice(-20);try{characterStore.setItem('tilmo-runs',JSON.stringify(history));}catch{}}const cleared=run.bossesDefeated;overlay.innerHTML=`<div class="panel intro"><div class="eyebrow">${cleared?`${cleared} GUARDIAN${cleared>1?'S':''} DOWN`:'ANOTHER BUILD. ANOTHER CHANCE.'}</div><h2>${cleared?`ไปได้ถึงด่าน ${run.stage}!`:'การผจญภัยยังไม่จบ'}</h2><p>${run.result==='boss'?'ผู้พิทักษ์โจมตีคุณล้ม ลองหลบวงเตือนสีแดง':'ฝูงศัตรูล้อมคุณได้ ลองเก็บระยะและอัปเกรดอาวุธ'}<br>ด่าน ${run.stage} · Lv.${run.level} · กำจัด ${run.kills} ตัว · ${Math.floor(run.t/60)}:${String(Math.floor(run.t%60)).padStart(2,'0')}</p><p style="font-size:12px">${run.job==='novice'?'ดาบฝึกหัด':`${weaponName(run.job,run.weaponTier)} · ${TIERS[run.weaponTier].label}`}<br>${SKILLS.filter(s=>run.skills[s.id]).map(s=>`${s.name} ${run.skills[s.id]}`).join(' · ')||'ยังไม่มีสกิล'}</p><button class="primary" id="again">ลอง Build ใหม่ ↗</button><button class="secondary" id="switchCharacter">เลือกตัวละครอื่น</button><button class="secondary" id="export">ดาวน์โหลดผลทดสอบ</button><small>สถิติ ${history.length} รอบเก็บเฉพาะเครื่องนี้</small></div>`;$('again').onclick=start;$('switchCharacter').onclick=showCharacterLobby;$('again').focus();$('export').onclick=()=>{const blob=new Blob([JSON.stringify(history,null,2)],{type:'application/json'}),a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download='tilmo-playtest.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};}}
 function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
 function line(x,y,tx,ty,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();}
@@ -899,18 +1002,28 @@ ellipse(g.x,g.y+5*k,9*k,4*k,shade);
 if(g.gold||g.value>=8){ctx.save();ctx.globalAlpha=.35+.2*Math.sin(t*6+g.x);ellipse(g.x,y,w*2.2,h*1.6,g.gold?'#ffe680':'#d9b8ff');ctx.restore();}
 poly([[g.x,y-h],[g.x+w,y],[g.x,y+h*.9],[g.x-w,y]],fill,rim);poly([[g.x,y-h],[g.x+w*.45,y-h*.1],[g.x,y+h*.2]],'#ffffff88');
 if(g.gold){for(let i=0;i<3;i++){const a=t*3+i*2.1,r=w*2;ctx.save();ctx.globalAlpha=.6+.4*Math.sin(t*8+i);ellipse(g.x+Math.cos(a)*r,y+Math.sin(a)*r*.6,2.2,2.2,'#fffbe0');ctx.restore();}}}
-function drawOutdoorLandmarks(){
+const landmarkSigns=new Map();
+function drawOutdoorLandmarks({left,right,top,bottom}){
  ctx.save();
  const sign=(x,y,name,detail)=>{
-  ctx.font='bold 18px "Chakra Petch",sans-serif';
-  const nameWidth=ctx.measureText(name).width;
-  ctx.font='14px "Noto Sans Thai",sans-serif';
-  const width=Math.max(150,nameWidth+32,ctx.measureText(detail).width+24);
-  ctx.fillStyle='#1c2c4a33';ctx.beginPath();ctx.ellipse(x,y+4,width*.45,8,0,0,Math.PI*2);ctx.fill();
-  ctx.beginPath();ctx.roundRect(x-width/2,y-42,width,42,9);
-  ctx.fillStyle='#36281dee';ctx.fill();ctx.strokeStyle='#f1cb7a';ctx.lineWidth=2;ctx.stroke();
-  ctx.fillStyle='#fff4cf';ctx.textAlign='center';ctx.font='bold 18px "Chakra Petch",sans-serif';ctx.fillText(name,x,y-24);
-  ctx.font='14px "Noto Sans Thai",sans-serif';ctx.fillText(detail,x,y-8);
+  if(x<left-175||x>right+175||y<top-70||y>bottom+70)return;
+  const key=`${name}|${detail}`;
+  let art=landmarkSigns.get(key);
+  if(!art){
+   ctx.font='bold 18px "Chakra Petch",sans-serif';
+   const nameWidth=ctx.measureText(name).width;
+   ctx.font='14px "Noto Sans Thai",sans-serif';
+   const width=Math.ceil(Math.max(150,nameWidth+32,ctx.measureText(detail).width+24));
+   art=sprite(width+6,57,(width+6)/2,45,c=>{
+    c.fillStyle='#1c2c4a33';c.beginPath();c.ellipse(0,4,width*.45,8,0,0,Math.PI*2);c.fill();
+    c.beginPath();c.roundRect(-width/2,-42,width,42,9);
+    c.fillStyle='#36281dee';c.fill();c.strokeStyle='#f1cb7a';c.lineWidth=2;c.stroke();
+    c.fillStyle='#fff4cf';c.textAlign='center';c.font='bold 18px "Chakra Petch",sans-serif';c.fillText(name,0,-24);
+    c.font='14px "Noto Sans Thai",sans-serif';c.fillText(detail,0,-8);
+   });
+   landmarkSigns.set(key,art);
+  }
+  art.draw(ctx,x,y);
  };
  for(const mark of outdoorRegion(run.outdoorRegion).habitats)sign(mark.x,mark.y+112,mark.name,`ระดับ ${mark.levels}${mark.drop?` · ${itemName(mark.drop)} ${+(mark.drop.chance*100).toFixed(1)}%`: ''}`);
  if(run.outdoorRegion==='valley'){
@@ -924,7 +1037,7 @@ function drawOutdoorLandmarks(){
  if(run.outdoorRegion==='meadow')for(const mark of MEADOW_DISCOVERIES)sign(mark.x,mark.y+58,mark.name,run.fieldClaims[mark.id]?'สำรวจแล้ว':'เข้าใกล้แล้วกด F');
  const bossMark=run.outdoorBossMarker();
  if(bossMark){
-  const labels={ready:'เข้าใกล้แล้วกด F เพื่อท้าบอส',fighting:'บอสออกมาแล้ว',defeated:'ปราบแล้ว · รับรางวัลครั้งแรกแล้ว',towers:'เปิดหอพลังครบ 4 เสาก่อน'};
+  const labels={ready:'เข้าใกล้แล้วกด F เพื่อท้าบอส',fighting:'บอสออกมาแล้ว',defeated:'ปราบแล้ว',replay:'ภารกิจรายวัน · กด F ท้าอีกครั้ง',towers:'เปิดหอพลังครบ 4 เสาก่อน'};
   sign(bossMark.x,bossMark.y+25,`บอส · ${bossMark.name}`,labels[bossMark.status]);
   const bob=Math.sin(run.t*3)*4,y=bossMark.y-39+bob;
   poly([[bossMark.x,y-8],[bossMark.x+7,y],[bossMark.x,y+8],[bossMark.x-7,y]],bossMark.status==='defeated'?'#91bc9d':'#ff8580','#fff2d7');
@@ -946,6 +1059,14 @@ function tree(x,y,s=1){ctx.save();ctx.translate(x,y);ctx.scale(s,s);ellipse(5,10
 function hero(x,y){ctx.save();if(run.mode==='meadow'){ctx.translate(x,y);ctx.scale(.83,.83);ctx.translate(-x,-y);}drawHero(ctx,x,y,{time:run.t,moving:run.moving,direction:run.direction,distance:run.motionDistance,job:run.job,appearance:run.appearance,look:run.look,inv:run.p.inv,facing:run.facing,attacking:run.swing>0,swing:run.swing,tier:run.weaponTier,plus:run.weaponPlus,pose:run.pose,armor:run.armorLook??-1,helmet:run.helmetLook});ctx.restore();}
 const MOD_COLORS={swift:'#7ff0ff',shield:'#ffd25a',burst:'#ff5a4a',giant:'#c48aff'};
 function monster(e){
+ if(e.namedElite||e.goldGoblin||e.fieldTarget){
+  const color=e.namedElite?'#d39aff':'#ffdb78';
+  glow(ctx,e.x,e.y-12,49,`${color}66`);
+  ctx.save();ctx.fillStyle=color;ctx.strokeStyle='#241925';ctx.lineWidth=4;ctx.textAlign='center';ctx.font='bold 15px "Noto Sans Thai",sans-serif';
+  const label=e.bossName??e.fieldTarget??'ก็อบลินขโมยทอง';
+  ctx.strokeText(label,e.x,e.y-65);ctx.fillText(label,e.x,e.y-65);ctx.restore();
+ }
+
  if(e.forestGuardian){
   ctx.save();ctx.strokeStyle='#d7a7f0';ctx.lineWidth=3;ctx.beginPath();
   ctx.ellipse(e.x,e.y,e.r*1.55,e.r*.66,0,0,Math.PI*2);ctx.stroke();
@@ -957,12 +1078,16 @@ function monster(e){
   if(e.guardian&&e.type==='elite'){ctx.save();ctx.translate(e.x,e.y-e.r*2.6);ctx.fillStyle='#ffd25a';ctx.strokeStyle='#5a3a10';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-10,4);ctx.lineTo(-10,-4);ctx.lineTo(-5,0);ctx.lineTo(0,-7);ctx.lineTo(5,0);ctx.lineTo(10,-4);ctx.lineTo(10,4);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}}
 function monsterArt(e){if(drawForestMonster(ctx,e,run.t)||drawMeadowMonster(ctx,e,run.t)||drawValleyMonster(ctx,e,run.t))return;if(e.artStage||artStyle==='toon'||['bramble','emberbat','frostmite'].includes(e.type)){drawToonMonster(ctx,e,run.t,run.p);return;}if(drawMonster(ctx,e,run.t,run.p))return;if(drawSlime(ctx,e,run.t,run.p))return;const {x,y}=e;ctx.save();ctx.translate(x,y);const scale=e.type==='boss'?2.7:e.type==='elite'?1.8:1;ctx.scale(scale,scale);const bob=Math.sin(run.t*5+e.id)*2;ellipse(0,12,20,7,'#294b484a');ctx.translate(0,bob);if(e.type==='runner'){poly([[-22,-8],[-35,-20],[-25,4],[-12,5]],'#8c79ac','#4c456f');poly([[22,-8],[35,-20],[25,4],[12,5]],'#8c79ac','#4c456f');ellipse(0,-3,16,14,e.flash?'#fff5db':'#7771a8');poly([[-12,-12],[-14,-24],[-3,-14]],'#7771a8');poly([[12,-12],[14,-24],[3,-14]],'#7771a8');}else if(e.type==='archer'){ellipse(0,0,13,15,e.flash?'#fff5db':'#f1d5b0');ellipse(0,-12,24,13,'#cf6c64');ellipse(-10,-17,5,3,'#ffe4be');ellipse(10,-14,6,4,'#ffe4be');line(15,4,26,-9,'#9a7048',3);}else{ellipse(0,0,20,15,e.flash?'#fff8d6':e.type==='boss'?'#91b7c6':'#b7d97b');ellipse(-6,-8,8,3,'#eff9bc80');line(0,-14,2,-25,'#4f8146',3);ellipse(8,-24,8,4,'#80b95b');}ellipse(-7,-2,2.4,3,'#304a50');ellipse(7,-2,2.4,3,'#304a50');line(-3,6,3,6,'#765e5c',1.5);if(e.type==='boss')poly([[-15,-17],[-18,-31],[-6,-25],[0,-35],[7,-25],[19,-31],[15,-17]],'#ffd584','#886840');ctx.restore();if(e.hp<e.max){ctx.fillStyle='#294b46';ctx.fillRect(x-19,y-e.r-20,38,4);ctx.fillStyle='#f2b38a';ctx.fillRect(x-19,y-e.r-20,38*Math.max(0,e.hp/e.max),4);}}
 const lootIcons=new Map();function lootIcon(l){const key=`${l.kind}-${l.tier}-${l.job}`;if(!lootIcons.has(key)){const cv=document.createElement('canvas');cv.width=cv.height=64;drawItemIcon(cv.getContext('2d'),{kind:l.kind,tier:l.tier,job:l.job},64);lootIcons.set(key,cv);}return lootIcons.get(key);}
-function drawLoot(l){const t=TIERS[l.tier],bob=Math.sin(run.t*4+l.id)*4;ctx.save();ctx.translate(l.x,l.y);ellipse(0,6,16,6,'#12303060');glow(ctx,0,-16+bob,38,`${t.color}66`);ctx.translate(0,-16+bob);ctx.beginPath();ctx.roundRect(-17,-17,34,34,7);ctx.save();ctx.clip();ctx.drawImage(lootIcon(l),-17,-17,34,34);ctx.restore();ctx.strokeStyle=t.color;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();}
+function drawLoot(l){const t=TIERS[l.tier],bob=Math.sin(run.t*4+l.id)*4;ctx.save();ctx.translate(l.x,l.y);if(l.rareBeam){
+ const color=['#f8fbfc','#79f5a0','#7dd9ff','#c995ff','#ffda66'][Math.min(4,Math.ceil(l.tier/2))];
+ const beam=ctx.createLinearGradient(0,-94,0,-12);beam.addColorStop(0,`${color}00`);beam.addColorStop(1,`${color}ce`);
+ poly([[-8,-14],[-20,-94],[20,-94],[8,-14]],beam);
+ }ellipse(0,6,16,6,'#12303060');glow(ctx,0,-16+bob,38,`${t.color}66`);ctx.translate(0,-16+bob);ctx.beginPath();ctx.roundRect(-17,-17,34,34,7);ctx.save();ctx.clip();ctx.drawImage(lootIcon(l),-17,-17,34,34);ctx.restore();ctx.strokeStyle=t.color;ctx.lineWidth=2.5;ctx.stroke();ctx.restore();}
 function renderTown(){
  const v=townCamera(run.p,w,h);
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#274440';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,v.cy);ctx.scale(v.z,v.z);
  ctx.translate(-v.x,-v.y);
- drawSafeTown(ctx,run.townTime);drawWalkGoal();drawTownResidents(ctx,run.townTime,drawHero,party.townList(),run);ctx.restore();
+ drawSafeTown(ctx,run.townTime);drawWalkGoal();drawTownResidents(ctx,run.townTime,drawHero,party.townList(),run);drawQuestCelebration(ctx,run.p);ctx.restore();
 }
 function drawFieldMarks(){
   for(const mark of FIELD_MARKS){
@@ -1023,7 +1148,7 @@ function drawFieldPet(pet){
  }
  ctx.restore();
 }
-function render(){if(run.inTown){renderTown();return;}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#325a55';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2+35);const z=fieldZoom();ctx.scale(z,z);const camera=cameraPosition(run.p,w,h,z,35,run.fieldPolygon()===MEADOW_POLYGON?ARENA_HALF*MEADOW_SCALE:ARENA_HALF);ctx.translate(-camera.x,-camera.y);
+function render(){if(run.inTown){renderTown();return;}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#325a55';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2+35);shakeCamera(ctx,performance.now());const z=fieldZoom();ctx.scale(z,z);const camera=cameraPosition(run.p,w,h,z,35,run.fieldPolygon()===MEADOW_POLYGON?ARENA_HALF*MEADOW_SCALE:ARENA_HALF);ctx.translate(-camera.x,-camera.y);
 const left=camera.x-w/(2*z)-170,right=camera.x+w/(2*z)+170,top=camera.y-(h/2+35)/z-170,bottom=camera.y+(h/2-35)/z+170;
 ground({left,right,top,bottom});drawFieldMarks();drawWalkGoal();drawRiftMarks();
 for(const e of run.enemies)if(e.warn){const q=e.warn;ctx.globalAlpha=.35+Math.sin(run.t*20)*.13;if(q.kind==='dash'){line(q.ox,q.oy,q.x,q.y,'#ff594f',96);ctx.globalAlpha=1;line(q.ox,q.oy,q.x,q.y,'#ffe2ba',3);}else{const pts=q.kind==='meteor'?q.pts:[q],R=q.kind==='shot'||q.kind==='shot3'?30:q.r||95,col=q.kind==='nova'||q.kind==='summon'?'#b45aff':q.kind==='boom'?'#ff8a2a':'#e45f53',fill=1-Math.max(0,q.t)/1.25;
@@ -1094,7 +1219,24 @@ for(;actorIndex<companions.length;actorIndex++){
  actor.draw();
 }
 propsTo(Infinity);
-if(run.mode==='meadow')drawOutdoorLandmarks();
+if(run.mode==='meadow'){
+ drawOutdoorLandmarks({left,right,top,bottom});
+ const state=run.fieldActivity;
+ if(state?.event.phase==='active'&&FIELD_CONTENT[run.outdoorRegion].kind==='defend'){
+  const center=FIELD_POINTS[run.outdoorRegion].find(p=>p.kind==='event');
+  ctx.save();ctx.strokeStyle='#ffe0a199';ctx.lineWidth=3;ctx.beginPath();ctx.arc(center.x,center.y,EVENT_RADIUS,0,Math.PI*2);ctx.stroke();ctx.restore();
+ }
+ for(const mark of fieldMarks(run)){
+  if(mark.x<left-70||mark.x>right+70||mark.y<top-70||mark.y>bottom+70)continue;
+  drawFieldProp(ctx,mark,run.t);
+  if(mark.kind==='keeper'){
+   drawHero(ctx,mark.x,mark.y,{job:'knight',appearance:'a',tier:1,armor:1,time:run.t});
+   drawQuestBadge(ctx,{x:mark.x,y:mark.y-36},npcQuestBadge(run,mark.npc));
+  }
+ }
+ if(state?.escort)drawFieldProp(ctx,{...state.escort,kind:'escort'},run.t);
+}
+ drawQuestCelebration(ctx,run.p);
 {const rb=run.raid&&run.enemies.find(e=>e.raid);if(rb){const list=run.raid.raiders.filter(x=>x.x!==undefined).slice(0,30);list.forEach((x,i)=>{const px=x.x,py=x.y;drawHero(ctx,px,py,{job:x.job,appearance:x.appearance,look:x.look,tier:x.tier,plus:x.plus|0,armor:x.armor,helmet:x.helmet,time:run.t+i*.7,moving:x.moving,attacking:!!x.atk,facing:x.face,direction:x.direction||'se'});ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.lineWidth=3;ctx.strokeStyle='#10203a';const tag=`${x.name} Lv.${x.lv}`;ctx.strokeText(tag,px,py-120);ctx.fillStyle='#bff0ff';ctx.fillText(tag,px,py-120);});}}
 for(const m of party.list()){if(!allyHere(m))continue;const s=m.s,a=m.ally||{},sw=a.swing>0;drawHero(ctx,m.x,m.y,{job:s.job,appearance:s.app,look:s.look,tier:s.tier,plus:s.plus|0,armor:s.armor,helmet:s.helmet,time:run.t+m.id*.9,moving:s.mv,attacking:s.atk||sw,facing:sw?a.face:s.face,direction:s.dir});const label=`${s.name} Lv.${s.lv}`;ctx.font='bold 14px sans-serif';ctx.textAlign='center';ctx.lineWidth=3.5;ctx.strokeStyle='#0c2a18';ctx.strokeText(label,m.x,m.y-124);ctx.fillStyle='#8dffb0';ctx.fillText(label,m.x,m.y-124);ctx.fillStyle='#0c2a18';ctx.fillRect(m.x-24,m.y-118,48,6);ctx.fillStyle=s.hp>.35?'#5ce07a':'#ff5a5a';ctx.fillRect(m.x-23,m.y-117,46*s.hp,4);}
 for(const d of run.combatSkillActive('drone',autoPlay)?run.dronePositions():[])drawDrone(ctx,d,run.t,run.weaponTier);
@@ -1129,7 +1271,7 @@ function syncRaiders(){const R=run.raid,b=R&&run.enemies.find(e=>e.raid);if(!b)r
   R.raiders=party.raidList(run.raidJoined).filter(r=>!R.key||r.s.raidShared).map(r=>{const x=old.get(r.id)||{id:r.id},s=r.s,nx=b.x+r.x,ny=b.y+r.y;
     Object.assign(x,{name:s.name,job:s.job,appearance:s.app,look:s.look,lv:s.lv,tier:s.tier,plus:s.plus|0,armor:s.armor,helmet:s.helmet,dmg:s.dmg,moving:s.mv,atk:s.atk,face:s.face,direction:s.dir,x:nx,y:ny});return x;});}
 function partyStep(dt){pollRanking();if(run.state==='party'&&party.status==='online'&&Date.now()-party.whoAt>(party.online?10000:1200)&&document.activeElement?.id!=='pWho')party.who(party.whoQuery);if(party.status==='idle')party.open();if((socialClock-=dt)<=0){socialClock=.25;social.update();}party.tick(dt,()=>({...run.partyState(),away:!atScreen()}));syncSharedRaid();syncRaiders();const list=party.list();run.allies=list.filter(allyHere).map(m=>{m.ally||={id:m.id};Object.assign(m.ally,{x:m.x,y:m.y,job:m.s.job,tier:m.s.tier,hit:m.s.hit});m.ally.swing=Math.max(0,(m.ally.swing||0)-dt);return m.ally;});if((partyRefresh-=dt)<=0){partyRefresh=1;syncPartyBtn();const key=party.code+list.map(m=>[m.id,m.s.lv,m.s.stage,m.s.hard,m.s.raid,m.stale,allyHere(m)].join()).join('|')+run.stage;if(run.state==='party'&&party.code&&key!==partyKey){partyKey=key;renderParty();}}}
-function tick(now){const cpuBegin=frameMeter?performance.now():0;const activeFrame=started&&run.state==='playing';let drawn=false;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(document.hidden){frameMeter?.reset();return;}if(started){partyStep(dt);let ix=move.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),iy=move.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);townTalkStep();holdWalk();let manual=Math.hypot(ix,iy)>.1;if(manual){if(walkGoal&&!walkGoal.town)walkGoal=null;}else{const g=walkInput();if(g){ix=g.x;iy=g.y;manual=true;}}if(awayFrom&&!awaySince){drain(14);if(backlog>=STEP)toast(`กำลังเก็บผลฟาร์ม ${Math.round((1-backlog/Math.max(backlogTotal,1))*100)}%`);else finishAway();}else{run.reviveOnDefeat=autoPlay;if(!run.inTown&&autoPlay&&run.state==='playing'&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();run.update(dt,!run.inTown&&autoPlay&&!manual?run.autoInput():{x:ix,y:iy,attack:attackPending||keys.has('j')},autoPlay);attackPending=false;if(run.inTown&&run.state==='playing'&&atTownGate(run.p))crossCityGate();else if(run.mode==='meadow'&&!run.inTown&&run.state==='playing')travelOutdoor();}for(const cue of run.cues)sfx(cue.name,cue.arg);run.cues.length=0;ui();}music(openingOn()?null:!started||run.inTown?'town':run.state==='ended'?null:run.bossSpawned?'boss':'field');if(now>toastUntil&&$('toast').textContent)$('toast').textContent='';if((started&&run.state==='playing')||needsRender){render();drawn=true;needsRender=false;}frameMeter?.record(now,performance.now()-cpuBegin,activeFrame,drawn);}requestAnimationFrame(frame);
+function tick(now){const cpuBegin=frameMeter?performance.now():0;const activeFrame=started&&run.state==='playing';let drawn=false;const dt=Math.min(.05,(now-last)/1000||0);last=now;if(document.hidden){frameMeter?.reset();return;}if(started){partyStep(dt);let ix=move.x+(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0),iy=move.y+(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0);townTalkStep();holdWalk();let manual=Math.hypot(ix,iy)>.1;if(manual){if(walkGoal&&!walkGoal.town)walkGoal=null;}else{const g=walkInput();if(g){ix=g.x;iy=g.y;manual=true;}}if(awayFrom&&!awaySince){drain(14);if(backlog>=STEP)toast(`กำลังเก็บผลฟาร์ม ${Math.round((1-backlog/Math.max(backlogTotal,1))*100)}%`);else finishAway();}else{run.reviveOnDefeat=autoPlay;if(!run.inTown&&autoPlay&&run.state==='playing'&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();if(!hitStopped(now))run.update(dt,!run.inTown&&autoPlay&&!manual?run.autoInput():{x:ix,y:iy,attack:attackPending||keys.has('j')},autoPlay);attackPending=false;if(run.inTown&&run.state==='playing'&&atTownGate(run.p))crossCityGate();else if(run.mode==='meadow'&&!run.inTown&&run.state==='playing')travelOutdoor();}for(const cue of run.cues)sfx(cue.name,cue.arg);run.cues.length=0;ui();}music(openingOn()?null:!started||run.inTown?'town':run.state==='ended'?null:run.bossSpawned?'boss':'field');if(now>toastUntil&&$('toast').textContent)$('toast').textContent='';if((started&&run.state==='playing')||needsRender){render();drawn=true;needsRender=false;}frameMeter?.record(now,performance.now()-cpuBegin,activeFrame,drawn);}requestAnimationFrame(frame);
 
 function renderAwakening(preview=false){setScreen('awakening');const overlay=$('overlay');overlay.innerHTML=`<div class="panel awakening"><div class="eyebrow">${preview?'CLASS PREVIEW · UNLOCK AT LEVEL 10':'LEVEL 10 · YOUR STORY BEGINS'}</div><h2>${preview?'เส้นทางที่รอคุณอยู่':'ถึงเวลาเลือกเส้นทาง'}</h2><p class="awakening-note">รูปลักษณ์ไม่มีผลต่อพลัง • บันทึกไว้ในเครื่องนี้</p><div class="appearance-picker"><button data-look="a" aria-pressed="${appearanceDraft==='a'}">รูปลักษณ์ชาย</button><button data-look="b" aria-pressed="${appearanceDraft==='b'}">รูปลักษณ์หญิง</button></div>${preview?'':`<div class="hero-name"><input id="heroNameInput" maxlength="12" placeholder="ชื่อตัวละคร" aria-label="ชื่อตัวละคร" value="${nameDraft}"><button id="rollName" aria-label="สุ่มชื่อ" title="สุ่มชื่อ">🎲</button></div>`}<div class="cards">${CLASSES.map(c=>`<button class="card class-card" data-job="${c.id}"><canvas width="440" height="400" aria-label="ตัวอย่าง ${c.name}"></canvas><b>${c.name}</b><p>${c.desc}</p><small>${c.tag}</small></button>`).join('')}</div><small>${preview?'ตัวอย่างเท่านั้น • เข้าเล่นก่อน แล้วเลือกจริงที่ Lv.10':'เกมหยุดรอคุณอยู่ • เลือกแล้วอัปเกรดสกิลต่อได้ทันที'}</small>${preview?'<button id="backIntro" class="primary">กลับไปเริ่มผจญภัย ↗</button>':''}</div>`;if(!preview){if(!nameDraft){nameDraft=cleanHeroName(profile?.name)||randomHeroName();$('heroNameInput').value=nameDraft;}$('heroNameInput').oninput=e=>{nameDraft=cleanHeroName(e.target.value);};$('rollName').onclick=()=>{nameDraft=randomHeroName();$('heroNameInput').value=nameDraft;beep();};}overlay.querySelectorAll('[data-look]').forEach(b=>b.onclick=()=>{appearanceDraft=b.dataset.look;renderAwakening(preview);});overlay.querySelectorAll('[data-job]').forEach(b=>{const c=b.querySelector('canvas').getContext('2d');c.translate(220,384);c.scale(artStyle==='toon'?2.9:2.3,artStyle==='toon'?2.9:2.3);drawHero(c,0,0,{job:b.dataset.job,appearance:appearanceDraft,look:started?run.look:profile?.look});b.onclick=()=>{if(!preview&&run.awaken(b.dataset.job,appearanceDraft,nameDraft||randomHeroName())){profile={job:run.job,appearance:run.appearance,look:run.look,name:run.name};prewarmJob(run.job,run.appearance);try{characterStore.setItem('tilmo-profile',JSON.stringify(profile));}catch{}uiState='';toast('ปลุกพลังสำเร็จ! เปิดหน้าสกิล (K) เพื่อลงแต้มสกิลอาชีพ');}};});if(preview){$('backIntro').onclick=()=>{$('overlay').innerHTML=introMarkup;setScreen('intro');bindIntro();};}paginate(overlay.querySelector('.awakening .cards'),'classes');}
 

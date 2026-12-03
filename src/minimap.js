@@ -1,9 +1,12 @@
+import {trackedQuest,readyQuest} from './quest-engine.js';
+import {FIELD_POINTS} from './field-points.js';
+import {fieldMarks} from './field-events.js';
 import {MEADOW_DISCOVERIES} from './meadow.js';
 import {caravanPoint} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {FRONTIER_VENDOR} from './frontier.js';
 import {ARENA_POLYGON,MEADOW_POLYGON} from './arena.js';
-import {FOREST_LANDMARKS, outdoorGates, outdoorRegion} from './twilight.js';
+import {FOREST_LANDMARKS, FOREST_LANTERNS, outdoorGates, outdoorRegion} from './twilight.js';
 import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS} from './safe-town.js';
 
 function polygonBounds(polygon){
@@ -67,6 +70,31 @@ export function drawMinimap(canvas,run) {
         ctx.closePath();ctx.fill();
       }else dot(gate,4.2,'#ffd26f');
     }
+  }
+  const quest=trackedQuest(run.quests);
+  const goal=quest?.goals.find((g,i)=>run.quests.active[quest.id].goals[i]<(g.count??1));
+  let targets=[];
+  if(run.inTown){
+   const id=goal?.npc??(quest&&readyQuest(run.quests,quest)?quest.turnIn:null);
+   targets=TOWN_NPCS.filter(n=>n.id===id);
+  }else if(run.mode==='meadow'){
+   const marks=fieldMarks(run),region=run.outdoorRegion;
+   for(const mark of marks)if(mark.kind!=='discovery')dot(mark,2.2,mark.kind==='gather'?'#81e8b7':'#ffe086');
+   for(const enemy of run.enemies)if(enemy.hp>0&&(enemy.namedElite||enemy.goldGoblin||enemy.fieldEvent))dot(enemy,enemy.namedElite?4:3,enemy.namedElite?'#da92ff':enemy.goldGoblin?'#ffe062':'#ffc785');
+   if(['announce','active'].includes(run.fieldActivity?.event.phase))dot(FIELD_POINTS[region].find(m=>m.kind==='event'),5,'#ffbd60');
+   if(!goal&&quest&&readyQuest(run.quests,quest))targets=marks.filter(p=>p.npc===quest.turnIn);
+   else if(goal?.npc)targets=marks.filter(p=>p.npc===goal.npc);
+   else if(goal?.mark)targets=[...FIELD_POINTS[region],...MEADOW_DISCOVERIES,...FOREST_LANDMARKS,...FOREST_LANTERNS,...VALLEY_TOWERS,...VALLEY_TORCHES].filter(m=>m.id===goal.mark);
+   else if(goal?.node&&goal.region===region)targets=marks.filter(p=>p.node===goal.node);
+   else if(goal?.routeId)targets=marks.filter(p=>p.id===goal.routeId);
+   else if(goal?.event)targets=FIELD_POINTS[region].filter(p=>p.id===goal.event);
+   else if(goal?.type==='boss'&&goal.region===region)targets=[run.enemies.find(e=>e.outdoorBoss&&e.hp>0)??run.outdoorBossMarker()].filter(Boolean);
+   else if(goal?.region===region||goal?.from)targets=outdoorRegion(region).habitats.filter(h=>!goal.from&&!goal.habitat||h.id===(goal.from??goal.habitat)).slice(0,3);
+  }
+  for(const point of targets){
+   const px=x(point.x),py=y(point.y);
+   ctx.fillStyle='#ffe491';ctx.strokeStyle='#3e2923';ctx.lineWidth=1.5;
+   ctx.beginPath();ctx.moveTo(px,py-6);ctx.lineTo(px+5,py);ctx.lineTo(px,py+6);ctx.lineTo(px-5,py);ctx.closePath();ctx.fill();ctx.stroke();
   }
   dot(run.p,5,'#113338');dot(run.p,3.2,'#fff7bb');
 }
