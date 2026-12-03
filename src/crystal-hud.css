@@ -622,6 +622,35 @@
   .sanctuary-roster, .sanctuary-results ul { grid-template-columns: repeat(auto-fit,minmax(89px,1fr)); }
 }
 
+/* Combat controls occupy their own row above the skill grid. */
+#game .combat-actions {
+ display: flex;
+ justify-content: flex-end;
+ align-items: center;
+ gap: 8px;
+ pointer-events: auto;
+}
+#game .combat-actions #dodgeBtn,
+#game #manualAttack {
+ position: static;
+ width: auto;
+ min-width: 64px;
+ height: 40px;
+ padding: 0 10px;
+ border-radius: 10px;
+ font-family: inherit;
+ font-size: 13px;
+ font-weight: 700;
+}
+#game .combat-actions #dodgeBtn { grid-auto-flow: column; gap: 4px; align-items: center; }
+#game .combat-actions #dodgeBtn > b { font-size: 15px; }
+#game #manualAttack {
+ background: #42364e;
+ color: #ffe5a8;
+ border: 1px solid #c9a770;
+}
+#game #manualAttack[hidden], #game #skillSlots[hidden] { display: none; }
+
 /* Toasts and the movement hint sit on a dark pill so they stay readable
    over light worlds (ice, sky, candy, sakura) as well as dark ones. */
 #game #toast {

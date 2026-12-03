@@ -3,6 +3,10 @@
   "about": "Cutout (paper-doll) hero: separate part pictures placed on a bone skeleton and animated in code by public/cutout-rig.js. Every picture in a frame shares that frame's size and pivot, so a part can be redrawn (SVG or PNG) without touching offsets.",
   "res": 3,
   "frames": {
+    "headTall": {
+      "size": [112, 112],
+      "pivot": [56, 106]
+    },
     "head": {
       "size": [
         96,
@@ -203,6 +207,173 @@
     ]
   ],
   "arts": {
+    "frontier-neck": {
+      "file": "frontier-neck.svg",
+      "frame": "head",
+      "tint": "skin"
+    },
+    "frontier-ranger-shin": {
+      "file": "frontier-ranger-shin.svg",
+      "frame": "leg"
+    },
+    "frontier-ranger-glove": {
+      "file": "frontier-ranger-glove.svg",
+      "frame": "arm"
+    },
+    "frontier-sentinel-shin": {
+      "file": "frontier-sentinel-shin.svg",
+      "frame": "leg"
+    },
+    "frontier-sentinel-glove": {
+      "file": "frontier-sentinel-glove.svg",
+      "frame": "arm"
+    },
+    "frontier-moon-shin": {
+      "file": "frontier-moon-shin.svg",
+      "frame": "leg"
+    },
+    "frontier-moon-glove": {
+      "file": "frontier-moon-glove.svg",
+      "frame": "arm"
+    },
+    "frontier-bloom-shin": {
+      "file": "frontier-bloom-shin.svg",
+      "frame": "leg"
+    },
+    "frontier-bloom-glove": {
+      "file": "frontier-bloom-glove.svg",
+      "frame": "arm"
+    },
+    "frontier-bloom-embroidery-back": {
+      "file": "frontier-bloom-embroidery-back.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-bloom-embroidery": {
+      "file": "frontier-bloom-embroidery.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-moon-embroidery-back": {
+      "file": "frontier-moon-embroidery-back.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-moon-embroidery": {
+      "file": "frontier-moon-embroidery.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-sentinel-embroidery-back": {
+      "file": "frontier-sentinel-embroidery-back.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-sentinel-embroidery": {
+      "file": "frontier-sentinel-embroidery.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-ranger-embroidery-back": {
+      "file": "frontier-ranger-embroidery-back.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-ranger-embroidery": {
+      "file": "frontier-ranger-embroidery.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-sentinel-cape": {
+      "file": "frontier-sentinel-cape.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-ranger-cape": {
+      "file": "frontier-ranger-cape.svg",
+      "frame": "torsoLong"
+    },
+    "frontier-ranger-torso": {
+      "file": "frontier-ranger-torso.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-ranger-torso-back": {
+      "file": "frontier-ranger-torso-back.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-ranger-sleeve": {
+      "file": "frontier-ranger-sleeve.svg",
+      "frame": "arm",
+      "tint": "cloth"
+    },
+    "frontier-ranger-cuff": {
+      "file": "frontier-ranger-cuff.svg",
+      "frame": "arm"
+    },
+    "frontier-ranger-boot": {
+      "file": "frontier-ranger-boot.svg",
+      "frame": "leg"
+    },
+    "frontier-sentinel-torso": {
+      "file": "frontier-sentinel-torso.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-sentinel-torso-back": {
+      "file": "frontier-sentinel-torso-back.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-sentinel-sleeve": {
+      "file": "frontier-sentinel-sleeve.svg",
+      "frame": "arm",
+      "tint": "cloth"
+    },
+    "frontier-sentinel-cuff": {
+      "file": "frontier-sentinel-cuff.svg",
+      "frame": "arm"
+    },
+    "frontier-sentinel-boot": {
+      "file": "frontier-sentinel-boot.svg",
+      "frame": "leg"
+    },
+    "frontier-moon-torso": {
+      "file": "frontier-moon-torso.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-moon-torso-back": {
+      "file": "frontier-moon-torso-back.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-moon-sleeve": {
+      "file": "frontier-moon-sleeve.svg",
+      "frame": "arm"
+    },
+    "frontier-moon-cuff": {
+      "file": "frontier-moon-cuff.svg",
+      "frame": "arm"
+    },
+    "frontier-moon-boot": {
+      "file": "frontier-moon-boot.svg",
+      "frame": "leg"
+    },
+    "frontier-bloom-torso": {
+      "file": "frontier-bloom-torso.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-bloom-torso-back": {
+      "file": "frontier-bloom-torso-back.svg",
+      "frame": "torsoLong",
+      "tint": "cloth"
+    },
+    "frontier-bloom-sleeve": {
+      "file": "frontier-bloom-sleeve.svg",
+      "frame": "arm"
+    },
+    "frontier-bloom-cuff": {
+      "file": "frontier-bloom-cuff.svg",
+      "frame": "arm"
+    },
+    "frontier-bloom-boot": {
+      "file": "frontier-bloom-boot.svg",
+      "frame": "leg"
+    },
     "face": {
       "file": "face.svg",
       "frame": "head",
@@ -592,6 +763,94 @@
       "frame": "head",
       "tint": "hair"
     },
+    "hair-shine-straight-fringe": {
+      "file": "hair-shine-straight-fringe.svg",
+      "frame": "head"
+    },
+    "hat-ranger-back": {
+      "file": "hat-ranger-back.svg",
+      "frame": "headTall"
+    },
+    "hat-ranger-front": {
+      "file": "hat-ranger-front.svg",
+      "frame": "headTall"
+    },
+    "hat-sentinel-back": {
+      "file": "hat-sentinel-back.svg",
+      "frame": "headTall"
+    },
+    "hat-sentinel-front": {
+      "file": "hat-sentinel-front.svg",
+      "frame": "headTall"
+    },
+    "hat-moon-back": {
+      "file": "hat-moon-back.svg",
+      "frame": "headTall"
+    },
+    "hat-moon-front": {
+      "file": "hat-moon-front.svg",
+      "frame": "headTall"
+    },
+    "hat-bloom-back": {
+      "file": "hat-bloom-back.svg",
+      "frame": "headTall"
+    },
+    "hat-bloom-front": {
+      "file": "hat-bloom-front.svg",
+      "frame": "headTall"
+    },
+    "hair-front-straight-fringe": {
+      "file": "hair-front-straight-fringe.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-back-straight-fringe": {
+      "file": "hair-back-straight-fringe.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-shine-straight-part": {
+      "file": "hair-shine-straight-part.svg",
+      "frame": "head"
+    },
+    "hair-front-straight-part": {
+      "file": "hair-front-straight-part.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-back-straight-part": {
+      "file": "hair-back-straight-part.svg",
+      "frame": "head",
+      "tint": "hair"
+    },
+    "hair-shine-straight-long": {
+      "file": "hair-shine-straight-long.svg",
+      "frame": "headLong"
+    },
+    "hair-front-straight-long": {
+      "file": "hair-front-straight-long.svg",
+      "frame": "headLong",
+      "tint": "hair"
+    },
+    "hair-back-straight-long": {
+      "file": "hair-back-straight-long.svg",
+      "frame": "headLong",
+      "tint": "hair"
+    },
+    "hair-shine-straight-lob": {
+      "file": "hair-shine-straight-lob.svg",
+      "frame": "headLong"
+    },
+    "hair-front-straight-lob": {
+      "file": "hair-front-straight-lob.svg",
+      "frame": "headLong",
+      "tint": "hair"
+    },
+    "hair-back-straight-lob": {
+      "file": "hair-back-straight-lob.svg",
+      "frame": "headLong",
+      "tint": "hair"
+    },
     "hair-front-buns": {
       "file": "hair-front-buns.svg",
       "frame": "head",
@@ -724,6 +983,26 @@
   ],
   "slots": {
     "headwear": {
+      "ranger": {
+        "back": "hat-ranger-back",
+        "front": "hat-ranger-front",
+        "showHair": true
+      },
+      "sentinel": {
+        "back": "hat-sentinel-back",
+        "front": "hat-sentinel-front",
+        "showHair": true
+      },
+      "moon": {
+        "back": "hat-moon-back",
+        "front": "hat-moon-front",
+        "showHair": true
+      },
+      "bloom": {
+        "back": "hat-bloom-back",
+        "front": "hat-bloom-front",
+        "showHair": true
+      },
       "hair": {
         "back": null,
         "front": null
@@ -857,12 +1136,110 @@
         "front": "hair-front-curls",
         "back": "hair-back-curls"
       },
+      "straight-fringe": {
+        "front": "hair-front-straight-fringe",
+        "back": "hair-back-straight-fringe",
+        "shine": "hair-shine-straight-fringe"
+      },
+      "straight-part": {
+        "front": "hair-front-straight-part",
+        "back": "hair-back-straight-part",
+        "shine": "hair-shine-straight-part"
+      },
+      "straight-long": {
+        "front": "hair-front-straight-long",
+        "back": "hair-back-straight-long",
+        "shine": "hair-shine-straight-long"
+      },
+      "straight-lob": {
+        "front": "hair-front-straight-lob",
+        "back": "hair-back-straight-lob",
+        "shine": "hair-shine-straight-lob"
+      },
       "buns": {
         "front": "hair-front-buns",
         "back": "hair-back-buns"
       }
     },
     "outfit": {
+      "ranger-set": {
+        "back": ["frontier-ranger-cape", "quiver"],
+        "headwear": "hair",
+        "torso": [
+          "frontier-ranger-torso",
+          "frontier-ranger-embroidery"
+        ],
+        "torsoBack": [
+          "frontier-ranger-torso-back",
+          "frontier-ranger-embroidery-back"
+        ],
+        "pants": "#715744",
+        "sleeve": "frontier-ranger-sleeve",
+        "cuff": "frontier-ranger-cuff",
+        "boot": "frontier-ranger-boot",
+        "shin": "frontier-ranger-shin",
+        "glove": "frontier-ranger-glove",
+        "belt": false,
+        "scarf": false
+      },
+      "sentinel-set": {
+        "back": ["frontier-sentinel-cape"],
+        "headwear": "hair",
+        "torso": [
+          "frontier-sentinel-torso",
+          "frontier-sentinel-embroidery"
+        ],
+        "torsoBack": [
+          "frontier-sentinel-torso-back",
+          "frontier-sentinel-embroidery-back"
+        ],
+        "pants": "#c3ab8e",
+        "sleeve": "frontier-sentinel-sleeve",
+        "cuff": "frontier-sentinel-cuff",
+        "boot": "frontier-sentinel-boot",
+        "shin": "frontier-sentinel-shin",
+        "glove": "frontier-sentinel-glove",
+        "belt": false,
+        "scarf": false
+      },
+      "moon-set": {
+        "headwear": "hair",
+        "torso": [
+          "frontier-moon-torso",
+          "frontier-moon-embroidery"
+        ],
+        "torsoBack": [
+          "frontier-moon-torso-back",
+          "frontier-moon-embroidery-back"
+        ],
+        "pants": "#4a3a62",
+        "sleeve": "frontier-moon-sleeve",
+        "cuff": "frontier-moon-cuff",
+        "boot": "frontier-moon-boot",
+        "shin": "frontier-moon-shin",
+        "glove": "frontier-moon-glove",
+        "belt": false,
+        "scarf": false
+      },
+      "bloom-set": {
+        "headwear": "hair",
+        "torso": [
+          "frontier-bloom-torso",
+          "frontier-bloom-embroidery"
+        ],
+        "torsoBack": [
+          "frontier-bloom-torso-back",
+          "frontier-bloom-embroidery-back"
+        ],
+        "pants": "#67463c",
+        "sleeve": "frontier-bloom-sleeve",
+        "cuff": "frontier-bloom-cuff",
+        "boot": "frontier-bloom-boot",
+        "shin": "frontier-bloom-shin",
+        "glove": "frontier-bloom-glove",
+        "belt": false,
+        "scarf": false
+      },
       "onesie": {
         "headwear": "hair",
         "torso": [

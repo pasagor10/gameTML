@@ -81,7 +81,7 @@ const GRIP = {gunner: -80, mage: -50, cleric: -50, archer: -55};
 // The face looks a little further toward where the body faces than the head picture is drawn, so
 // the head turns with the body instead of twisting at the neck: features shift forward and the far
 // eye narrows (rig units, scale).
-const TURN = {eyes: 5, eyeScale: .93, mouth: 5.5, hair: 1.5, back: -1, hood: 4, hoodScale: .96};
+const TURN = {eyes: 5, eyeScale: .93, mouth: 5.5, hair: 4, hairScale: .96, hood: 4, hoodScale: .96};
 
 // Bone angles in degrees (clockwise); positive arm angles swing the hand backwards.
 // Arm angles past 180 mean the arm went over the top (a slash), not back down.
@@ -217,7 +217,7 @@ function poseFor(o) {
   return P;
 }
 
-export function poseRaw({time, moving, phase, attacking, pose, swing, job}) {
+export function poseRaw({time, moving, phase, attacking, pose, swing, job, hideWeapon}) {
   const P = {};
   const set = (b, r = 0, x = 0, y = 0) => {P[b] = {r, x, y};};
   const flex = (f, b = f) => {P.flex = [f, b];};
@@ -250,6 +250,7 @@ export function poseRaw({time, moving, phase, attacking, pose, swing, job}) {
       set('legF', -11);
       set('legB', 12);
       flex(29, 24);
+      if (hideWeapon) {set('armF', -3 + s * 2);set('armB', 5 - s * 2);flex(8, 10);}
     }
   }
   const q = pose ? 1 - pose.life / pose.max : 0, kind = pose?.kind;
@@ -350,11 +351,12 @@ export function drawCutoutHero(c, o) {
   const look = typeof o.look === 'object' && o.look ? o.look : resolveLook(o.look, o.appearance);
   // Each class wears its own outfit; novices wear the one picked in the creator.
   const outfit = (!look.outfitOverride && rig.slots.outfit['job-' + job]) || rig.slots.outfit[look.outfit] || rig.slots.outfit.onesie, hair = rig.slots.hair[look.hair] || rig.slots.hair.tousled;
-  const colours = {hair: look.hairColour, eyes: look.eyeColour, cloth: o.armorColour || (look.custom ? look.outfitColour : outfit.cloth || look.outfitColour), skin: look.skin,
+  const colours = {hair: look.hairColour, eyes: look.eyeColour, cloth: (outfit.sleeve ? null : o.armorColour) || (look.custom ? look.outfitColour : outfit.cloth || look.outfitColour), skin: look.skin,
     pants: outfit.pants || look.outfitColour, scarf: o.scarf || '#e0574a'};
   const P = poseFor(o), f = face(o, look);
   const novice = job === 'novice';
-  const headScale = (look.headScale || 1) * (novice ? .94 : 1);
+  const frontierOutfit = Boolean(outfit.sleeve);
+  const headScale = (look.headScale || 1) * (frontierOutfit ? .86 : novice ? .94 : 1);
   // A spinning skill turns the knight round: mirror against the facing it started with.
   const left = P.turn ? P.turn.left !== o.left : o.left, back = P.turn ? P.turn.back : o.back;
   if (P.turn && back) {f.eyes = null;f.mouth = null;}
@@ -392,27 +394,31 @@ export function drawCutoutHero(c, o) {
   };
   if (P.fx) for (const e of P.fx) effect(c, e, world, colours.scarf, true);
   // Equipped helmets replace decorative hoods; bands and crowns still show hair.
-  const hw = o.drawHelmet ? rig.slots.headwear.hair
-    : rig.slots.headwear[look.hat] || rig.slots.headwear[outfit.headwear];
-  const closedHelmet = o.drawHelmet && [1, 2, 4].includes(o.helmet);
-  const showHair = !closedHelmet && !hw.front && !hw.back;
-  const headBack = showHair ? hair.back : hw.back;
+  const cosmeticHat = rig.slots.headwear[look.hat];
+  const wearHelmet = o.drawHelmet && !cosmeticHat?.showHair;
+  const hw = wearHelmet ? rig.slots.headwear.hair : cosmeticHat || rig.slots.headwear[outfit.headwear];
+  const closedHelmet = wearHelmet && [1, 2, 4].includes(o.helmet);
+  const showHair = !closedHelmet && (hw.showHair || (!hw.front && !hw.back));
   // A sword raised overhead goes behind the big chibi head instead of across the face.
   const behindHead = back || P.weaponBehind;
-  if (behindHead) weapon();
+  if (behindHead && !o.hideWeapon) weapon();
   // Things worn on the back (a quiver) are behind the body, or on top of it when seen from behind.
   if (outfit.back && !back) for (const art of outfit.back) part(art, 'torso');
-  if (!back && headBack) part(headBack, 'head', 0, 1, showHair ? TURN.back : 0);
-  part('upper', 'armB', 0, .78);part('fore', 'foreB', 0, .78);part('fist', 'foreB', 0, .86);
+  if (!back) {
+    if (showHair) part(hair.back, 'head');
+    if (hw.back) part(hw.back, 'head');
+  }
+  part(outfit.sleeve || 'upper', 'armB', 0, .78);part(outfit.cuff || 'fore', 'foreB', 0, .78);part(outfit.glove || 'fist', 'foreB', 0, .86);
   if (outfit.pauldron) part(outfit.pauldron, 'armB', 0, .82);
   const leg = (side, shade = 1) => {
-    part('foot', 'foot' + side, 0, shade < 1 ? .8 : 1);part('shin', 'shin' + side, 0, shade < 1 ? .8 : 1);part('thigh', 'leg' + side, 0, shade);
+    part(outfit.boot || 'foot', 'foot' + side, 0, shade < 1 ? .8 : 1);part(outfit.shin || 'shin', 'shin' + side, 0, shade < 1 ? .8 : 1);part('thigh', 'leg' + side, 0, shade);
   };
   leg('B', .78);
   const scarf = outfit.scarf !== false;
   if (!back && scarf) part('scarf-tail', 'tail');
   leg('F');
-  if (o.drawArmor) {
+  if (frontierOutfit) part('frontier-neck', 'head', 0, .94);
+  if (o.drawArmor && !frontierOutfit) {
     const body = world.torso;
     c.save();c.translate(body.x, body.y);c.rotate(body.r * D);
     c.translate(0, 32);c.scale(1.58, 2.3);
@@ -422,32 +428,35 @@ export function drawCutoutHero(c, o) {
     for (const art of (back && outfit.torsoBack || outfit.torso)) part(art, 'torso');
   }
   if (outfit.back && back) for (const art of outfit.back) part(art, 'torso');
-  if (!o.drawArmor && outfit.belt !== false) part('belt', 'torso');
+  if ((!o.drawArmor || frontierOutfit) && outfit.belt !== false) part('belt', 'torso');
   if (scarf) part('scarf', 'torso');
   if (!(back && closedHelmet)) part('face', 'head');
   // From behind the hood's back covers its face rim and only the ears stick out.
   if (back) {
-    if (hw.front) part(hw.front, 'head');
-    if (headBack) part(headBack, 'head');
-    if (showHair && hair.backShine) part(hair.backShine, 'head');
+    if (showHair) {
+      part(hair.back, 'head');
+      if (hair.backShine) part(hair.backShine, 'head');
+    }
+    if (hw.front && !showHair) part(hw.front, 'head');
+    if (hw.back) part(hw.back, 'head');
     if (scarf) part('scarf-tail', 'tail');
   } else {
-    // Hair shading: the bangs' shadow on the forehead, then the bangs, then their gloss on top.
-    if (showHair && hair.shade) part(hair.shade, 'head', 0, 1, TURN.hair);
+    // The fringe, gloss and shadow share the face's three-quarter turn. The rear silhouette stays at the neck.
+    if (showHair && hair.shade) part(hair.shade, 'head', 0, 1, TURN.hair, TURN.hairScale);
     const eyes = rig.slots.eyes[f.eyes] || {};
     for (const layer of ['base', 'iris', 'shine']) if (eyes[layer]) part(eyes[layer], 'head', 0, 1, TURN.eyes, TURN.eyeScale);
     part((rig.slots.mouth[f.mouth] || rig.slots.mouth.smile).art, 'head', 0, 1, TURN.mouth);
-    const leatherBrim = Boolean(o.drawHelmet && o.helmet === 1);
+    const leatherBrim = Boolean(wearHelmet && o.helmet === 1);
     if (showHair || leatherBrim) {
-      part(hair.front, 'head', 0, 1, TURN.hair, 1, leatherBrim);
-      if (hair.shine) part(hair.shine, 'head', 0, 1, TURN.hair, 1, leatherBrim);
+      part(hair.front, 'head', 0, 1, TURN.hair, TURN.hairScale, leatherBrim);
+      if (hair.shine) part(hair.shine, 'head', 0, 1, TURN.hair, TURN.hairScale, leatherBrim);
     }
     // Like the eyes and mouth, the visible rim turns toward the near side.
     // The back shell stays anchored at the neck.
     if (hw.front) part(hw.front, 'head', 0, 1, TURN.hood, TURN.hoodScale);
     if (hw.trim) part(hw.trim, 'head', 0, 1, TURN.hood, TURN.hoodScale);
   }
-  if (o.drawHelmet) {
+  if (wearHelmet) {
     const head = world.head;
     c.save();c.translate(head.x, head.y);c.rotate(head.r * D);
     c.scale(headScale, headScale);
@@ -457,8 +466,8 @@ export function drawCutoutHero(c, o) {
   }
   // The trail follows the arm in world space, so it stays on the blade while the body leans.
   if (P.smear) {const lean = world.armF.r - P.armF.r;smear(c, world.armF, {...P.smear, from: P.smear.from + lean, to: P.smear.to + lean}, colours.scarf);}
-  if (!behindHead) weapon();
-  part('upper', 'armF');part('fore', 'foreF');part('fist', 'foreF');
+  if (!behindHead && !o.hideWeapon) weapon();
+  part(outfit.sleeve || 'upper', 'armF');part(outfit.cuff || 'fore', 'foreF');part(outfit.glove || 'fist', 'foreF');
   if (outfit.pauldron) part(outfit.pauldron, 'armF');
   if (P.fx) for (const e of P.fx) effect(c, e, world, colours.scarf, false);
   c.restore();

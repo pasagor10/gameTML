@@ -3,6 +3,14 @@ import {levelTier, rollRaidCrit} from './loot.js';
 export const RAID_EVERY = 600000, RAID_OPEN = 180000, RAID_TIME = 60, RAID_EGGS = 10, RAID_STONES = {luck: 3, guard: 2};
 export const RAID_ROOM_HP = 95000, RAID_ROOM_MIN_DAMAGE = 500;
 export const RAID_BOSS_NAME = 'จอมมารแห่งรอยแยก';
+export const RAID_BOSSES=[
+  {id:'rift',name:RAID_BOSS_NAME,artStage:121,hp:RAID_ROOM_HP,moves:['nova','summon','dash']},
+  {id:'inferno',name:'ไททันเพลิงโลกา',artStage:11,hp:110000,moves:['slam','meteor']},
+  {id:'frost',name:'ราชันเหมันต์นิรันดร์',artStage:21,hp:105000,moves:['dash','nova']},
+  {id:'star',name:'มังกรกลืนดวงดาว',artStage:141,hp:125000,moves:['meteor','summon','nova']},
+];
+export const raidBossFor=win=>RAID_BOSSES[((win%RAID_BOSSES.length)+RAID_BOSSES.length)%RAID_BOSSES.length];
+
 export const raidWindow = now => Math.floor(now / RAID_EVERY);
 export const raidOpen = now => now % RAID_EVERY < RAID_OPEN;
 export const raidOpensIn = now => RAID_EVERY - now % RAID_EVERY;

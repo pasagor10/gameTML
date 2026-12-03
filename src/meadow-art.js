@@ -1,10 +1,12 @@
-// Green Meadow: a floating island in the same sky as Lumina. The walkable area is ARENA_POLYGON
-// (unchanged); everything here is decoration. Flat ground is cached in chunks, tall things are
+import {drawMeadowTree} from './meadow-tree-art.js';
+import {paintRegionSurface} from './region-paint.js';
+// Green Meadow: a floating island in the same sky as Lumina. The walkable area is MEADOW_POLYGON
+// from the meadow geometry; scenery is drawn in world coordinates. Flat ground is cached in chunks, tall things are
 // props that the game sorts by foot y together with the hero and monsters.
 import {MEADOW_FOREST_GATE} from './twilight.js';
-import {ARENA_POLYGON} from './arena.js';
-import {MEADOW_GATE,MEADOW_ENTRY,MEADOW_HABITATS} from './meadow.js';
-import {PALETTE as C,rnd,oval,poly,rr,line,glow,sprite,text,tree,crystalTip} from './town-art.js';
+import {MEADOW_POLYGON} from './arena.js';
+import {MEADOW_GATE,MEADOW_ENTRY,MEADOW_HABITATS,MEADOW_DISCOVERIES} from './meadow.js';
+import {PALETTE as C,rnd,oval,poly,rr,line,glow,sprite,text,crystalTip} from './town-art.js';
 
 const TAU=Math.PI*2;
 const H=Object.fromEntries(MEADOW_HABITATS.map(h=>[h.id,h]));
@@ -19,13 +21,13 @@ const SPRING={x:880,y:-880};
 const GATE=MEADOW_GATE;
 const BRIDGE=(()=>{const dx=-540,dy=675,l=Math.hypot(dx,dy);return{x:dx/l,y:dy/l};})();
 const FAR={x:-1500,y:1720};// Lumina in the distance, at the end of the sky bridge
-const CEN=ARENA_POLYGON.reduce((a,p)=>({x:a.x+p.x/ARENA_POLYGON.length,y:a.y+p.y/ARENA_POLYGON.length}),{x:0,y:0});
-const STREAM=[[SPRING.x,SPRING.y],[990,-560],[925,-200],[1030,200],[960,620],[1005,1060],[1015,1200]];
+const CEN=MEADOW_POLYGON.reduce((a,p)=>({x:a.x+p.x/MEADOW_POLYGON.length,y:a.y+p.y/MEADOW_POLYGON.length}),{x:0,y:0});
+const STREAM=[[SPRING.x,SPRING.y],[990,-560],[925,-200],[1030,200],[960,620],[1005,1060],[1015,1200],[1040,1570]];
 const CLIFF=170;
 
 // ---- Shapes ----
 // Distance from the island centre to the walkable edge along an angle (the polygon is convex).
-function radial(a){const ux=Math.cos(a),uy=Math.sin(a);let best=Infinity;const P=ARENA_POLYGON;
+function radial(a){const ux=Math.cos(a),uy=Math.sin(a);let best=Infinity;const P=MEADOW_POLYGON;
  for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length],ex=q.x-p.x,ey=q.y-p.y,den=ux*ey-uy*ex;if(Math.abs(den)<1e-9)continue;
   const t=((p.x-CEN.x)*ey-(p.y-CEN.y)*ex)/den,s=((p.x-CEN.x)*uy-(p.y-CEN.y)*ux)/den;if(t>0&&s>=0&&s<=1)best=Math.min(best,t);}
  return best;}
@@ -36,8 +38,12 @@ function rimPath(c,grow,dy=0){c.beginPath();const n=RIM.length,pts=RIM.map((_,i)
 function smooth(c,pts){c.beginPath();c.moveTo(...pts[0]);for(let i=1;i<pts.length-1;i++){const m=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2];c.quadraticCurveTo(pts[i][0],pts[i][1],...m);}c.lineTo(...pts.at(-1));}
 // Dirt roads: a main road from the gate through the habitats by level, and side roads to the others.
 const at=id=>H[id]?[H[id].x,H[id].y]:null;
+const [garden,watch,lookout]=MEADOW_DISCOVERIES;
+const coords=({x,y})=>[x,y];
 const ROUTES=[[[GATE.x,GATE.y],[MEADOW_ENTRY.x,MEADOW_ENTRY.y],at('slime'),at('runner'),at('bramble'),at('brute'),[MEADOW_FOREST_GATE.x,MEADOW_FOREST_GATE.y]],
- [at('slime'),[-820,360],at('west-slime')],[at('runner'),[-290,-210],at('north-bramble')]].map(r=>r.filter(Boolean)).filter(r=>r.length>1);
+ [at('slime'),[-820,360],at('west-slime')],[at('runner'),[-290,-210],at('north-bramble')],
+ [at('west-slime'),[-1190,285],coords(garden)],[at('north-bramble'),[-590,-865],coords(watch)],
+ [at('bramble'),[795,415],[1050,422],coords(lookout),[1340,-205],[MEADOW_FOREST_GATE.x,MEADOW_FOREST_GATE.y]]].map(r=>r.filter(Boolean)).filter(r=>r.length>1);
 function sampleCurve(pts,step=24){const out=[];const quad=(a,b,c,t)=>[(1-t)**2*a[0]+2*(1-t)*t*b[0]+t*t*c[0],(1-t)**2*a[1]+2*(1-t)*t*b[1]+t*t*c[1]];
  let from=pts[0];for(let i=1;i<pts.length-1;i++){const to=[(pts[i][0]+pts[i+1][0])/2,(pts[i][1]+pts[i+1][1])/2],n=Math.ceil(Math.hypot(to[0]-from[0],to[1]-from[1])/step);for(let k=0;k<n;k++)out.push(quad(from,pts[i],to,k/n));from=to;}
  const last=pts.at(-1),n=Math.ceil(Math.hypot(last[0]-from[0],last[1]-from[1])/step);for(let k=0;k<=n;k++)out.push([from[0]+(last[0]-from[0])*k/n,from[1]+(last[1]-from[1])*k/n]);return out;}
@@ -47,12 +53,12 @@ function through(pts,step=20){const out=[];for(let i=0;i<pts.length-1;i++){const
 const ROAD_LINES=ROUTES.map(r=>through(r)),ROAD=ROAD_LINES.flat(),WATER=sampleCurve(STREAM);
 function polyline(c,pts){c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));}
 const near=(pts,x,y,d)=>pts.some(([px,py])=>Math.hypot(px-x,py-y)<d);
-function inside(x,y,m=0){const P=ARENA_POLYGON;return P.every((a,i)=>{const b=P[(i+1)%P.length],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);return(x-a.x)*(dy/l)+(y-a.y)*(-dx/l)<-m;});}
+function inside(x,y,m=0){const P=MEADOW_POLYGON;return P.every((a,i)=>{const b=P[(i+1)%P.length],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);return(x-a.x)*(dy/l)+(y-a.y)*(-dx/l)<-m;});}
 
 // ---- Ground (cached) ----
 function sky(c){const g=c.createLinearGradient(0,-2200,0,2200);g.addColorStop(0,'#7ec4ff');g.addColorStop(.55,'#b9e1ff');g.addColorStop(1,'#e6f5ff');c.fillStyle=g;c.fillRect(-2400,-2400,4800,4800);
  for(let i=0;i<170;i++){const x=-2400+rnd(i+500)*4800,y=-2400+rnd(i+640)*4800;for(let k=0;k<5;k++)oval(c,x+k*34-60,y+Math.sin(k)*10,46+rnd(i+k)*30,22+rnd(i*2+k)*10,'#ffffffcc');}
- for(const[x,y,s]of[[1700,-1500,1],[1750,1350,.8],[-1750,-1450,.75],[1600,-200,.55]]){c.save();c.translate(x,y);c.scale(s,s);poly(c,[[-90,0],[90,0],[40,90],[-30,110]],'#8a6b52','#5a4434',3);oval(c,0,0,95,30,C.grass);tree(c,.55,'green');c.restore();}}
+ for(const[x,y,s]of[[1700,-1500,1],[1750,1350,.8],[-1750,-1450,.75],[1600,-200,.55]]){c.save();c.translate(x,y);c.scale(s,s);poly(c,[[-90,0],[90,0],[40,90],[-30,110]],'#8a6b52','#5a4434',3);oval(c,0,0,95,30,C.grass);drawMeadowTree(c,.55,'green',x+y);c.restore();}}
 function farLumina(c){c.save();c.translate(FAR.x,FAR.y);c.globalAlpha=.78;
  poly(c,[[-330,0],[330,0],[190,150],[40,230],[-150,170]],'#a58d78','#7a6250',3);oval(c,0,0,340,95,'#86c96c');
  for(const[x,h,w]of[[-170,150,44],[-60,250,56],[70,190,48],[180,130,40]]){rr(c,x-w/2,-h,w,h,6,'#f3f6fb','#9aa8c2',2);poly(c,[[x-w/2-8,-h],[x+w/2+8,-h],[x,-h-w*1.4]],C.roof,C.roofDark,2);}
@@ -117,17 +123,36 @@ function bridge(c){c.save();c.translate(GATE.x,GATE.y+20);c.rotate(Math.atan2(BR
  for(const s of[-1,1]){rr(c,s*66-6,0,12,L,5,C.stoneShade,C.stoneDark,2);for(let y=60;y<L;y+=160){rr(c,s*66-9,y,18,26,4,C.stone,C.stoneDark,2);glow(c,s*66,y-14,30,'rgba(140,240,255,.55)');oval(c,s*66,y-6,7,7,C.crystal);}}
  c.restore();}
 // Bushes and rocks along the walkable edge, so the invisible wall reads as a hedge.
-function hedge(c){const P=ARENA_POLYGON;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],len=Math.hypot(b.x-a.x,b.y-a.y),nx=(b.y-a.y)/len,ny=-(b.x-a.x)/len;
+function hedge(c){const P=MEADOW_POLYGON;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],len=Math.hypot(b.x-a.x,b.y-a.y),nx=(b.y-a.y)/len,ny=-(b.x-a.x)/len;
   for(let d=20;d<len;d+=46){const k=i*97+d,x=a.x+(b.x-a.x)*d/len+nx*(30+rnd(k)*18),y=a.y+(b.y-a.y)*d/len+ny*(30+rnd(k)*18);if(Math.hypot(x-GATE.x,y-GATE.y)<170)continue;
    if(rnd(k+1)<.22){oval(c,x,y+6,24,10,'#1c2c4a33');oval(c,x,y,22,15,'#b3b9b0');oval(c,x-5,y-5,12,6,'#d9ddd6');}
    else{oval(c,x,y+8,30,10,'#1c2c4a2a');oval(c,x-14,y,20,17,'#3f8f4c');oval(c,x+12,y-2,22,18,'#4fa55a');oval(c,x,y-10,18,14,'#6cc070');if(rnd(k+2)<.3)flower(c,x+4,y-12,['#ff8fb8','#ffffff','#ffd34f'][i%3]);}}}}
-function ground(c){sky(c);farLumina(c);cliff(c);waterfall(c);grassTop(c);for(const f of WOODS)forestFloor(c,f);ruinsFloor(c);flowerField(c);farm(c);pond(c);stream(c);road(c);hedge(c);bridge(c);}
+function discoveryGround(c){
+ for(const {x,y,kind} of MEADOW_DISCOVERIES){
+  oval(c,x,y+4,166,100,kind==='garden'?'#83ab5f':'#94b678');
+  oval(c,x,y,122,72,kind==='garden'?'#b2bd77':'#c2c293');
+  if(kind==='garden'){
+   for(const side of [-1,1])for(let i=0;i<5;i++){
+    const py=y-44+i*20,px=x+side*82;
+    rr(c,px-29,py-8,58,15,5,'#796347');
+    for(let j=0;j<5;j++)flower(c,px-21+j*10,py-2,j%2?'#fff3c8':'#dd9eda');
+   }
+  }else{
+   for(let i=0;i<11;i++){
+    const a=i/11*TAU;
+    oval(c,x+Math.cos(a)*121,y+Math.sin(a)*71,12,7,i%2?'#a6a69a':'#d0c7aa');
+   }
+  }
+ }
+}
+
+function ground(c){sky(c);farLumina(c);cliff(c);waterfall(c);grassTop(c);
+ c.save();rimPath(c,140);c.clip();c.globalAlpha=.34;paintRegionSurface(c,'meadow');c.restore();
+ for(const f of WOODS)forestFloor(c,f);ruinsFloor(c);flowerField(c);farm(c);pond(c);stream(c);road(c);discoveryGround(c);hedge(c);bridge(c);}
 const CHUNK=1024,chunks=new Map();
 function chunkAt(cx,cy){const key=cx+','+cy;let cv=chunks.get(key);if(!cv){cv=document.createElement('canvas');cv.width=cv.height=CHUNK+4;const g=cv.getContext('2d');g.translate(-cx*CHUNK+2,-cy*CHUNK+2);ground(g);chunks.set(key,cv);}return cv;}
 
 // ---- Props (sorted with the actors) ----
-function pine(c,k,dark){c.save();c.scale(k,k);oval(c,0,4,46,14,'#1c2c4a33');rr(c,-7,-30,14,34,4,'#6e4a30','#4d3422',2);
- const cols=dark?['#2f6f4a','#3a8253','#4a955c']:['#3b8a52','#4ea65e','#63b96a'];for(let i=0;i<4;i++){const y=-22-i*30,w=54-i*11;poly(c,[[-w,y],[w,y],[0,y-54]],cols[i%3],'#24563a',2);oval(c,-w*.3,y-12,w*.25,5,'#ffffff22');}c.restore();}
 function pillar(c,h,broken){oval(c,0,4,36,11,'#1c2c4a33');rr(c,-30,-14,60,18,4,'#d9ddd6','#7f8a80',2);rr(c,-20,-h,40,h-10,4,'#eef0ec','#7f8a80',2);
  for(const x of[-10,0,10])line(c,x,-h+10,x,-18,'#cdd3cb',3);
  if(broken)poly(c,[[-21,-h],[-12,-h-20],[-2,-h-8],[8,-h-26],[21,-h]],'#eef0ec','#7f8a80',2);else{rr(c,-27,-h-16,54,16,4,'#d9ddd6','#7f8a80',2);crystalTip(c,0,-h-18,.5);}
@@ -148,18 +173,53 @@ function scarecrow(c){oval(c,0,4,26,8,'#1c2c4a33');rr(c,-4,-110,8,114,3,C.wood,C
 function signpost(c){oval(c,0,4,22,7,'#1c2c4a33');rr(c,-4,-92,8,96,3,C.wood,C.woodDark,2);
  for(const[y,dir,label]of[[-84,1,'ทุ่งดอกไม้'],[-58,-1,'เมือง'],[-32,1,'สระสไลม์']]){c.save();c.translate(0,y);c.scale(dir,1);poly(c,[[4,-10],[76,-10],[90,0],[76,10],[4,10]],'#c49a6c',C.woodDark,2);c.restore();c.font='bold 12px "Noto Sans Thai",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillStyle='#4a2f18';c.fillText(label,dir*46,y);}}
 
+function discoveryProp(c,kind){
+ if(kind==='garden'){
+  for(const x of [-74,74]){
+   rr(c,x-8,-65,16,69,3,'#956541','#70553a',2);
+   poly(c,[[x-8,-61],[x,-77],[x+8,-61]],'#d7b87b','#70553a',2);
+  }
+  rr(c,-85,-78,170,16,4,'#58744d','#3c5d48',2);
+  for(let i=0;i<10;i++)flower(c,-65+i*14,-76+Math.sin(i)*4,i%2?'#ead2e6':'#fff2a3');
+  rr(c,-28,-19,56,23,4,'#a67a4e','#735b40',2);
+ }else if(kind==='watch'){
+  for(const x of [-44,44]){
+   poly(c,[[x-9,6],[x-5,-105],[x+8,-105],[x+12,6]],'#88684c','#5d4a3d',2.3);
+  }
+  line(c,-46,-81,45,-12,'#9b7653',8);line(c,44,-81,-45,-12,'#9b7653',8);
+  rr(c,-57,-118,114,20,5,'#bb9b69','#705941',2);
+  poly(c,[[-68,-121],[-9,-174],[53,-155],[69,-121]],'#6078a0','#405775',3);
+  poly(c,[[-70,-121],[-9,-174],[12,-152],[-28,-121]],'#7f9cbd');
+  for(let i=0;i<5;i++)line(c,-49,-122-i*7,57-i*7,-122-i*7,'#b5c7dc73',1.5);
+ }else{
+  rr(c,-53,-13,106,21,5,'#adb1a6','#71827b',2);
+  poly(c,[[-36,-12],[-31,-68],[-15,-99],[15,-105],[35,-71],[37,-12]],'#778e9b','#526e7a',2.5);
+  poly(c,[[-31,-68],[-15,-99],[15,-105],[22,-80],[-9,-58]],'#a7c2c5');
+  crystalTip(c,0,-74,.54);
+  glow(c,0,-52,39,'rgba(131,230,255,.33)');
+ }
+}
+
 let props;
 function add(list,x,y,w,h,draw,live){list.push({x,y,w,h,spr:sprite(w,h+40,w/2,h+20,draw),live});}
 function buildProps(){const list=[];
- const ok=(x,y,m=70)=>!near(ROAD,x,y,m)&&!near(WATER,x,y,60)&&MEADOW_HABITATS.every(h=>Math.hypot(x-h.x,y-h.y)>(h.spread||110)+(h.type==='bramble'?110:70))&&Math.hypot(x-POND.x,(y-POND.y)*1.6)>POND.rx+50&&Math.hypot(x-GATE.x,y-GATE.y)>200&&!(Math.abs(x-FARM.x)<FARM.w/2+60&&Math.abs(y-FARM.y)<FARM.h/2+70)&&Math.hypot(x-MILL.x,y-MILL.y)>110&&Math.hypot(x-SPRING.x,y-SPRING.y)>140&&Math.hypot((x-RUINS.x)/1.5,y-RUINS.y)>220;
+ for(const mark of MEADOW_DISCOVERIES)add(list,mark.x,mark.y,210,195,c=>discoveryProp(c,mark.kind));
+ const ok=(x,y,m=70)=>MEADOW_DISCOVERIES.every(mark=>Math.hypot(x-mark.x,y-mark.y)>158)&&!near(ROAD,x,y,m)&&!near(WATER,x,y,60)&&MEADOW_HABITATS.every(h=>Math.hypot(x-h.x,y-h.y)>(h.spread||110)+(h.type==='bramble'?110:70))&&Math.hypot(x-POND.x,(y-POND.y)*1.6)>POND.rx+50&&Math.hypot(x-GATE.x,y-GATE.y)>200&&!(Math.abs(x-FARM.x)<FARM.w/2+60&&Math.abs(y-FARM.y)<FARM.h/2+70)&&Math.hypot(x-MILL.x,y-MILL.y)>110&&Math.hypot(x-SPRING.x,y-SPRING.y)>140&&Math.hypot((x-RUINS.x)/1.5,y-RUINS.y)>220;
  const kinds=['pine','green','pineDark','blossom'];
- const plant=(x,y,kind,k)=>{const big=kind.startsWith('pine')?150*k:180*k;add(list,x,y,big*1.3,big*1.15,c=>kind.startsWith('pine')?pine(c,k*1.05,kind==='pineDark'):tree(c,k,kind));};
+ const plant=(x,y,kind,k)=>add(list,x,y,175*k,212*k,c=>drawMeadowTree(c,k,kind,x+y));
  // The bramble wood: a ring of trees around the habitat with a gap where the road comes in.
  for(const[j,f]of WOODS.entries())for(let i=0;i<46;i++){const a=rnd(i+9000+j*50)*TAU,d=230+rnd(i+9100+j*50)*(j?190:260),x=f.x+Math.cos(a)*d*1.3,y=f.y+Math.sin(a)*d*.9;if(!inside(x,y,-40)||!ok(x,y,80))continue;plant(x,y,i%3?'pineDark':'green',.8+rnd(i+9200)*.4);}
  // A tree line around the island rim, just outside the walkable edge.
  for(let i=0;i<RIM.length;i+=2){const s=Math.sin(RIM[i].a);if(s>.55)continue;const[x,y]=rimPoint(i,40+rnd(i+9300)*70);if(!ok(x,y,90))continue;plant(x,y,kinds[(i*7)%4],.75+rnd(i+9400)*.45);}
  // Scattered groves inside.
- for(let i=0;i<70;i++){const x=-1250+rnd(i+9500)*2500,y=-1150+rnd(i+9600)*2450;if(!inside(x,y,40)||!ok(x,y,110))continue;if(list.some(p=>Math.hypot(p.x-x,p.y-y)<170))continue;plant(x,y,kinds[i%4],.7+rnd(i+9700)*.35);}
+ for(let i=0;i<70;i++){const x=-1570+rnd(i+9500)*3140,y=-1430+rnd(i+9600)*3060;if(!inside(x,y,40)||!ok(x,y,110))continue;if(list.some(p=>Math.hypot(p.x-x,p.y-y)<170))continue;plant(x,y,kinds[i%4],.7+rnd(i+9700)*.35);}
+ // New side trails have their own groves, clear of the discovery interaction points.
+ for(const [mark,kind] of [[garden,'blossom'],[watch,'pine'],[lookout,'green']]){
+  for(const [dx,dy,k] of [[-165,-74,.87],[150,-142,.82],[141,150,.72],[-123,155,.79]]){
+   const x=mark.x+dx,y=mark.y+dy;
+   if(inside(x,y,42)&&ok(x,y,70))plant(x,y,kind,k);
+  }
+ }
  // Blossom trees by the pond.
  for(const[dx,dy]of[[150,-110],[230,40],[-40,-130]])plant(POND.x+dx,POND.y+dy,'blossom',.8);
  // Ruins: a broken ring of pillars, the arch behind and crystals.

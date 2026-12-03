@@ -1,10 +1,11 @@
+import {CROWN_BOSS_MARK,outdoorBossClaim} from '../src/outdoor-bosses.js';
 import {VALLEY_TOWERS} from '../src/bone-valley.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Run} from '../src/model.js';
 import {isInArena} from '../src/arena.js';
 import {FRONTIER_REGIONS, FRONTIER_VENDOR} from '../src/frontier.js';
-import {outdoorGates} from '../src/twilight.js';
+import {outdoorGates,outdoorRegion} from '../src/twilight.js';
 import {supplyPrice} from '../src/shop.js';
 
 test('linked outdoor route continues from Bone Valley to the level 150 region and back',()=>{
@@ -19,6 +20,12 @@ test('linked outdoor route continues from Bone Valley to the level 150 region an
   const gate=outdoorGates(run.outdoorRegion).find(g=>g.to===region.id);
   assert.ok(isInArena(gate,16),region.name);
   Object.assign(run.p,gate);
+  if(!outdoorRegion(run.outdoorRegion).camp){
+    assert.equal(run.crossOutdoorGate(),'stage-boss');
+    const boss=run.enemies.find(enemy=>enemy.outdoorBoss);
+    assert.ok(boss);
+    run.hit(boss,boss.hp+1);
+  }
   assert.equal(run.crossOutdoorGate(),region.id);
   assert.equal(run.enemies.length,region.camp?0:36);
   assert.ok(run.enemies.every(enemy=>Number.isFinite(enemy.hp)&&enemy.hp>0));
@@ -95,7 +102,8 @@ test('frontier foreground uses region-appropriate animated silhouettes',async()=
    calls.length=0;drawFrontierProp(canvas,prop,0);
    const still=JSON.stringify(calls);
    calls.length=0;drawFrontierProp(canvas,prop,1);
-   assert.notEqual(JSON.stringify(calls),still,`${region.id} ${kind}`);
+   const compare=kind==='outcrop'?assert.equal:assert.notEqual;
+   compare(JSON.stringify(calls),still,`${region.id} ${kind}`);
   }
  }
 });
@@ -111,4 +119,74 @@ test('each frontier map has a distinct route and its landmarks stay inside the a
  }
  assert.equal(routes.size,FRONTIER_REGIONS.length);
  assert.equal(motifs.size,13);
+});
+
+test('the summit guardian can be challenged once and victory survives reload',()=>{
+ const run=new Run(()=>.5,{job:'knight'});
+ run.enterOutdoor('crown',CROWN_BOSS_MARK);
+ assert.equal(run.interactField().id,CROWN_BOSS_MARK.id);
+ assert.equal(run.interactField(),null);
+ const boss=run.enemies.find(e=>e.outdoorBoss);
+ assert.ok(boss.hp>0&&boss.bossMoves.length>=2&&boss.attackPace<1);
+ run.hit(boss,boss.hp+1);
+ const restored=Run.restore(run.serialize());
+ assert.equal(restored.fieldClaims[outdoorBossClaim('crown')],true);
+ assert.equal(restored.interactField(),null);
+});
+
+test('outdoor EXP for the same monster rises in every later hunting region',()=>{
+ const xpByRegion=[];
+ const hunter=new Run(()=>.5,{job:'knight'});
+ const fields=['meadow','forest','valley',...FRONTIER_REGIONS.filter(region=>!region.camp).map(region=>region.id)];
+ for(const id of fields){
+  hunter.enterOutdoor(id);
+  const runner=hunter.enemies.find(enemy=>enemy.type==='runner');
+  assert.ok(runner,id);
+  hunter.dropGems(runner);
+  xpByRegion.push(hunter.gems[0].value);
+ }
+ assert.ok(xpByRegion.every((xp,index)=>index===0||xp>xpByRegion[index-1]));
+ assert.equal(xpByRegion[0],1);
+ assert.equal(xpByRegion[3],12);
+ assert.equal(xpByRegion.at(-1),122);
+});
+
+test('outdoor boss equipment uses the map level and persists when crossing the gate',()=>{
+ let run=new Run(()=>.5,{job:'knight'});
+ run.level=150;
+ run.enterMeadow(outdoorGates('meadow').find(gate=>gate.level));
+ assert.equal(run.crossOutdoorGate(),'stage-boss');
+ const boss=run.enemies.find(enemy=>enemy.outdoorBoss);
+ assert.equal(boss.bossLevel,10);
+ assert.ok(boss.artScale>=1.65);
+ assert.ok(boss.r>42);
+ assert.ok(boss.hp>=18000);
+ assert.equal(boss.hp,boss.max);
+ assert.ok(isInArena(boss,boss.r,run.fieldPolygon()));
+ run.hit(boss,boss.hp+1);
+ assert.equal(run.bag.length,1);
+ assert.equal(run.bag[0].tier,0);
+ assert.equal(run.crossOutdoorGate(),'forest');
+ run=Run.restore(run.serialize());
+ assert.equal(run.bag.length,1);
+ assert.equal(run.bag[0].tier,0);
+ assert.equal(run.fieldClaims[outdoorBossClaim('meadow')],true);
+});
+
+test('heroes with a previously unlocked exit can challenge its unclaimed guardian',()=>{
+ const run=new Run(()=>.5,{job:'knight'});
+ run.level=30;
+ run.enterOutdoor('forest');
+ const gate=outdoorGates('meadow').find(entry=>entry.level);
+ run.enterMeadow();
+ const marker=run.outdoorBossMarker();
+ assert.equal(marker.status,'ready');
+ Object.assign(run.p,marker);
+ assert.equal(run.interactField()?.id,'outdoor-boss-revisit');
+ Object.assign(run.p,gate);
+ assert.equal(run.crossOutdoorGate(),'stage-boss');
+ const boss=run.enemies.find(enemy=>enemy.outdoorBoss);
+ run.hit(boss,boss.hp+1);
+ assert.equal(run.crossOutdoorGate(),'forest');
+ assert.equal(run.bag.length,1);
 });

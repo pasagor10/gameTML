@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {PartyHub} from '../server/party.mjs';
 import {PartyLink} from '../src/party.js';
 import {Run} from '../src/model.js';
-import {RAID_EVERY,RAID_ROOM_HP,RAID_TIME,raidWindow} from '../src/raid.js';
+import {RAID_EVERY,RAID_ROOM_HP,RAID_TIME,raidWindow,raidBossFor} from '../src/raid.js';
 
 const start=24*RAID_EVERY+1000;
 const key=n=>`00000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
@@ -85,4 +85,24 @@ test('a shared raid hero waits for server health and a single result, even after
  assert.equal(run.state,'raidResult');
  assert.equal(run.lastRaid.rank,2);
  assert.equal(run.outdoorRegion,'valley');
+});
+
+test('world boss rotation uses the same boss and maximum HP on client and relay',()=>{
+ const hub=new PartyHub();
+ const bosses=new Set();
+ for(let i=0;i<4;i++){
+  const now=start+i*RAID_EVERY,win=raidWindow(now),boss=raidBossFor(win);
+  const a=create(hub),b=create(hub);
+  update(hub,a,1,0,now,win);
+  update(hub,b,2,0,now,win);
+  const run=new Run(()=>.5,{job:'knight'});
+  assert.ok(run.joinRaid(now,key(1)));
+  assert.equal(run.raid.bossName,boss.name);
+  assert.equal(run.enemies[0].artStage,boss.artStage);
+  assert.equal(a.link.raidRoom.max,boss.hp);
+  assert.equal(b.link.raidRoom.hp,boss.hp);
+  bosses.add(boss.id);
+ }
+ assert.equal(bosses.size,4);
+ assert.equal(raidBossFor(raidWindow(start)+4),raidBossFor(raidWindow(start)));
 });

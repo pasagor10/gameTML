@@ -70,6 +70,14 @@ export function rollRaidCrit(kind,tier,rng){
 }
 // Highest tier a hero of this level can wear.
 export function levelTier(level){let t=0;for(let i=0;i<REQ_LEVEL.length;i++)if(level>=REQ_LEVEL[i])t=i;return t;}
+export function rollOutdoorBossGear(level,job,rng){
+  const base=levelTier(level);
+  const tier=Math.min(REQ_LEVEL.length-1,base+(rng()<.2?1:0));
+  const kinds=job==='novice'?['armor','helmet','ring']:SLOTS;
+  const kind=kinds[Math.floor(rng()*kinds.length)];
+  const crit=rollCritBonus(kind,tier,rng);
+  return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{})};
+}
 // Before awakening no weapons drop: there is no class weapon to find yet.
 export function rollDrop(type, level, job, rng) {
   if (rng() >= (DROP_CHANCE[type] ?? 0) / (type === 'boss' ? 1 : 3)) return null;

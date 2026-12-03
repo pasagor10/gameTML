@@ -1,0 +1,3 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="72" height="80" viewBox="0 0 72 80">
+<defs><linearGradient id="cloth" x2="25%" y2="100%"><stop stop-color="#f3e6ff"/><stop offset=".5" stop-color="#bcafda"/><stop offset="1" stop-color="#655181"/></linearGradient></defs><path d="M20 15L29 10L36 15L44 10L54 17L49 33L48 43L64 69L54 75L43 71L36 78L28 72L16 76L8 69L24 43L23 33L16 23Z" fill="url(#cloth)" stroke="#30252c" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

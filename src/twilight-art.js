@@ -1,6 +1,11 @@
+import {drawMeadowTree} from './meadow-tree-art.js';
+import {poly,rr,line,rnd,glow} from './town-art.js';
+import {drawWoodlandFir} from './woodland-art.js';
+import {paintRegionSurface,regionPalette} from './region-paint.js';
 import {ARENA_POLYGON, isInArena} from './arena.js';
 import {FOREST_VALLEY_GATE} from './bone-valley.js';
 import {FOREST_LANDMARKS} from './twilight.js';
+import {drawIsland,islandProps,drawIslandProp} from './island-art.js';
 
 let background;
 const [spring,ruins]=FOREST_LANDMARKS;
@@ -41,25 +46,24 @@ function ruinsArt(ctx){
     ctx.beginPath();ctx.moveTo(x+Math.cos(a)*175,y+Math.sin(a)*110);
     ctx.lineTo(x+Math.cos(a)*201,y+Math.sin(a)*130);ctx.stroke();
   }
-  for(const [dx,dy,height] of [[-135,-48,78],[-78,-92,113],[77,-82,87],[136,-44,101]]){
-    ctx.fillStyle='#7d8590';ctx.fillRect(x+dx-12,y+dy-height,24,height);
-    ctx.fillStyle='#4e6171';ctx.fillRect(x+dx+4,y+dy-height,8,height);
-    rock(ctx,x+dx,y+dy-height,.52,'#849499');
-  }
   ctx.strokeStyle='#ad9fd9';ctx.lineWidth=5;
   ctx.beginPath();ctx.ellipse(x,y-4,78,48,0,0,Math.PI*2);ctx.stroke();
   ctx.beginPath();ctx.moveTo(x,y-43);ctx.lineTo(x+42,y-4);ctx.lineTo(x,y+32);ctx.lineTo(x-42,y-4);ctx.closePath();ctx.stroke();
 }
 
-function paintForest(ctx) {
-  ctx.fillStyle='#172940';ctx.fillRect(-1800,-1800,3600,3600);
+// On the floating island the island art supplies the sky, cliff and ground colour;
+// only the forest's own surface, paths and landmarks are painted here.
+function paintForest(ctx,island=false) {
+  if(!island){ctx.fillStyle='#172940';ctx.fillRect(-1800,-1800,3600,3600);}
   const floor=ctx.createLinearGradient(-1100,-850,1000,1150);
   floor.addColorStop(0,'#234147');
   floor.addColorStop(.58,'#3d6261');
   floor.addColorStop(1,'#456b61');
   ctx.fillStyle=floor;ctx.beginPath();
   ARENA_POLYGON.forEach(({x,y},index)=>index?ctx.lineTo(x,y):ctx.moveTo(x,y));
-  ctx.closePath();ctx.fill();ctx.strokeStyle='#698189';ctx.lineWidth=20;ctx.stroke();
+  ctx.closePath();
+  if(!island){ctx.fill();ctx.strokeStyle='#698189';ctx.lineWidth=20;ctx.stroke();}
+  ctx.save();ctx.clip();if(island)ctx.globalAlpha=.45;paintRegionSurface(ctx,'forest');ctx.restore();
 
   let seed=31;
   const random=()=>{
@@ -74,28 +78,16 @@ function paintForest(ctx) {
   }
   ctx.lineCap='round';ctx.lineJoin='round';
   ctx.beginPath();ctx.moveTo(-910,975);
-  ctx.quadraticCurveTo(-590,470,-420,510);
-  ctx.bezierCurveTo(-190,570,75,150,470,150);
-  ctx.quadraticCurveTo(685,-150,410,-495);
-  ctx.moveTo(410,-495);ctx.quadraticCurveTo(640,-565,FOREST_VALLEY_GATE.x,FOREST_VALLEY_GATE.y);
-  ctx.moveTo(-765,742);ctx.quadraticCurveTo(-900,670,spring.x,spring.y);
-  ctx.moveTo(-420,510);ctx.quadraticCurveTo(-685,430,-820,65);
-  ctx.strokeStyle='#334948';ctx.lineWidth=93;ctx.stroke();
-  ctx.strokeStyle='#798477';ctx.lineWidth=78;ctx.stroke();
-  ctx.strokeStyle='#909583';ctx.lineWidth=61;ctx.stroke();
-
-  for(let i=0;i<135;i++){
-    const x=random()*3300-1650,y=random()*3050-1525;
-    if(isInArena({x,y}))continue;
-    const height=68+random()*104,width=30+random()*31;
-    ctx.fillStyle='#253850';ctx.fillRect(x-6,y-38,12,42);
-    for(let tier=0;tier<3;tier++){
-      ctx.fillStyle=['#244252','#315666','#3d6470'][tier];
-      const foot=y-tier*height*.26;
-      ctx.beginPath();ctx.moveTo(x,foot-height*.6);
-      ctx.lineTo(x-width+tier*8,foot);ctx.lineTo(x+width-tier*8,foot);
-      ctx.closePath();ctx.fill();
-    }
+  ctx.quadraticCurveTo(-768,758,-676,573);
+  ctx.bezierCurveTo(-702,395,-306,491,-165,305);
+  ctx.bezierCurveTo(-33,152,42,62,212,-32);
+  ctx.quadraticCurveTo(346,-186,410,-495);
+  ctx.quadraticCurveTo(611,-526,FOREST_VALLEY_GATE.x,FOREST_VALLEY_GATE.y);
+  ctx.moveTo(-676,573);ctx.quadraticCurveTo(-866,528,spring.x,spring.y);
+  ctx.moveTo(-165,305);ctx.quadraticCurveTo(-525,209,-759,152);
+  ctx.moveTo(212,-32);ctx.quadraticCurveTo(455,67,635,188);
+  for(const [color,width] of [['#183c3f',124],['#617c70',97],[regionPalette('forest')[2],70],['#c2ac8880',43]]){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
   }
 
   for(const [gx,gy] of [[-805,815],[-730,335],[-365,83],[192,-130],[870,450],[-650,-456],[830,-565]]){
@@ -107,23 +99,18 @@ function paintForest(ctx) {
     }
   }
   springArt(ctx);ruinsArt(ctx);
-  for(const [x,y] of [[-690,643],[-235,468],[130,245],[420,190],[605,-375]]){
-    ctx.fillStyle='#54667a';ctx.fillRect(x-10,y-62,20,62);
-    ctx.fillStyle='#8793a0';ctx.fillRect(x-15,y-68,30,12);
-    ctx.fillStyle='#a8dde4';ctx.beginPath();ctx.moveTo(x,y-96);
-    ctx.lineTo(x+12,y-75);ctx.lineTo(x,y-61);ctx.lineTo(x-12,y-75);
-    ctx.closePath();ctx.fill();
-  }
+
 }
 
 export function drawTwilightForest(ctx,time) {
-  if(!background){
+  if(typeof document!=='undefined'&&ctx.getTransform)drawIsland(ctx,'forest',time,g=>paintForest(g,true));
+  else if(!background){
     background=document.createElement('canvas');
     background.width=background.height=1800;
     const buffer=background.getContext('2d');
     buffer.translate(900,900);buffer.scale(.5,.5);paintForest(buffer);
   }
-  ctx.drawImage(background,-1800,-1800,3600,3600);
+  if(background)ctx.drawImage(background,-1800,-1800,3600,3600);
   ctx.save();
   ctx.strokeStyle='#c6ffe7';
   for(let i=0;i<3;i++){
@@ -141,36 +128,81 @@ export function drawTwilightForest(ctx,time) {
 }
 
 const groves=[
-  [-1030,890],[-1085,390],[-550,740],[-335,365],[-115,620],
-  [-760,-180],[-385,-240],[190,-220],[750,420],[925,135],[-20,-680],[858,-490],
+  [-1030,890],[-1085,390],[-465,754],[-316,583],[-20,431],
+  [-750,-180],[-405,-300],[135,-354],[785,448],[948,58],[-82,-696],[830,-450],
 ];
-const twilightTrees=groves.flatMap(([x,y],group)=>
-  [[0,0],[56,-34],[-47,30],[82,35],[-83,-54]].map(([dx,dy],index)=>({
-    x:x+dx,y:y+dy,w:73+(index+group)%3*12,h:113+(index+group)%4*13,
-  })).filter(point=>isInArena(point,35))
-).sort((a,b)=>a.y-b.y);
+const fixtures=[
+ ...[[-688,649],[-332,449],[15,116],[265,-104],[610,-565]].map(([x,y])=>({x,y,w:46,h:104,kind:'lantern'})),
+ ...[[-139,-67,100],[-81,-106,151],[76,-104,130],[147,-59,107]].map(([dx,dy,h])=>({
+  x:ruins.x+dx,y:ruins.y+dy,w:55,h,kind:'pillar',
+ })),
+ ...[[-870,749],[-920,521],[-510,366],[-253,154],[352,151],[776,-252],[-55,-445],[-640,-370]].map(([x,y])=>({x,y,w:92,h:53,kind:'mushrooms'})),
+ {x:ruins.x,y:ruins.y-111,w:265,h:204,kind:'arch'},
+];
+const twilightObjects=[
+ ...groves.flatMap(([x,y],group)=>
+  [[0,0],[51,-42],[-62,25],[80,46],[-83,-59]].map(([dx,dy],index)=>{
+   const broad=index===0&&group%3!==1;
+   return {x:x+dx,y:y+dy,w:broad?141:86+(index+group)%3*12,h:broad?187:125+(index+group)%4*13,kind:broad?'broadleaf':'fir'};
+  })),
+ ...fixtures,
+].filter(point=>isInArena(point,32)).sort((a,b)=>a.y-b.y);
 
+let rimObjects;
 export function twilightProps(left,right,top,bottom){
-  return twilightTrees.filter(p=>p.x+p.w>left&&p.x-p.w<right&&p.y>top&&p.y-p.h<bottom);
+ // Only the rim tree line: the forest already has its own groves inside.
+ rimObjects??=[...twilightObjects,...islandProps('forest',(x,y)=>!isInArena({x,y},-40))].sort((a,b)=>a.y-b.y);
+ return rimObjects.filter(p=>p.x+p.w/2>left&&p.x-p.w/2<right&&p.y+19>top&&p.y-p.h<bottom);
+}
+
+function twilightFixture(c,p,t){
+ const {kind,h,x}=p;
+ if(kind==='mushrooms'){
+  for(let i=0;i<5;i++){
+   const px=(rnd(x+i*9)-.5)*76,py=rnd(x+i*9+2)*15,k=8+rnd(x+i*9+4)*17;
+   oval(c,px,py,10,4,'#193d40a0');
+   rr(c,px-2.5,py-k,5,k,2,'#b6c0bf');
+   glow(c,px,py-k-4,k*.95,'rgba(152,115,230,.25)');
+   oval(c,px,py-k,k*.64,k*.29,i%2?'#ad84d2':'#796eb0');
+   oval(c,px-3,py-k-2,k*.21,2,'#e4cef0');
+  }
+ }else if(kind==='arch'){
+  for(const side of [-1,1]){
+   for(const [width,color] of [[29,'#283039'],[20,'#62565a'],[6,'#9a8171']]){
+    c.beginPath();c.moveTo(side*112,20);c.bezierCurveTo(side*66,-17,side*89,-106,side*24,-149);
+    c.quadraticCurveTo(side*7,-163,0,-162);
+    c.lineWidth=width;c.strokeStyle=color;c.stroke();
+   }
+  }
+  glow(c,0,-146,44,'rgba(153,116,233,.3)');
+  poly(c,[[0,-173],[11,-153],[0,-134],[-11,-153]],'#a791e0','#e3ccff',1.4);
+ }else{
+  const lamp=kind==='lantern';
+  oval(c,0,5,lamp?23:34,8,'#152c3d70');
+  rr(c,-16,-16,32,19,4,'#526271','#304553',2);
+  poly(c,[[-12,-11],[-10,-h+26],[-4,-h+20],[11,-h+28],[13,-10]],'#607981','#344753',2);
+  poly(c,[[-10,-h+26],[-4,-h+20],[11,-h+28],[1,-h+33]],'#a8bab3');
+  for(let i=0;i<3;i++)line(c,-8,-22-i*15,5,-24-i*15,'#405c64',1.5);
+  if(lamp){
+   const y=-h+12+Math.sin(t*1.9+x)*3;
+   glow(c,0,y,32,'rgba(130,220,214,.36)');
+   poly(c,[[0,y-14],[9,y],[0,y+12],[-9,y]],'#9cdbd1','#d4f7e6',1.4);
+  }else{
+   line(c,-5,0,-10,-19,'#759874',3);line(c,9,0,12,-21,'#819e71',2.5);
+  }
+ }
 }
 
 export function drawTwilightProp(ctx,p,time,fade){
-  const {x,y,w,h}=p;
-  ctx.save();
-  if(fade)ctx.globalAlpha=.36;
-  oval(ctx,x+7,y+2,w*.47,13,'#142c3a82');
-  ctx.fillStyle='#3d4552';ctx.fillRect(x-6,y-49,12,48);
-  for(let tier=0;tier<3;tier++){
-    const foot=y-20-tier*h*.21;
-    const width=w*(.5-tier*.065),height=h*(.48-tier*.045);
-    ctx.fillStyle=['#1a434c','#265861','#346a6c'][tier];
-    ctx.strokeStyle='#142f40';ctx.lineWidth=2;
-    ctx.beginPath();ctx.moveTo(x,foot-height);
-    ctx.quadraticCurveTo(x-width*.43,foot-13,x-width,foot);
-    ctx.quadraticCurveTo(x,foot+13,x+width,foot);
-    ctx.quadraticCurveTo(x+width*.49,foot-10,x,foot-height);
-    ctx.closePath();ctx.fill();ctx.stroke();
-    oval(ctx,x-10,foot-8,width*.26,4,'#8caea748');
-  }
-  ctx.restore();
+ if(p.kind==='island'){ctx.save();if(fade)ctx.globalAlpha*=.36;drawIslandProp(ctx,p,time);ctx.restore();return;}
+ const {x,y,w,h,kind}=p;
+ ctx.save();
+ if(fade)ctx.globalAlpha*=.36;
+ if(kind==='fir')drawWoodlandFir(ctx,x,y,w,h,(w+h)%3===0?2:1,Math.sin(time*1.7+x*.017)*.035);
+ else{
+  ctx.translate(x,y);
+  if(kind==='broadleaf')drawMeadowTree(ctx,.82,'green',x+y);
+  else twilightFixture(ctx,p,time);
+ }
+ ctx.restore();
 }

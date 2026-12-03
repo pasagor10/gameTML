@@ -1,3 +1,4 @@
+import {paintRegionSurface} from './region-paint.js';
 import{TOWN_BUILDINGS,TOWN_NPCS,TOWN_FOUNTAIN,TOWN_SOUTH_WALL,TOWN_SOLIDS,TOWN_BOUNDS}from'./safe-town.js';
 // Lumina: a crystal city on a floating island. The ground (sky, island, roads)
 // is cached in chunks built on demand; buildings, walls, trees and props are
@@ -600,6 +601,7 @@ function ground(c){
  for(const x of[-520,520]){const top=edgeY(x)-10;const g=c.createLinearGradient(0,top,0,top+260);g.addColorStop(0,'#bff3ffee');g.addColorStop(1,'#bff3ff00');c.fillStyle=g;c.fillRect(x-40,top,80,260);
   for(let k=0;k<6;k++)line(c,x-30+k*12,top,x-30+k*12,top+150+rnd(k)*80,'#ffffff99',3);}
  islandPath(c);const g=c.createLinearGradient(0,-1100,0,1000);g.addColorStop(0,'#436c79');g.addColorStop(1,'#61978b');c.fillStyle=g;c.fill();
+ c.save();islandPath(c);c.clip();c.globalAlpha=.42;paintRegionSurface(c,'town');c.restore();
  c.save();islandPath(c);c.clip();for(let i=0;i<2600;i++){const x=-2100+rnd(i)*4200,y=-1400+rnd(i+77)*2700;oval(c,x,y,8+rnd(i+3)*20,3+rnd(i+5)*6,i%3?'#b6e2c52c':'#28495d40');}c.restore();
  for(const x of[-520,520]){c.strokeStyle='#4c59a2';c.lineWidth=46;c.lineCap='round';c.beginPath();c.moveTo(x*.4,700);c.quadraticCurveTo(x*.8,780,x,edgeY(x));c.stroke();c.strokeStyle='#88dcd6';c.lineWidth=32;c.stroke();}
  for(let i=0;i<215;i++){

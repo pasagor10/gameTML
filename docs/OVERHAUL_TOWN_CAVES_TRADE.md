@@ -253,3 +253,9 @@ The four city shops now use separate building renderers. The armory is a stone k
 Green Meadow has an optional caravan quest with four checkpoints, a three-monster ambush, and an escort that waits for the hero. The current objective and wagon appear on the HUD and minimap. A pack of six thorn boars has dedicated art near the eastern meadow. The existing story quest and gate requirements still apply.
 
 To test, enter Green Meadow from Lumina and follow the gold minimap marker. Use E or the action button at each checkpoint. After the ambush, stay near the wagon until it reaches the forest arch and interact to claim 180 gold and four potions. Returning to the meadow during the escort resumes from the start of the escort segment. Quest checkpoints use the existing field claims in save version 7. No server restart is required. Later regions are pending review.
+
+## Outdoor guardian gates and shared raid rotation
+
+First-time exits from hunting regions require defeating the local boss. Gates summon that boss on approach once the level requirement is met, and Bone Valley also requires all four towers. Cleared guardians use the existing save v7 field claims. Previously visited exits and unlocked warps remain usable, and camps do not require a boss. The final boss is at the altar in Crystal Summit. Bone Valley now has 59 habitat monsters with a six-second respawn, with more EXP per upper-valley golem to preserve leveling pace.
+
+The shared raid relay and client select one of four bosses from the round number on the ten-minute schedule. The relay owns the round's maximum and remaining HP. The relay process needs a restart when these files are deployed. Automated tests cover forward gates, saved guardian wins and the shared rotation. Live multiplayer and visual difficulty tuning have not been reviewed.

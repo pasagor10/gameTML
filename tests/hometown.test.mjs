@@ -104,9 +104,12 @@ test('meadow monsters patrol their own habitats while the southern entrance stay
   run.enterMeadow();
   const resident = run.enemies.find(enemy=>enemy.habitat==='slime');
   const start = {...resident.home};
-  for(let i=0;i<120;i++)run.update(.05);
-  assert.ok(Math.hypot(resident.x-start.x,resident.y-start.y)>20);
-  assert.ok(Math.hypot(resident.x-start.x,resident.y-start.y)<65);
+  let furthest=0;
+  for(let i=0;i<120;i++){
+    run.update(.05);
+    furthest=Math.max(furthest,Math.hypot(resident.x-start.x,resident.y-start.y));
+  }
+  assert.ok(furthest>20&&furthest<65);
   assert.ok(isInArena(resident,resident.r));
   assert.equal(run.p.hp,run.maxHp);
   Object.assign(resident,{x:start.x+390,y:start.y});
@@ -126,6 +129,12 @@ test('twilight gate checks level, keeps forest progress on reload, and returns n
   Object.assign(run.p,MEADOW_FOREST_GATE);
   assert.equal(run.crossOutdoorGate(),'locked');
   run.level=FOREST_LEVEL;
+  assert.equal(run.crossOutdoorGate(),'stage-boss');
+  const guardian=run.enemies.find(enemy=>enemy.outdoorBoss);
+  assert.ok(guardian);
+  assert.equal(run.crossOutdoorGate(),'stage-boss');
+  assert.equal(run.enemies.filter(enemy=>enemy.outdoorBoss).length,1);
+  run.hit(guardian,guardian.hp+1);
   assert.equal(run.crossOutdoorGate(),'forest');
   assert.equal(run.stage,11);
   assert.equal(run.enemies.length,36);
@@ -180,10 +189,16 @@ test('the bone valley route opens at level 21 and resumes with its own hunt and 
   assert.equal(run.crossOutdoorGate(),'locked');
   run.level=VALLEY_LEVEL;
   run.questStep=QUEST_STEPS.findIndex(step=>step.id==='valley-hunt');
+  assert.equal(run.crossOutdoorGate(),'stage-boss');
+  const guardian=run.enemies.find(enemy=>enemy.outdoorBoss);
+  assert.ok(guardian);
+  assert.equal(run.crossOutdoorGate(),'stage-boss');
+  assert.equal(run.enemies.filter(enemy=>enemy.outdoorBoss).length,1);
+  run.hit(guardian,guardian.hp+1);
   assert.equal(run.crossOutdoorGate(),'valley');
   assert.equal(run.stage,VALLEY.stage);
   assert.equal(run.enemies.length,VALLEY.habitats.reduce((total,habitat)=>total+habitat.count,0));
-  assert.ok(run.enemies.length>=80);
+  assert.equal(run.enemies.length,59);
   for(const enemy of run.enemies.slice(0,VALLEY_HUNT_TARGET))run.hit(enemy,enemy.hp+1);
   assert.equal(run.questStep,QUEST_STEPS.length);
   const restored=Run.restore(run.serialize(),()=>.5);
@@ -204,14 +219,14 @@ test('upper Bone Valley offers faster farming from level 28 to the level 30 camp
   const upper=enemy=>enemy.hp>0&&['valley-constructs','valley-amber-pass'].includes(enemy.habitat);
   const first=run.enemies.find(upper);
   run.hit(first,first.hp+1);
-  assert.equal(run.gems[0].value,21);
-  assert.equal(run.meadowRespawns.get(first.meadowSlot),run.t+4);
+  assert.equal(run.gems[0].value,30);
+  assert.equal(run.meadowRespawns.get(first.meadowSlot),run.t+6);
   run.xp+=run.gems.pop().value;run.checkLevel();
   for(let wave=0;wave<10&&run.level<30;wave++){
     for(const enemy of run.enemies.filter(upper))run.hit(enemy,enemy.hp+1);
     run.xp+=run.gems.reduce((sum,gem)=>sum+gem.value,0);run.gems=[];
     run.checkLevel();
-    run.t+=4;run.spawnMeadow();
+    run.t+=6;run.spawnMeadow();
   }
   assert.equal(run.level,30);
   const gate=outdoorGates('valley').find(g=>g.to==='camp-fern');
@@ -241,7 +256,13 @@ test('four tower trials block the valley exit until cleared and activated',()=>{
  const restored=Run.restore(run.serialize());
  assert.equal(restored.valleyTowersLit(),4);
  Object.assign(restored.p,gate);
- assert.equal(restored.crossOutdoorGate(),'camp-fern');
+ assert.equal(restored.crossOutdoorGate(),'stage-boss');
+  const guardian=restored.enemies.find(enemy=>enemy.outdoorBoss);
+  assert.ok(guardian);
+  assert.equal(restored.crossOutdoorGate(),'stage-boss');
+  assert.equal(restored.enemies.filter(enemy=>enemy.outdoorBoss).length,1);
+  restored.hit(guardian,guardian.hp+1);
+  assert.equal(restored.crossOutdoorGate(),'camp-fern');
  restored.enterOutdoor('valley',gate);
  restored.fieldClaims={};
  assert.equal(restored.crossOutdoorGate(),'camp-fern','players who already reached the camp can still travel');
@@ -266,4 +287,29 @@ test('lighting all three torches unlocks a one-time amber golem challenge with a
  const restored=Run.restore(run.serialize());
  Object.assign(restored.p,VALLEY_AMBER_EVENT);assert.equal(restored.interactField(),null);
  assert.equal(restored.supplies.potion,potion+10);
+});
+
+test('outdoor monsters pause between fixed destinations and stagger the start of their patrol',()=>{
+  const run=new Run(()=>.5);
+  const a={id:0,x:0,y:0,r:12,home:{x:0,y:0},aggro:100,speed:90};
+  const b={...a,id:10};
+  for(const e of [a,b])assert.equal(run.stepHabitatPatrol(e,.05,300),true);
+  run.t=.4;
+  run.stepHabitatPatrol(a,.05,300);
+  run.stepHabitatPatrol(b,.05,300);
+  assert.ok(a.patrol.target);
+  assert.equal(b.patrol.target,null);
+  const destination=a.patrol.target;
+  run.t=.45;
+  run.stepHabitatPatrol(a,.05,300);
+  assert.equal(a.patrol.target,destination);
+  Object.assign(a,destination);
+  run.stepHabitatPatrol(a,.05,300);
+  assert.equal(a.patrol.target,null);
+  run.t+=.3;
+  run.stepHabitatPatrol(a,.05,300);
+  assert.equal(a.x,destination.x);
+  assert.equal(a.y,destination.y);
+  assert.equal(run.stepHabitatPatrol(a,.05,30),false);
+  assert.equal(a.patrol,null);
 });

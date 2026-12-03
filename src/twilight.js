@@ -23,7 +23,7 @@ const forestHabitats=[
 ];
 
 const meadow={id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,entry:MEADOW_ENTRY,habitats:MEADOW_HABITATS};
-const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,entry:{x:-805,y:805},habitats:forestHabitats};
+const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,entry:{x:-805,y:805},habitats:forestHabitats};
 export const OUTDOOR_REGIONS=[meadow,forest,VALLEY,...FRONTIER_REGIONS];
 const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));
 export function outdoorRegion(id) {return regions.get(id)??meadow;}

@@ -1,20 +1,25 @@
+import {MEADOW_DISCOVERIES} from './meadow.js';
 import {caravanPoint} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {FRONTIER_VENDOR} from './frontier.js';
-import {ARENA_POLYGON} from './arena.js';
+import {ARENA_POLYGON,MEADOW_POLYGON} from './arena.js';
 import {FOREST_LANDMARKS, outdoorGates, outdoorRegion} from './twilight.js';
 import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS} from './safe-town.js';
 
-const meadowBounds={
-  left:Math.min(...ARENA_POLYGON.map(p=>p.x)),right:Math.max(...ARENA_POLYGON.map(p=>p.x)),
-  top:Math.min(...ARENA_POLYGON.map(p=>p.y)),bottom:Math.max(...ARENA_POLYGON.map(p=>p.y)),
-};
+function polygonBounds(polygon){
+ return {
+  left:Math.min(...polygon.map(p=>p.x)),right:Math.max(...polygon.map(p=>p.x)),
+  top:Math.min(...polygon.map(p=>p.y)),bottom:Math.max(...polygon.map(p=>p.y)),
+ };
+}
+const arenaBounds=polygonBounds(ARENA_POLYGON),meadowBounds=polygonBounds(MEADOW_POLYGON);
 
 export function drawMinimap(canvas,run) {
   canvas.hidden=!run.inTown&&run.mode!=='meadow';
   if(canvas.hidden)return;
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-  const bounds=run.inTown?TOWN_BOUNDS:meadowBounds;
+  const inMeadow=run.outdoorRegion==='meadow';
+  const bounds=run.inTown?TOWN_BOUNDS:inMeadow?meadowBounds:arenaBounds;
   const scale=Math.min((w-22)/(bounds.right-bounds.left),(h-22)/(bounds.bottom-bounds.top));
   const x=p=>w/2+(p-(bounds.left+bounds.right)/2)*scale;
   const y=p=>h/2+(p-(bounds.top+bounds.bottom)/2)*scale;
@@ -34,7 +39,7 @@ export function drawMinimap(canvas,run) {
     }
   }else{
     ctx.fillStyle='#465f50';ctx.beginPath();
-    for(const [index,point] of ARENA_POLYGON.entries()){
+    for(const [index,point] of (inMeadow?MEADOW_POLYGON:ARENA_POLYGON).entries()){
       if(index===0)ctx.moveTo(x(point.x),y(point.y));
       else ctx.lineTo(x(point.x),y(point.y));
     }
@@ -42,7 +47,11 @@ export function drawMinimap(canvas,run) {
     if(outdoorRegion(run.outdoorRegion).camp)dot(FRONTIER_VENDOR,4,'#87e4c1');
     for(const habitat of outdoorRegion(run.outdoorRegion).habitats)dot(habitat,5,'#a96953');
     for(const enemy of run.enemies)if(enemy.hp>0&&enemy.habitat)dot(enemy,1.8,'#f5a98c');
-    if(run.outdoorRegion==='meadow'&&caravanPoint(run))dot(run.caravanEscort??caravanPoint(run),4,'#ffdf88');
+    if(inMeadow)for(const mark of MEADOW_DISCOVERIES)dot(mark,3,run.fieldClaims[mark.id]?'#8ab9a0':'#8fe9ed');
+    if(inMeadow&&caravanPoint(run))dot(run.caravanEscort??caravanPoint(run),4,'#ffdf88');
+    const boss=run.outdoorBossMarker();
+    if(boss&&boss.status!=='fighting')dot(boss,5,boss.status==='defeated'?'#91bc9d':'#ff7779');
+    for(const enemy of run.enemies)if(enemy.outdoorBoss&&enemy.hp>0)dot(enemy,4,'#ff8d8d');
     if(run.outdoorRegion==='forest')for(const mark of FOREST_LANDMARKS)dot(mark,4,mark.id==='forest-spring'?'#83e5ed':'#d3affe');
     if(run.outdoorRegion==='valley'){
       for(const mark of VALLEY_TOWERS)dot(mark,4.5,run.fieldClaims[mark.id]?'#9ff5da':'#e8b161');

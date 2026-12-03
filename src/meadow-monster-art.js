@@ -109,7 +109,52 @@ function thornBoar(c,t){
   eyes(c,[[18,-24]]);
 }
 
-const designs={boar:thornBoar,slime:berrySlime,'west-slime':mossSlime,runner:swiftHare,bramble:flowerSprite,'north-bramble':bellSprout,brute:mossBoulder};
+function orchidMantis(c,t){
+  for(const [i,x] of [-19,-8,8,18].entries()){
+    const sway=Math.sin(t*9+i*Math.PI)*4;
+    line(c,x,-15,x-6+sway,-2,'#46745b',3.5);
+  }
+  oval(c,-9,-19,16,9,'#85bd79');
+  for(const side of [-1,1])petal(c,-7,-24,side*.72,20,'#ee9cbb');
+  poly(c,[[1,-19],[7,-36],[15,-40],[22,-29],[16,-17]],'#9bc67a',ink,2);
+  poly(c,[[12,-21],[24,-15],[31,-29],[33,-17],[26,-9],[16,-12]],'#d77ca6',ink,2);
+  line(c,10,-34,8,-43,'#547b59',2);line(c,17,-36,22,-45,'#547b59',2);
+  eyes(c,[[14,-30],[19,-30]],'#42543d');
+}
+
+function kiteMoth(c,t){
+  const bob=Math.sin(t*4)*3,flap=.35+.65*Math.abs(Math.sin(t*9));
+  c.save();c.translate(0,bob);
+  for(const side of [-1,1]){
+    c.save();c.scale(side*flap,1);
+    poly(c,[[3,-22],[13,-43],[39,-39],[29,-20],[37,-13],[16,-11]],'#746cbe',ink,2);
+    poly(c,[[7,-24],[16,-38],[31,-36],[22,-24]],'#91ded2');
+    poly(c,[[9,-19],[28,-19],[22,-13]],'#f0c2a2');
+    c.restore();
+  }
+  oval(c,0,-18,8,12,'#e8c991');
+  oval(c,0,-28,8,7,'#ffe8b7');
+  line(c,-4,-31,-9,-40,'#e1c394',1.7);line(c,4,-31,9,-40,'#e1c394',1.7);
+  eyes(c,[[-4,-28],[4,-28]]);
+  c.restore();
+}
+
+function stormCrab(c,t){
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);
+    for(const [i,x] of [11,17,23].entries()){
+      line(c,x,-11,x+6+Math.sin(t*8+i)*2,0,'#466e87',4);
+    }
+    line(c,16,-17,29,-23,'#46788e',5);
+    poly(c,[[26,-20],[24,-31],[29,-36],[35,-30],[35,-35],[41,-32],[38,-22]],'#74c6d4',ink,2);
+    c.restore();
+  }
+  poly(c,[[-22,-8],[-20,-22],[-9,-31],[11,-29],[22,-19],[22,-8],[9,-3],[-12,-3]],'#518ca6',ink,2);
+  poly(c,[[-12,-25],[0,-35],[13,-24],[4,-18],[10,-12],[-8,-8],[-3,-17],[-10,-19]],'#e8da73','#46788e',1);
+  eyes(c,[[-9,-18],[9,-18]]);
+}
+
+const designs={'orchid-mantis':orchidMantis,'kite-moth':kiteMoth,'storm-crab':stormCrab,boar:thornBoar,slime:berrySlime,'west-slime':mossSlime,runner:swiftHare,bramble:flowerSprite,'north-bramble':bellSprout,brute:mossBoulder};
 
 export function drawMeadowMonster(ctx,enemy,time){
   const draw=designs[enemy.habitat];

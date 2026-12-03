@@ -1,4 +1,4 @@
-import {RAID_EVERY, RAID_OPEN, RAID_TIME, RAID_ROOM_HP, raidOpen, raidWindow} from '../src/raid.js';
+import {RAID_EVERY, RAID_OPEN, RAID_TIME, raidBossFor, raidOpen, raidWindow} from '../src/raid.js';
 
 const MAX_PLAYERS=60;
 const DAMAGE_PER_SECOND=3_500;
@@ -22,7 +22,8 @@ export class RaidRooms {
     }
     let round=this.rounds.get(rw);
     if(!round){
-      round={win:rw,hp:RAID_ROOM_HP,ends:Math.min(now+RAID_TIME*1000,rw*RAID_EVERY+RAID_OPEN),players:new Map(),last:0};
+      const boss=raidBossFor(rw);
+      round={win:rw,hp:boss.hp,max:boss.hp,ends:Math.min(now+RAID_TIME*1000,rw*RAID_EVERY+RAID_OPEN),players:new Map(),last:0};
       this.rounds.set(rw,round);
     }
     this.advance(round,now);
@@ -66,7 +67,7 @@ export class RaidRooms {
   }
 
   send(round,member,now,client=member.client){
-    client?.send({t:'raidRoom',win:round.win,hp:round.hp,max:RAID_ROOM_HP,you:member.id,
+    client?.send({t:'raidRoom',win:round.win,hp:round.hp,max:round.max,you:member.id,
       left:round.result?0:Math.max(0,round.ends-now),damage:member.dmg,result:round.result,board:round.board});
   }
 

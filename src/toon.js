@@ -111,7 +111,7 @@ export function drawToonHero(c, x, y, o = {}) {
     // The knight is drawn by the chibi rig like every other class (the painted V8 knight is retired).
     const draw = drawCutoutHero;
     draw(c, {time, moving, phase, attacking, swing, pose, left, back, tier, plus, job, size: CUTOUT_SIZE,
-      look, appearance, armor, helmet,
+      look, appearance, armor, helmet, hideWeapon: o.hideWeapon,
       armorColour: ARMOR_TOON[armor]?.[0],
       drawArmor: armor >= 0 && armor < ARMOR_TOON.length ? wornArmor : null,
       drawHelmet: helmet >= 0 && helmet < TIERS.length ? wornHelmet : null,
@@ -420,7 +420,10 @@ export const THEMES = [
   {id: 'clockwork', bossName: 'ไททันฟันเฟือง', ground: '#a89a84', ground2: '#988a74', stone: '#c8b89a', rim: '#6a5a44', edge: '#2a2420', edge2: '#3a322a', slime: ['#ffd27a', '#c88a3a'], body: '#5a8ab0', body2: '#2a4a6a', accent: '#ffd25a', glow: '#fff0c0', eye: '#5ae8ff', portal: '#ffb43a'},
   {id: 'haunted', bossName: 'เจ้าชายแวมไพร์', ground: '#4a4258', ground2: '#3e374c', stone: '#6a6278', rim: '#2a2436', edge: '#100c18', edge2: '#1a1424', slime: ['#b0ff9a', '#4a9a5a'], body: '#6a4a8a', body2: '#3a1a4a', accent: '#9aff7a', glow: '#d0ffd0', eye: '#ff3a5a', portal: '#9aff7a'},
   {id: 'sakura', bossName: 'จิ้งจอกเก้าหาง', ground: '#f4e4dc', ground2: '#ecd4cc', stone: '#d8c0b4', rim: '#a87a6a', edge: '#4a2a3a', edge2: '#5a3448', slime: ['#ffd4e4', '#ff8ab4'], body: '#ff8ab4', body2: '#a83a6a', accent: '#ffb4d0', glow: '#fff0f6', eye: '#2b2133', portal: '#ff8ab4'},
-  {id: 'void', bossName: 'มังกรกลืนดาว', ground: '#2a2050', ground2: '#221a44', stone: '#4a3a80', rim: '#1a1238', edge: '#05030f', edge2: '#0c0820', slime: ['#b4a8ff', '#5a40d0'], body: '#5a40d0', body2: '#1e1060', accent: '#ff8ad8', glow: '#e0d8ff', eye: '#ffe27a', portal: '#8a7aff'}
+  {id: 'void', bossName: 'มังกรกลืนดาว', ground: '#2a2050', ground2: '#221a44', stone: '#4a3a80', rim: '#1a1238', edge: '#05030f', edge2: '#0c0820', slime: ['#b4a8ff', '#5a40d0'], body: '#5a40d0', body2: '#1e1060', accent: '#ff8ad8', glow: '#e0d8ff', eye: '#ffe27a', portal: '#8a7aff'},
+  {id: 'crystal', bossName: 'ผู้พิทักษ์แกนสุริยุปราคา', ground: '#28273d', ground2: '#242235', stone: '#615374',
+    rim: '#161525', edge: '#070710', edge2: '#161124', slime: ['#ffd29a', '#9b534d'], body: '#9d625e',
+    body2: '#482748', accent: '#ffd199', glow: '#ffe9c8', eye: '#ffbb7a', portal: '#e19c70'}
 ];
 // Stages 1-10 are world 1 (forest), 11-20 world 2, and so on.
 export function themeFor(stage = 1) {return THEMES[(Math.ceil(Math.max(1, stage) / 10) - 1) % THEMES.length];}
@@ -431,14 +434,15 @@ function hpBar(c, e, y) {
   c.fillStyle = '#1e3a38cc';c.fillRect(-18, y, 36, 4);c.fillStyle = '#f2b38a';c.fillRect(-18, y, 36 * Math.max(0, e.hp / e.max), 4);
 }
 export function drawToonMonster(c, e, time, player) {
-  const th = themeFor(e.stage), flash = e.flash > 0, f = col => flash ? '#fff6dc' : col;
+  const th = themeFor(e.artStage??e.stage), flash = e.flash > 0, f = col => flash ? '#fff6dc' : col;
   const t = time + e.id * .37, faceLeft = e.walkFacing ? e.walkFacing < 0 : player.x < e.x;
   LW = 1.8;SHADE = !flash;SHADE_MIN = 9; // only bodies: crowds of monsters stay cheap
   c.save();c.translate(e.x, e.y);
   if (e.type === 'boss') bossAura(c, e, th, time);
   E(c, 0, 2, e.r * 1.1, e.r * .38, '#10303045', null);
   if (e.slow > 0) E(c, 0, 0, e.r * 1.35, e.r * .5, '#9fe0ff40', null);
-  c.save();if (faceLeft) c.scale(-1, 1);
+  const artScale=e.artScale??1;
+  c.save();c.scale(faceLeft?-artScale:artScale,artScale);
   if (e.rage) c.translate(Math.sin(time * 40) * (e.berserk ? 3 : 1.6), 0);
   if (e.berserk) c.scale(1.12, 1.12);
   if (VARIANT[th.id]?.[e.type]) VARIANT[th.id][e.type](c, th, f, t, e);
@@ -452,14 +456,14 @@ export function drawToonMonster(c, e, time, player) {
   else if (e.type === 'spitter') spitter(c, th, f, t, e);
   else if (e.type === 'archer') caster(c, th, f, t, e);
   else if (e.type === 'elite') beast(c, th, f, t, e);
-  else if (e.raid) riftLord(c, f, t, e);
+  else if (e.raid && (!e.artStage || e.artStage===121)) riftLord(c, f, t, e);
   else if (e.type === 'boss') titan(c, th, f, t, e);
   else slime(c, th, f, t, e);
   c.restore();
   if (e.rage) rageEmbers(c, e, time);
   if (e.berserk) {c.save();c.globalAlpha = .25 + .2 * Math.sin(time * 12);glowDot(c, 0, -e.r * 2.2, e.r * 3.2, '#ff1a2a');c.restore();}
   LW = 1.4;SHADE = false;SHADE_MIN = 3.5;
-  hpBar(c, e, e.type === 'elite' ? -82 : e.type === 'brute' ? -80 : e.type === 'imp' ? -48 : e.type === 'spitter' ? -66 : -e.r * 3.4);
+  hpBar(c, e, e.type === 'elite' ? -82 : e.type === 'brute' ? -80 : e.type === 'imp' ? -48 : e.type === 'spitter' ? -66 : e.artScale ? -42 * 3.4 * artScale : -e.r * 3.4);
   c.restore();
 }
 // Field creatures have distinct silhouettes and keep the shared hit/slow effects.
