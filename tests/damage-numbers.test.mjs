@@ -7,6 +7,11 @@ test('hit stacks show the latest five per enemy, newest at the bottom, with zoom
  assert.equal(layoutDamageNumbers([...effects,hit(900,2)]).length,6);
  assert.equal(layoutDamageNumbers(Array.from({length:80},(_,i)=>hit(i+10,i))).length,40);
 });
+test('columns for enemies standing together spread sideways instead of piling up',()=>{
+ for(const zoom of [.5,1]){const rows=layoutDamageNumbers([hit(11,1),hit(22,2),hit(33,3)],zoom),xs=rows.map(r=>r.x).sort((a,b)=>a-b);
+  for(let i=1;i<xs.length;i++)assert.ok((xs[i]-xs[i-1])*zoom>=44,`columns ${xs} overlap at zoom ${zoom}`);}
+ const far=layoutDamageNumbers([hit(11,1),{...hit(22,2),x:400}]);assert.deepEqual(far.map(r=>r.x),[98.5,398.5]);
+});
 test('non-damage, tiny and expired entries are ignored; layout never mutates combat effects',()=>{
  const effects=[hit(500),hit(0),hit(NaN),hit(25,1,0),{kind:'xpText',value:50}],copy=structuredClone(effects);
  assert.equal(layoutDamageNumbers(effects).length,1);assert.deepEqual(effects,copy);

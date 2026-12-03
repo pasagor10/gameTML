@@ -7,13 +7,18 @@ export function layoutDamageNumbers(effects,zoom=1){
   const key=f.targetId??`${Math.round(f.x/30)}:${Math.round(f.y/30)}`;
   if(!groups.has(key))groups.set(key,[]);groups.get(key).push(f);
  }
- const unit=1/Math.max(.15,zoom);
+ const unit=1/Math.max(.15,zoom),placed=[];
  for(const group of groups.values()){
   const hits=group.slice(-5),anchor=hits.at(-1);
+  // Enemies packed together would stack their columns into one unreadable pile:
+  // nudge each column sideways until it clears the columns already placed.
+  let ax=anchor.x;
+  for(let tries=0;tries<6&&placed.some(p=>Math.abs(p.x-ax)<44*unit&&Math.abs(p.y-anchor.y)<70*unit);tries++)ax=anchor.x+(tries%2?-1:1)*Math.ceil((tries+1)/2)*48*unit;
+  placed.push({x:ax,y:anchor.y});
   for(let i=0;i<hits.length;i++){
    const f=hits[i],age=Math.max(0,Math.min(1,1-f.life/f.max)),row=hits.length-1-i;
    const pop=age<.16?1+Math.sin(age/.16*Math.PI)*.14:1;
-   visible.push({f,x:anchor.x+((row%2)*3-1.5)*unit,y:anchor.y-(row*22+age*17+10)*unit,alpha:Math.min(1,(1-age)/.3)*(1-row*.07),pop,unit});
+   visible.push({f,x:ax+((row%2)*3-1.5)*unit,y:anchor.y-(row*22+age*17+10)*unit,alpha:Math.min(1,(1-age)/.3)*(1-row*.07),pop,unit});
   }
  }
  return visible.slice(-40);

@@ -683,7 +683,8 @@ function buildObjects(){
  add(board.x,board.y,sprite(220,176,110,159,questBoard));
  add(market.x,market.y-64,sprite(240,155,120,137,c=>storefrontSign(c,'ตลาดผู้เล่น','#dfad82')));
  const signage=[
-  [-122,480,[['ลานคริสตัล',-1],['ตลาดผู้เล่น',1]]],
+  // Kept clear of the south gate's spires and its banner (gate posts reach x=±198).
+  [-300,430,[['ลานคริสตัล',-1],['ตลาดผู้เล่น',1]]],
   [100,88,[['ย่านช่างฝีมือ',-1],['ย่านการค้า',1]]],
   [938,485,[['กิลด์และภารกิจ',-1],['โรงเตี๊ยม',1]]],
  ];

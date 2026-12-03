@@ -621,3 +621,67 @@
   .sanctuary-buy, .sanctuary-egg details { grid-column: 1 / -1; }
   .sanctuary-roster, .sanctuary-results ul { grid-template-columns: repeat(auto-fit,minmax(89px,1fr)); }
 }
+
+/* Toasts and the movement hint sit on a dark pill so they stay readable
+   over light worlds (ice, sky, candy, sakura) as well as dark ones. */
+#game #toast {
+ width: max-content;
+ max-width: min(90%, 560px);
+ padding: 6px 16px;
+ border-radius: 999px;
+ background: #14102acc;
+ border: 1px solid #ffffff1f;
+ box-shadow: 0 4px 14px #0006;
+ line-height: 1.45;
+ z-index: 6;
+}
+#game #toast:empty { display: none; }
+body[data-town=true] #game #toast { top: 16%; }
+#game footer .hint {
+ width: max-content;
+ padding: 3px 10px;
+ border-radius: 999px;
+ background: #14102ab3;
+ color: #f1ecff;
+ font-size: 11px;
+}
+
+/* Landscape phones (short and wide): the width-based phone/tablet rules pushed the stage
+   plate into the middle of the field over the hero, and the 2x4 skill grid climbed into the
+   party / ranking / world-boss column. Keep the middle of the screen clear instead:
+   stage plate in the top row between the hero card and the right column, skills in one
+   row just above the action bar. */
+@media (max-height: 500px) and (min-width: 601px) {
+  #game .hero-card { width: 220px; padding: 5px 8px 5px 5px; gap: 7px; }
+  #game .portrait { width: 46px; height: 46px; }
+  #game .stage-plate {
+   top: 0;
+   left: calc(220px + 12px);
+   right: 186px;
+   width: auto;
+   max-width: 340px;
+   margin: 0 auto;
+   transform: none;
+   padding: 4px 10px 5px;
+  }
+  #game .stage-plate .objective.sp-tip { display: none; }
+  #game .objective, #game #bossbar { top: 118px; }
+  #game .skill-hud {
+   bottom: calc(78px + var(--sab, 0px));
+   right: 8px;
+   flex-direction: row;
+   align-items: flex-end;
+   gap: 8px;
+  }
+  #game .skill-hud #next { display: none; }
+  #game .skill-slots { grid-template-columns: repeat(8, 40px); gap: 4px; }
+  #game .skill-slot { width: 40px; height: 40px; }
+  #game .combat-actions { order: -1; }
+  #game .combat-actions #dodgeBtn, #game #manualAttack { height: 40px; }
+  #game #toast { top: 30%; font-size: 15px; }
+}
+@media (max-height: 500px) and (min-width: 601px) and (max-width: 720px) {
+  #game .skill-slots { grid-template-columns: repeat(8, 34px); }
+  #game .skill-slot { width: 34px; height: 34px; }
+  #game .combat-actions #dodgeBtn, #game #manualAttack { height: 34px; min-width: 56px; }
+}
