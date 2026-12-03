@@ -6,7 +6,7 @@ import {FIELD_POINTS} from './field-points.js';
 import {fieldMarks,EVENT_RADIUS} from './field-events.js';
 import {MATERIALS,RECIPES} from './materials.js';
 import {QUEST_UI_TEXT} from './quest-data.js';
-import {MEADOW_DISCOVERIES} from './meadow.js';
+import {MEADOW_DISCOVERIES,MEADOW_NAME} from './meadow.js';
 import {caravanObjective,caravanPoint,drawCaravanMark} from './meadow-caravan.js';
 import {canBackgroundFarm,pendingFarmCheckpoint} from './background-auto.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
