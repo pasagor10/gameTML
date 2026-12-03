@@ -86,12 +86,20 @@ function window(c,x,y,w,h,glaze='#efbf76'){
  line(c,x+w/2,y+4,x+w/2,y+h-2,'#86594e',2);
  line(c,x+2,y+h*.54,x+w-2,y+h*.54,'#86594e',2);
 }
+// World rectangles of the painted shop signs, filled in as their sprites are baked.
+const SIGNS=[];
+let signOrigin=null;
+export const townSigns=()=>SIGNS;
 function sign(c,name,x,y,minimum){
  c.save();
- const size=23;
+ const size=27;
  c.font=`bold ${size}px "Chakra Petch","Noto Sans Thai",sans-serif`;
- const w=Math.max(minimum,c.measureText(name).width+24);
- rr(c,x-w/2,y-15,w,30,6,'#5f424a','#ffe0a3',2.5);
+ const w=Math.max(minimum,c.measureText(name).width+26);
+ rr(c,x-w/2,y-18,w,36,7,'#5f424a','#ffe0a3',2.5);
+ if(signOrigin){
+  const m=c.getTransform();
+  SIGNS.push({left:signOrigin.x+m.e+(x-w/2)*m.a,right:signOrigin.x+m.e+(x+w/2)*m.a,top:signOrigin.y+m.f+(y-18)*m.d,bottom:signOrigin.y+m.f+(y+18)*m.d});
+ }
  text(c,name,x,y+1,size,'#fff5da');
  c.restore();
 }
@@ -570,7 +578,11 @@ function animal(c,x,y,k,color){
 let island,objects;
 function cacheObjects(){
  const list=[];
- const add=(x,y,w,h,anchor,draw,live=null)=>list.push({x,y,w,h,anchor,spr:sprite(w,h,w/2,anchor,draw),live});
+ const add=(x,y,w,h,anchor,draw,live=null)=>{
+  signOrigin={x:x-w/2,y:y-anchor};
+  list.push({x,y,w,h,anchor,spr:sprite(w,h,w/2,anchor,draw),live});
+  signOrigin=null;
+ };
  for(const b of TOWN_BUILDINGS){
   const x=b.x+b.w/2,y=b.y+b.h;
   add(x,y,b.w+105,307,267,c=>(BUILD_ART[b.id]??cottage)(c,b),b.id==='forge'?forgeLive:null);
@@ -584,7 +596,7 @@ function cacheObjects(){
   }));
   list.push({x,y,w:208*k,h:226*k,anchor:202*k,spr:treeSprites.get(key)});
  }
- for(const s of TOWN_STALLS)add(s.x,s.y,119,96,82,c=>{
+ for(const s of TOWN_STALLS)add(s.x,s.y,190,104,90,c=>{
   marketStall(c,s.awning);
   if(s.awning==='#58968b')sign(c,'ตลาดผู้เล่น',0,-40,84);
  });
@@ -719,12 +731,14 @@ function residentProp(c,kind){
  }
  c.restore();
 }
+// Resident names hang below the feet; shop signs and the talk bubble own the space above.
+export const NAME_DROP=24;
 function residentName(c,name,x,y){
  c.save();
- c.font='bold 17px "Chakra Petch","Noto Sans Thai",sans-serif';
+ c.font='bold 19px "Chakra Petch","Noto Sans Thai",sans-serif';
  const width=c.measureText(name).width+16;
- rr(c,x-width/2,y-9,width,18,5,'#624553e8','#ffe2a0',1.1);
- text(c,name,x,y+1,17,'#fff2cf');
+ rr(c,x-width/2,y-11,width,22,6,'#624553e8','#ffe2a0',1.1);
+ text(c,name,x,y+1,19,'#fff2cf');
  c.restore();
 }
 function visibleTown(c){
@@ -752,12 +766,13 @@ export function drawTownResidents(c,time,drawHero,peers,self){
  person(self.p.x,self.p.y,{job:self.job,appearance:self.appearance,look:self.look,tier:self.weaponTier,plus:self.weaponPlus,armor:self.armorLook,helmet:self.helmetLook,time,moving:self.moving,direction:self.direction,facing:self.facing},self.name,'#fff8d9');
  people.sort((a,b)=>a.y-b.y);
  let i=0;
+ const names=[];
  const drawPerson=p=>{
   shadow(c,p.x,p.y+5,20,6);
   c.save();c.translate(p.x,p.y);c.scale(.69,.69);drawHero(c,0,0,p.look);
   if(p.npc)residentProp(c,p.look.held);
   c.restore();
-  if(p.npc)residentName(c,p.name,p.x,p.y-82);
+  if(p.npc)names.push(p);
   else if(p.name){
    c.save();c.textAlign='center';c.font='700 15px "Chakra Petch","Noto Sans Thai",sans-serif';
    c.strokeStyle='#514354';c.lineWidth=3;c.strokeText(p.name,p.x,p.y-81);c.fillStyle=p.color;c.fillText(p.name,p.x,p.y-81);c.restore();
@@ -770,6 +785,7 @@ export function drawTownResidents(c,time,drawHero,peers,self){
   if(o.live){c.save();c.translate(o.x,o.y);o.live(c,t);c.restore();}
  }
  while(i<people.length)drawPerson(people[i++]);
+ for(const p of names)residentName(c,p.name,p.x,p.y+NAME_DROP);
  for(const n of TOWN_NPCS)if(visible(n))drawQuestBadge(c,{x:n.x,y:n.y-32},npcQuestBadge(self,n.id));
 }
 

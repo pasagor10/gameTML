@@ -6,7 +6,7 @@ import {outdoorGates} from '../src/twilight.js';
 import {isInArena} from '../src/arena.js';
 import {QUEST_STEPS} from '../src/quests.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HUNT_TARGET, MEADOW_HABITATS, MEADOW_RESPAWN_SECONDS, atMeadowGate} from '../src/meadow.js';
-import {atTownGate, GATE_RETURN, HOME_START, TOWN_BOUNDS, TOWN_NPCS, TOWN_SPAWN, TOWN_FOUNTAIN, townCamera} from '../src/safe-town.js';
+import {atTownGate, GATE_RETURN, HOME_START, TOWN_BOUNDS, TOWN_NPCS, TOWN_SPAWN, TOWN_FOUNTAIN, PORTRAIT_UNDERSIDE, townCamera} from '../src/safe-town.js';
 
 test('the Lanna quest requires meeting the guard, hunting, and reporting back', () => {
   const run = new Run(() => .5);
@@ -95,19 +95,30 @@ test('the city camera follows the hero and frames the island on wide screens', (
     if(width>=1280)assert.ok(edge>=TOWN_BOUNDS.right-TOWN_BOUNDS.left);
     else assert.ok(market.x-home.x>400,'the portrait camera follows the river crossing');
     if(width>=700)assert.ok(home.y>market.y);
-    else assert.equal(market.y,0,"the portrait camera stops at the north edge");
+    else{
+      const top=market.y-height/(2*market.z);
+      assert.ok(top>=TOWN_BOUNDS.top-60,"the portrait camera shows at most a sliver of sky above the gate");
+    }
   }
 });
 
-test('the portrait town camera fits the fountain and two shop signs on entry',()=>{
+test('the portrait town camera fits the fountain and two shopkeepers on entry',()=>{
   const width=375,height=812;
   const camera=townCamera(TOWN_SPAWN,width,height);
   const x=point=>width/2+(point.x-camera.x)*camera.z;
   const y=point=>camera.cy+(point.y-camera.y)*camera.z;
-  assert.ok((TOWN_BOUNDS.top-(camera.y-height/(2*camera.z)))*camera.z<height*.14);
-  for(const p of [TOWN_FOUNTAIN,...TOWN_NPCS.filter(n=>n.id==='arms'||n.id==='potions')]){
-    assert.ok(x(p)>20&&x(p)<width-20);
-    assert.ok(y(p)>0&&y(p)<height);
+  assert.ok((TOWN_BOUNDS.top-(camera.y-height/(2*camera.z)))*camera.z<height*.08);
+  assert.ok(x({x:TOWN_FOUNTAIN.x-TOWN_FOUNTAIN.rx})>0&&x({x:TOWN_FOUNTAIN.x+TOWN_FOUNTAIN.rx})<width,'the whole fountain is on screen');
+  // Clear of the top HUD (~130px) and the bottom bar (~120px).
+  const shops=TOWN_NPCS.filter(n=>['arms','potions','forge','pets'].includes(n.id)&&x(n)>20&&x(n)<width-20&&y(n)>130&&y(n)<height-120);
+  assert.ok(shops.length>=2,`only ${shops.map(n=>n.id)} on screen`);
+});
+
+test('the portrait town camera keeps the island underside to a sliver at the south rim',()=>{
+  for(const [width,height] of [[375,812],[390,664],[430,932]]){
+    const camera=townCamera({x:565,y:560},width,height);
+    const underside=(camera.y+height/(2*camera.z)-TOWN_BOUNDS.bottom)*camera.z;
+    assert.ok(underside<=PORTRAIT_UNDERSIDE+1,`${width}x${height}: ${Math.round(underside)}px under the rim`);
   }
 });
 

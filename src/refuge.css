@@ -382,10 +382,16 @@ body[data-town="true"] #safe-town-ui .town-talk::after {
  }
  body[data-town="true"] #safe-town-ui .refuge-banner .main-quest-hud {display:none;}
  body[data-town="true"] #safe-town-ui .town-talk {width:60px;min-height:38px;}
+ /* Ten shortcuts do not fit one phone row: lay them out five by two so none is cut off. */
  body[data-town="true"] #safe-town-ui .refuge-dock {
-   bottom:calc(58px + env(safe-area-inset-bottom));max-width:calc(100vw - 18px);height:47px;
+   bottom:calc(58px + env(safe-area-inset-bottom));left:9px;right:9px;width:auto;max-width:none;height:auto;
+   transform:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px;overflow:visible;
  }
- body[data-town="true"] #safe-town-ui .refuge-dock button {min-height:40px;}
+ body[data-town="true"] #safe-town-ui .refuge-dock button {
+   width:auto;min-width:0;min-height:44px;padding:4px 1px;gap:1px;border-right-color:transparent;
+ }
+ body[data-town="true"] #safe-town-ui .refuge-dock b {width:24px;height:22px;font-size:18px;}
+ body[data-town="true"] #safe-town-ui .refuge-dock button span {font-size:10.5px;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
  body[data-town="true"] #game .play-actions {
    left:9px;right:9px;bottom:max(8px,env(safe-area-inset-bottom));justify-content:space-between;
  }
@@ -400,9 +406,17 @@ body[data-town="true"] #safe-town-ui .town-talk::after {
  body[data-town="true"][data-screen="playing"] #game #toast {
    top:174px;max-width:184px;padding:4px 8px;font-size:12px;line-height:1.28;
  }
- body[data-town="true"]:has(#safe-town-ui:not([hidden]) #town-shortcuts:not([hidden])) #game #toast {visibility:hidden;}
+ body[data-town="true"]:has(#safe-town-ui:not([hidden]) #town-shortcuts:not([hidden])) :is(#game #toast,#game #minimap) {visibility:hidden;}
  body[data-town="true"] #game .hero-card {width:174px;max-width:174px;min-height:50px;}
  body[data-town="true"] #game .hero-card .portrait {width:36px;height:36px;flex:0 0 36px;}
  body[data-town="true"] #game .hero-card .hero-info {min-width:0;}
  body[data-town="true"] #game .hero-card .hero-nm {overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+}
+
+/* The talk bubble points at the resident from whichever side it sits on. */
+body[data-town="true"] #safe-town-ui .town-talk[data-side="right"]::after {
+  top:calc(50% - 4px);left:auto;right:100%;border-top-color:transparent;border-right-color:#ae8264;
+}
+body[data-town="true"] #safe-town-ui .town-talk[data-side="left"]::after {
+  top:calc(50% - 4px);left:100%;border-top-color:transparent;border-left-color:#ae8264;
 }

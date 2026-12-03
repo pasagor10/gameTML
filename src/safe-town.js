@@ -120,14 +120,31 @@ export function constrainTown(point,r=18){
  return {...TOWN_SPAWN};
 }
 
+// Screen pixels of cliff shown under the southern rim; the bottom bar covers most of it.
+export const PORTRAIT_UNDERSIDE=90;
 export function townCamera(player,width,height){
- const z=explorationZoom(width,height,2610,1660,.40);
  const mobile=width<700;
+ if(mobile){
+  // Portrait phones zoom in so the island fills the screen top to bottom;
+  // the camera follows the hero but never shows more than a sliver of sky
+  // above the gate or of the island's underside below the southern rim.
+  const z=Math.max(.5,height/1250,width/640);
+  const halfW=width/(2*z),halfH=height/(2*z);
+  const clamp=(value,lo,hi)=>lo>hi?(lo+hi)/2:Math.max(lo,Math.min(hi,value));
+  return {
+   z,
+   // A little east of the hero, where the shops and the market stand.
+   x:clamp(player.x+60,TOWN_BOUNDS.left+halfW-40,TOWN_BOUNDS.right-halfW+40),
+   y:clamp(player.y-40,TOWN_BOUNDS.top-60+halfH,TOWN_BOUNDS.bottom+PORTRAIT_UNDERSIDE/z-halfH),
+   cy:height/2,
+  };
+ }
+ const z=explorationZoom(width,height,2610,1660,.40);
  const center=(value,edge,focus)=>Math.max(focus-edge,Math.min(focus+edge,value));
  return {
   z,
-  x:mobile?center(player.x+152,770,60):center(player.x*.22,128,0),
-  y:mobile?Math.max(0,Math.min(151,player.y*.45-25)):Math.max(-135,Math.min(44,player.y*.15-55)),
+  x:center(player.x*.22,128,0),
+  y:Math.max(-135,Math.min(44,player.y*.15-55)),
   cy:height/2,
  };
 }

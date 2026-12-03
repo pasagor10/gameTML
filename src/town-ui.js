@@ -1,5 +1,6 @@
 import {MAIN_QUEST_TITLE,QUEST_STEPS} from './quests.js';
 import {TOWN_NPCS,nearestTownNPC,townDistrict} from './safe-town.js';
+import {townSigns} from './town-art.js';
 
 const WELCOME_MS=2500;
 const MOBILE_TOWN='(max-width: 699px)';
@@ -80,14 +81,36 @@ export function mountTownUI({getRun,onInteract,onLeave,onChat,menuButton,minimap
    if(minimap.dataset.townSide!==side){minimap.dataset.townSide=side;lastAt=-Infinity;}
   }
   if(!nearby){action.hidden=true;return;}
-  const x=Math.round(width/2+(nearby.x-camera.x)*camera.z);
-  const y=Math.round(camera.cy+(nearby.y-115-camera.y)*camera.z);
-  const w=mobile.matches?30:37,h=mobile.matches?38:33;
-  const screenX=[x,x+13,x-13].find(px=>px-w>5&&px+w<width-5&&y-h>5&&y<height-5&&
-   !obstacles.some(r=>px+w>r.left&&px-w<r.right&&y>r.top&&y-h<r.bottom));
-  action.hidden=screenX===undefined;
-  if(screenX!==undefined&&(screenX!==actionX||y!==actionY)){
-   action.style.left=screenX+'px';action.style.top=y+'px';actionX=screenX;actionY=y;
+  // The bubble sits beside the resident's head, never over a shop sign or the HUD.
+  const sx=wx=>width/2+(wx-camera.x)*camera.z,sy=wy=>camera.cy+(wy-camera.y)*camera.z;
+  const w=mobile.matches?30:37,h=mobile.matches?38:33,gap=7;
+  const headX=sx(nearby.x),headY=sy(nearby.y-62),half=24*camera.z;
+  const signs=townSigns().map(r=>({left:sx(r.left),right:sx(r.right),top:sy(r.top),bottom:sy(r.bottom)}));
+  // The hero's own head and name count too, so the bubble never hides who is talking.
+  signs.push({left:sx(player.x-30),right:sx(player.x+30),top:sy(player.y-100),bottom:sy(player.y)});
+  // Overlap (in px²) with signs and HUD, padded so the bubble's tail clears them too.
+  const pad=6;
+  const overlap=(cx,bottom)=>[...obstacles,...signs].reduce((sum,r)=>{
+   const ox=Math.min(cx+w+pad,r.right)-Math.max(cx-w-pad,r.left),oy=Math.min(bottom+pad,r.bottom)-Math.max(bottom-h-pad,r.top);
+   return sum+(ox>0&&oy>0?ox*oy:0);
+  },0);
+  const onScreen=(cx,bottom)=>cx-w>5&&cx+w<width-5&&bottom-h>5&&bottom<height-5;
+  const sideY=headY+h/2,lift=h*.8;
+  const spots=[
+   {side:'right',x:headX+half+gap+w,y:sideY},
+   {side:'left',x:headX-half-gap-w,y:sideY},
+   {side:'right',x:headX+half+gap+w,y:sideY-lift},
+   {side:'left',x:headX-half-gap-w,y:sideY-lift},
+   {side:'top',x:headX,y:sy(nearby.y-115)},
+   {side:'right',x:headX+half+gap+w,y:sideY+lift},
+   {side:'left',x:headX-half-gap-w,y:sideY+lift},
+  ].map(p=>({...p,x:Math.round(p.x),y:Math.round(p.y)})).filter(p=>onScreen(p.x,p.y))
+   .map(p=>({...p,hit:overlap(p.x,p.y)}));
+  // First clear spot in order of preference, else the least covered one.
+  const spot=spots.find(p=>!p.hit)??spots.reduce((best,p)=>p.hit<best.hit?p:best,spots[0]);
+  action.hidden=!spot;
+  if(spot&&(spot.x!==actionX||spot.y!==actionY||action.dataset.side!==spot.side)){
+   action.style.left=spot.x+'px';action.style.top=spot.y+'px';action.dataset.side=spot.side;actionX=spot.x;actionY=spot.y;
   }
  }
 
