@@ -248,3 +248,93 @@ body:not([data-screen="playing"]) #minimap { display: none; }
 @media (max-width: 700px) {
   #safe-town-ui .refuge-dock button { flex: 0 0 60px; width: 60px; }
 }
+
+/* Warm paper and brass hardware echo the riverside's hand-painted signs. */
+body[data-town="true"] {
+  --town-paper: linear-gradient(145deg,#fff0d5f3,#ead1a8f2);
+  --town-wood: #a67d5d;
+  --town-ink: #453244;
+  --town-shadow: 0 2px 0 #815e4c,0 5px 13px #5d46653d;
+}
+body[data-town="true"] #safe-town-ui :is(.refuge-banner,.refuge-dock) {
+  background: var(--town-paper);
+  color: var(--town-ink);
+  border: 1px solid var(--town-wood);
+  box-shadow: var(--town-shadow),inset 0 0 0 2px #ffedc9a0;
+  border-radius: 9px;
+}
+body[data-town="true"] #safe-town-ui .refuge-banner {top: 11px; padding: 6px 17px;}
+body[data-town="true"] #safe-town-ui .refuge-banner h2 {color: #613f4d; font-size: 20px; letter-spacing: 0;}
+body[data-town="true"] #safe-town-ui .refuge-banner .main-quest-hud,
+body[data-town="true"] #safe-town-ui .refuge-district {color: #79524c; font-weight: 700;}
+body[data-town="true"] #safe-town-ui .refuge-dock {
+  bottom: 15px; padding: 3px; scrollbar-width: thin; scrollbar-color: #ac7961 #f5dfc1;
+}
+body[data-town="true"] #safe-town-ui .refuge-dock button {
+  min-width: 0; padding: 4px 10px; gap: 5px; border-right-color: #aa80533d;
+  color: #513d4d; box-shadow: none;
+}
+body[data-town="true"] #safe-town-ui .refuge-dock b {color: #8b5049; width: 20px; height: 30px; font-size: 19px;}
+body[data-town="true"] #safe-town-ui .refuge-dock small {display: none;}
+body[data-town="true"] #safe-town-ui .refuge-dock button:is(:hover,.is-near) {
+  background: #bf8a5d42; border-color: #ae7c63; transform: none;
+}
+body[data-town="true"] #safe-town-ui .refuge-interact {bottom: 83px;}
+body[data-town="true"] #safe-town-ui .refuge-interact span {color: #573846; background: #fce9cdeb; border: 1px solid #b48a62;}
+body[data-town="true"] #safe-town-ui .refuge-interact button {box-shadow: var(--town-shadow);}
+body[data-town="true"] #game :is(.hero-card,.power-pill,.play-actions .act,#pause,#soundBtn,.score>span,.social-fab) {
+  background: var(--town-paper);
+  color: var(--town-ink);
+  border-color: var(--town-wood);
+  box-shadow: var(--town-shadow);
+  text-shadow: none;
+}
+body[data-town="true"] #game :is(.hero-card .hero-row,.hero-card .m-num,.hero-card .hero-nm,.hero-card #classLabel,#townBtn .bl,#level) {color: #49334c; text-shadow: none;}
+body[data-town="true"] #game #minimap {border-color:#d5ad82; box-shadow:var(--town-shadow);}
+body[data-town="true"] #game #atmosphere {opacity:0;}
+@media(max-width:700px) {
+  body[data-town="true"] #safe-town-ui .refuge-banner {
+    top: 96px; left: 9px; width: auto; max-width: 246px; padding: 5px 9px; text-align: left;
+  }
+  body[data-town="true"] #safe-town-ui .refuge-banner h2 {font-size: 15px;}
+  body[data-town="true"] #safe-town-ui .refuge-district {font-size: 10px;}
+  body[data-town="true"] #safe-town-ui .refuge-banner .main-quest-hud {font-size: 10px; line-height: 1.25;}
+  body[data-town="true"] #safe-town-ui .refuge-dock {
+    bottom: 72px; flex-wrap: nowrap; justify-content: flex-start; padding: 2px; max-width: 356px;
+  }
+  body[data-town="true"] #safe-town-ui .refuge-dock button {flex: 0 0 62px; padding: 3px 2px; min-height: 44px; gap: 0;}
+  body[data-town="true"] #safe-town-ui .refuge-dock b {height: 21px;}
+  body[data-town="true"] #safe-town-ui .refuge-dock span {font-size: 10px;}
+  body[data-town="true"] #safe-town-ui .refuge-interact {bottom: 136px;}
+  body[data-town="true"] #game #minimap {width: 71px; height: 48px; bottom: 128px; right: 9px;}
+}
+
+body[data-town="true"] #game :is(.party-chip,.rank-chip,.pause-btn,.mini-btn) {
+  background: var(--town-paper);
+  color: var(--town-ink);
+  border-color: var(--town-wood);
+  box-shadow: var(--town-shadow);
+}
+body[data-town="true"] #game :is(.party-chip,.rank-chip) small {color:#75534f;}
+@media(max-width:700px) {
+  body[data-town="true"] #safe-town-ui .refuge-banner {top: 94px; max-width:185px; padding: 4px 8px;}
+  body[data-town="true"] #safe-town-ui .refuge-banner .main-quest-hud {letter-spacing:0;}
+  body[data-town="true"] #game :is(.party-chip,.rank-chip) {width:72px; padding:4px; min-height:29px; font-size:10px; line-height:1;}
+  body[data-town="true"] #game :is(.party-chip,.rank-chip) small {display:none;}
+  body[data-town="true"] #safe-town-ui .refuge-dock {
+    display: flex; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+  }
+  body[data-town="true"] #safe-town-ui[hidden] .refuge-dock {display:none;}
+}
+body[data-town="true"] #game .sys button {
+  background:var(--town-paper); color:var(--town-ink); border-color:var(--town-wood);
+  box-shadow:var(--town-shadow);
+}
+@media(max-width:700px) {
+  body[data-town="true"] #safe-town-ui .refuge-banner {top:auto; bottom:126px; max-width:218px; line-height:1.12;}
+  body[data-town="true"] #safe-town-ui .refuge-banner h2 {font-size:14px; white-space:nowrap;}
+  body[data-town="true"] #safe-town-ui .refuge-banner .main-quest-hud {margin-top:1px; font-size:9px;}
+  body[data-town="true"] #safe-town-ui .refuge-dock {height:52px; align-items:stretch;}
+  body[data-town="true"] #safe-town-ui [data-town-exit] {order:-1;}
+  body[data-town="true"] #game #minimap {bottom:130px;}
+}

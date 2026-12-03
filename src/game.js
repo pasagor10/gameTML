@@ -26,7 +26,7 @@ import{drawTwilightForest,twilightProps,drawTwilightProp}from'./twilight-art.js'
 import {openDuelArena} from './duel-ui.js';
 import{installPlayInsights,reportClientIssue}from'./play-insights.js';
 import{openFeedback}from'./feedback.js';
-import{TOWN_NPCS,HOME_START,GATE_RETURN,atTownGate,nearestTownNPC,townCamera,townNPCAt}from'./safe-town.js';
+import{TOWN_NPCS,TOWN_SPAWN,GATE_RETURN,atTownGate,nearestTownNPC,townCamera,townNPCAt}from'./safe-town.js';
 import{GUARD_DIALOGUE,MAIN_QUEST_TITLE,QUEST_STEPS}from'./quests.js';
 import{drawSafeTown,drawTownResidents,sprite}from'./town-art.js';
 import{mountTownUI}from'./town-ui.js';
@@ -102,7 +102,7 @@ function objectiveText(){if(run.mode==='meadow'&&!run.inTown){
   return '';}
 function weaponHud(){const weapon=run.job==='novice'?'⚔ ดาบฝึกหัด':`${TIERS[run.weaponTier].label} · ${weaponName(run.job,run.weaponTier)}`,locked=run.lockedUpgrade();return `${weapon} | 🛡 ${ARMOR[run.armorTier].name}${locked?` · ${itemName(locked)} รอ Lv.${REQ_LEVEL[locked.tier]}`:''}`;}
 function setScreen(name){needsRender=true;document.body.dataset.screen=name;$('overlay').dataset.screen=name;}
-function start(){track('start');try{characterStore.removeItem(SAVE_KEY);}catch{}setScreen('playing');run=new Run(Math.random,profile);try{run.loadStash(JSON.parse(characterStore.getItem('tilmo-stash')||'null'));}catch{}mergeGoldGrants(run,characterStore.active,localStorage);seen=0;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;run.returnToVillageOnDefeat=true;run.enterTown(HOME_START);saveRun();toast('ตื่นที่บ้านแล้ว · ไปพบนายเฝ้าประตู');beep();}
+function start(){track('start');try{characterStore.removeItem(SAVE_KEY);}catch{}setScreen('playing');run=new Run(Math.random,profile);try{run.loadStash(JSON.parse(characterStore.getItem('tilmo-stash')||'null'));}catch{}mergeGoldGrants(run,characterStore.active,localStorage);seen=0;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;run.returnToVillageOnDefeat=true;run.enterTown(TOWN_SPAWN);saveRun();toast('ถึงเมืองริมน้ำแล้ว · ไปพบนายเฝ้าประตู');beep();}
 const introMarkup=$('overlay').innerHTML;function resume(save){track('start');setScreen('playing');run=Run.restore(save.run);run.questSlot=characterStore.active;run.returnToVillageOnDefeat=true;mergeGoldGrants(run,characterStore.active,localStorage);seen=run.events.length;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;beep();
   if(run.inTown&&pendingMarketTransfer(characterStore)){run.state='market';return;}
   const away=save.auto&&canBackgroundFarm(run,autoPlay)?Math.min(MAX_BACKLOG,(Date.now()-save.at)/1000):0;
@@ -293,7 +293,7 @@ function toggleTown(){
  if(run.inTown){walkToGate();return;}
  if(!run.enterTown(GATE_RETURN)){toast('จบกิจกรรมในสนามก่อนกลับหมู่บ้าน');return;}
  clearInput();walkGoal=null;uiState='';needsRender=true;saveRun();
- toast('กลับถึงนครคริสตัลลูมินาแล้ว');
+ toast('กลับถึงเมืองริมน้ำลูมินาแล้ว');
 }
 function crossCityGate(){
  clearInput();walkGoal=null;run.townGoal=null;
@@ -592,7 +592,7 @@ function renderRanking(){
 function renderParty(){
   const overlay=$('overlay'),job=id=>CLASSES.find(c=>c.id===id)?.name||'นักผจญภัย',err=party.error?`<p class="party-err">${PARTY_ERR[party.error]||'เชื่อมต่อไม่สำเร็จ ลองใหม่อีกครั้ง'}</p>`:'';
   const status=party.status==='connecting'?'<p class="party-note">กำลังเชื่อมต่อเซิร์ฟเวอร์…</p>':party.status==='offline'&&party.want?'<p class="party-note">หลุดการเชื่อมต่อ · กำลังลองเชื่อมใหม่</p>':'';
-  const place=p=>p.raid?'อยู่บอสโลก':p.town?'นครคริสตัลลูมินา':p.meadow?outdoorRegionForStage(p.stage).name:'พื้นที่อื่น';
+  const place=p=>p.raid?'อยู่บอสโลก':p.town?'เมืองริมน้ำลูมินา':p.meadow?outdoorRegionForStage(p.stage).name:'พื้นที่อื่น';
   const me=`<li class="party-row you"><b>${escapeText(run.name)} <span>Lv.${run.level}</span></b><small>${job(run.job)} · ${place(run.partyState())}</small><em>คุณ</em></li>`;
   const row=m=>{const s=m.s;
     const act=m.stale?'<em class="dim">ออฟไลน์</em>':allyHere(m)?'<em class="ok">พื้นที่เดียวกัน</em>':'';

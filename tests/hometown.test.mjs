@@ -6,7 +6,7 @@ import {outdoorGates} from '../src/twilight.js';
 import {isInArena} from '../src/arena.js';
 import {QUEST_STEPS} from '../src/quests.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HUNT_TARGET, MEADOW_HABITATS, MEADOW_RESPAWN_SECONDS, atMeadowGate} from '../src/meadow.js';
-import {atTownGate, GATE_RETURN, HOME_START} from '../src/safe-town.js';
+import {atTownGate, GATE_RETURN, HOME_START, TOWN_BOUNDS, TOWN_NPCS, townCamera} from '../src/safe-town.js';
 
 test('the Lanna quest requires meeting the guard, hunting, and reporting back', () => {
   const run = new Run(() => .5);
@@ -47,7 +47,7 @@ test('the city gate and meadow connect and death returns to the city', () => {
   const run = new Run(() => .5);
   run.returnToVillageOnDefeat = true;
   assert.equal(run.enterTown(HOME_START), true);
-  run.townGoal = {x:0,y:840};
+  run.townGoal = TOWN_NPCS.find(n=>n.service==='exit');
   for (let i = 0; i < 200; i++) run.update(.05, {x:0,y:0});
   assert.equal(atTownGate(run.p), true);
   assert.equal(run.t, 0);
@@ -85,17 +85,16 @@ test('meadow residents hold habitat positions, respawn, and restore at the saved
   assert.equal(restored.enemies.length, population);
 });
 
-test('the city camera follows the hero and limits the map in view on wide screens', async () => {
-  const {townCamera, TOWN_BOUNDS} = await import('../src/safe-town.js');
+test('the city camera follows the hero and frames the island on wide screens', () => {
   for (const [width,height] of [[1280,800],[3440,1440],[390,664]]) {
     const home = townCamera(HOME_START,width,height);
     const market = townCamera({x:360,y:-185},width,height);
-    assert.ok(width/home.z<TOWN_BOUNDS.right-TOWN_BOUNDS.left);
-    assert.ok(height/home.z<TOWN_BOUNDS.bottom-TOWN_BOUNDS.top);
-    assert.ok(market.x-home.x>400);
-    // wide enough to see a good part of the town, not one house
-    if (width>=1280) assert.ok(width/home.z>=1100);
-    assert.ok(home.y-market.y>300);
+    const edge=width/home.z;
+    assert.ok(edge<=2620);
+    assert.ok(market.x>home.x);
+    if(width>=1280)assert.ok(edge>=TOWN_BOUNDS.right-TOWN_BOUNDS.left);
+    else assert.ok(market.x-home.x>400,'the portrait camera follows the river crossing');
+    assert.ok(home.y>market.y);
   }
 });
 

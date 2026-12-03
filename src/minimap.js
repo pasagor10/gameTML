@@ -7,7 +7,7 @@ import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js'
 import {FRONTIER_VENDOR} from './frontier.js';
 import {ARENA_POLYGON,MEADOW_POLYGON} from './arena.js';
 import {FOREST_LANDMARKS, FOREST_LANTERNS, outdoorGates, outdoorRegion} from './twilight.js';
-import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS} from './safe-town.js';
+import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS, TOWN_RIM, TOWN_BRIDGES, TOWN_RIVER, riverX} from './safe-town.js';
 
 function polygonBounds(polygon){
  return {
@@ -32,7 +32,19 @@ export function drawMinimap(canvas,run) {
   ctx.fillStyle='#142e32';ctx.fillRect(0,0,w,h);
   if(run.inTown){
     ctx.fillStyle='#465f50';
-    ctx.fillRect(x(bounds.left),y(bounds.top),(bounds.right-bounds.left)*scale,(bounds.bottom-bounds.top)*scale);
+    ctx.beginPath();
+    for(const [i,p] of TOWN_RIM.entries())if(i)ctx.lineTo(x(p.x),y(p.y));else ctx.moveTo(x(p.x),y(p.y));
+    ctx.closePath();ctx.fill();
+    ctx.save();ctx.clip();ctx.beginPath();
+    for(let py=TOWN_RIVER.top;py<TOWN_RIVER.bottom;py+=16){
+      if(py===TOWN_RIVER.top)ctx.moveTo(x(riverX(py)),y(py));
+      else ctx.lineTo(x(riverX(py)),y(py));
+    }
+    ctx.strokeStyle='#57b3ac';ctx.lineWidth=TOWN_RIVER.half*2*scale;ctx.stroke();ctx.restore();
+    ctx.strokeStyle='#e3c095';ctx.lineWidth=2;
+    for(const bridge of TOWN_BRIDGES){
+      ctx.beginPath();ctx.moveTo(x(bridge.left),y(bridge.y));ctx.lineTo(x(bridge.right),y(bridge.y));ctx.stroke();
+    }
     ctx.fillStyle='#c9b58a';
     for(const b of TOWN_BUILDINGS)ctx.fillRect(x(b.x),y(b.y),b.w*scale,b.h*scale);
     dot(TOWN_FOUNTAIN,4,'#68cbe3');

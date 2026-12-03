@@ -7,37 +7,41 @@ import {ARENA_POLYGON} from './arena.js';
 import {rnd,oval,poly,rr,line,glow,sprite} from './town-art.js';
 
 const TAU=Math.PI*2,GROW=135,CLIFF=175;
-const P=ARENA_POLYGON;
-const CEN=P.reduce((a,p)=>({x:a.x+p.x/P.length,y:a.y+p.y/P.length}),{x:0,y:0});
-// Every field on this polygon has its gates here; scenery keeps clear of them.
 const GATES=[{x:-910,y:975},{x:865,y:-690}];
 const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 
-function radial(a){
- const ux=Math.cos(a),uy=Math.sin(a);let best=Infinity;
- for(let i=0;i<P.length;i++){
-  const p=P[i],q=P[(i+1)%P.length],ex=q.x-p.x,ey=q.y-p.y,den=ux*ey-uy*ex;
-  if(Math.abs(den)<1e-9)continue;
-  const t=((p.x-CEN.x)*ey-(p.y-CEN.y)*ex)/den,s=((p.x-CEN.x)*uy-(p.y-CEN.y)*ux)/den;
-  if(t>0&&s>=0&&s<=1)best=Math.min(best,t);
- }
- return best;
+export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall}={}){
+ const center=polygon.reduce((a,p)=>({x:a.x+p.x/polygon.length,y:a.y+p.y/polygon.length}),{x:0,y:0});
+ const rim=Array.from({length:180},(_,i)=>{
+  const a=i/180*TAU,ux=Math.cos(a),uy=Math.sin(a);
+  let r=Infinity;
+  for(let j=0;j<polygon.length;j++){
+   const p=polygon[j],q=polygon[(j+1)%polygon.length],ex=q.x-p.x,ey=q.y-p.y,den=ux*ey-uy*ex;
+   if(Math.abs(den)<1e-9)continue;
+   const t=((p.x-center.x)*ey-(p.y-center.y)*ex)/den,u=((p.x-center.x)*uy-(p.y-center.y)*ux)/den;
+   if(t>0&&u>=0&&u<=1)r=Math.min(r,t);
+  }
+  return {a,r};
+ });
+ return {polygon,center,rim,grow,depth,roughness,fall};
 }
-const RIM=Array.from({length:180},(_,i)=>{const a=i/180*TAU;return {a,r:radial(a)};});
-function rimPoint(i,grow,dy=0){
- const {a,r}=RIM[(i+RIM.length)%RIM.length],g=grow+18*Math.sin(i*.9)+11*Math.sin(i*2.3+1);
- return [CEN.x+Math.cos(a)*(r+g),CEN.y+Math.sin(a)*(r+g)+dy];
+const FIELD_RIM=createIslandRim(ARENA_POLYGON);
+function rimPoint(i,grow,dy=0,geometry=FIELD_RIM){
+ const {rim,center,roughness}=geometry,{a,r}=rim[(i+rim.length)%rim.length];
+ const g=grow+roughness*(18*Math.sin(i*.9)+11*Math.sin(i*2.3+1));
+ return [center.x+Math.cos(a)*(r+g),center.y+Math.sin(a)*(r+g)+dy];
 }
-function rimPath(c,grow,dy=0){
- const n=RIM.length,pts=RIM.map((_,i)=>rimPoint(i,grow,dy));
+function rimPath(c,grow,dy=0,geometry=FIELD_RIM){
+ const n=geometry.rim.length,pts=geometry.rim.map((_,i)=>rimPoint(i,grow,dy,geometry));
  const mid=i=>{const a=pts[i%n],b=pts[(i+1)%n];return [(a[0]+b[0])/2,(a[1]+b[1])/2];};
  c.beginPath();c.moveTo(...mid(n-1));
  for(let i=0;i<n;i++)c.quadraticCurveTo(pts[i][0],pts[i][1],...mid(i));
  c.closePath();
 }
-function insideRim(x,y,grow){
- const a=Math.atan2(y-CEN.y,x-CEN.x),i=Math.round(((a+TAU)%TAU)/TAU*RIM.length)%RIM.length;
- return Math.hypot(x-CEN.x,y-CEN.y)<RIM[i].r+grow;
+function insideRim(x,y,grow,geometry=FIELD_RIM){
+ const {center,rim}=geometry;
+ const a=Math.atan2(y-center.y,x-center.x),i=Math.round(((a+TAU)%TAU)/TAU*rim.length)%rim.length;
+ return Math.hypot(x-center.x,y-center.y)<rim[i].r+grow;
 }
 const nearGate=(x,y,d)=>GATES.some(g=>Math.hypot(x-g.x,y-g.y)<d);
 
@@ -51,6 +55,9 @@ const lush={sky:['#7ec4ff','#b9e1ff','#e6f5ff'],cloud:'#ffffff',cliff:['#5f4a3c'
  trees:['green','pine','pineDark','green'],fall:'water',fx:'firefly',lip:'#9ad67a'};
 export const ISLAND_THEMES={
  fern:lush,
+ riverside:{...lush,sky:['#83bdea','#bde3ef','#fff1da'],cloud:'#fff8e6',cliff:['#755970','#a57865','#564565'],
+  top:['#a4bc6b','#88a65c','#628655'],fine:['#d6e499','#53784e'],blades:['#63834e','#c1d488'],
+  dots:{kind:'flower',colors:['#ffe7a7','#fff4cf','#eb98ac','#b5a2dc']},lip:'#d2df95',fx:null},
  amber:{sky:['#e98f5e','#f6c486','#fde6bd'],cloud:'#fff1dc',cliff:['#6e3f31','#a1623f','#56302a'],drip:'rock',
   top:['#b0724a','#c98f5c','#b17a4e'],fine:['#f0c98a','#7d4a33'],blades:['#8a5a36','#e8c27a'],
   dots:{kind:'pebble',colors:['#e4bd86','#9a6646','#f2d49a']},hedge:'rock',hedgeColors:['#8d5a3e','#b8794f','#e0a874'],
@@ -120,19 +127,27 @@ function dot(c,kind,x,y,col,i){
  else if(kind==='petal'){c.save();c.translate(x,y);c.rotate(rnd(i)*TAU);oval(c,0,0,3.6,1.8,col);c.restore();}
  else poly(c,[[x-3,y],[x-1,y-7-rnd(i)*6],[x+2,y-5],[x+3,y]],col,'#ffffff55',1);
 }
-function sky(c,th,box){
+function sky(c,th,box,geometry){
  const g=c.createLinearGradient(0,-2300,0,2300);
  g.addColorStop(0,th.sky[0]);g.addColorStop(.55,th.sky[1]);g.addColorStop(1,th.sky[2]);
  c.fillStyle=g;c.fillRect(box.l,box.t,box.r-box.l,box.b-box.t);
  if(th.stars)for(let i=0;i<700;i++){
   const x=-2800+rnd(i+300)*5600,y=-2800+rnd(i+900)*5600;
-  if(x<box.l||x>box.r||y<box.t||y>box.b||insideRim(x,y,GROW+40))continue;
+  if(x<box.l||x>box.r||y<box.t||y>box.b||insideRim(x,y,geometry.grow+40,geometry))continue;
   const r=.8+rnd(i+1500)*1.8;oval(c,x,y,r,r,i%7?'#ffffffaa':'#fff3c0');
+ }
+ if(geometry.fall){
+  for(const [x,y,k] of [[-735,773,1],[-188,920,1.3],[455,832,1.24],[940,730,.91]]){
+   for(let i=0;i<5;i++){
+    oval(c,x+(i-2)*56*k,y+(i%2)*13*k,(58+rnd(i+147)*24)*k,26*k,'#cdd5e291');
+    oval(c,x+(i-2)*53*k-6,y-8+(i%2)*13*k,(56+rnd(i+14)*20)*k,23*k,'#fff3dfce');
+   }
+  }
  }
  if(th.moon){const mx=-1750,my=-1550;glow(c,mx,my,260,'rgba(255,250,220,.35)');oval(c,mx,my,90,90,'#fff8e0');oval(c,mx+26,my-18,22,18,'#efe6c8');oval(c,mx-30,my+24,14,12,'#efe6c8');}
  for(let i=0;i<150;i++){
   const x=-2800+rnd(i+500)*5600,y=-2800+rnd(i+640)*5600;
-  if(x<box.l-260||x>box.r+260||y<box.t-120||y>box.b+120||insideRim(x,y,GROW+120))continue;
+  if(x<box.l-260||x>box.r+260||y<box.t-120||y>box.b+120||insideRim(x,y,geometry.grow+120,geometry))continue;
   for(let k=0;k<5;k++)oval(c,x+k*34-60,y+Math.sin(k)*10,46+rnd(i+k)*30,22+rnd(i*2+k)*10,th.cloud+(th.stars?'40':'b0'));
  }
  // Little islets drifting in the distance.
@@ -144,20 +159,41 @@ function sky(c,th,box){
   c.restore();
  }
 }
-function cliff(c,th){
- rimPath(c,GROW,CLIFF);c.fillStyle=th.cliff[0];c.fill();
- rimPath(c,GROW,CLIFF*.55);c.fillStyle=th.cliff[1];c.fill();
- c.save();rimPath(c,GROW,CLIFF);c.clip();
+function cliff(c,th,geometry){
+ const {depth,grow,center,rim}=geometry;
+ rimPath(c,grow,depth,geometry);c.fillStyle=th.cliff[0];c.fill();
+ rimPath(c,grow,depth*.55,geometry);c.fillStyle=th.cliff[1];c.fill();
+ c.save();rimPath(c,grow,depth,geometry);c.clip();
  for(let i=0;i<14;i++){
-  const y=CEN.y+i*130-800;c.strokeStyle=th.cliff[2]+'55';c.lineWidth=7;c.beginPath();
+  const y=center.y+i*130-800;c.strokeStyle=th.cliff[2]+'55';c.lineWidth=7;c.beginPath();
   for(let x=-1900;x<=1900;x+=60)c.lineTo(x,y+Math.sin(x*.01+i)*14+(i%3)*10);
   c.stroke();
  }
+ if(geometry.fall){
+  for(let i=0;i<26;i++){
+   const j=5+i*3,[x,y]=rimPoint(j,grow,0,geometry);
+   poly(c,[[x-23,y+24],[x+9,y+27],[x+22,y+depth*.76],[x-1,y+depth*.87]],i%2?'#c08c7550':'#61547843');
+   line(c,x+3,y+35,x+14,y+depth*.63,'#f5c6a136',2.3);
+  }
+ }
  c.restore();
- for(let i=0;i<RIM.length;i+=3){
-  if(Math.sin(RIM[i].a)<.15)continue;
-  const [x,y]=rimPoint(i,GROW-2,CLIFF-6),l=50+rnd(i)*90;
-  if(th.drip==='roots'){poly(c,[[x-16,y],[x+16,y],[x,y+l*.7]],th.cliff[0],th.cliff[2],2);line(c,x+8,y,x+12+Math.sin(i)*8,y+l*.9,'#5a7f3c',3);}
+ for(let i=0;i<rim.length;i+=3){
+  if(Math.sin(rim[i].a)<.15)continue;
+  const [x,y]=rimPoint(i,grow-2,depth-6,geometry),l=50+rnd(i)*90;
+  if(th.drip==='roots'){
+   poly(c,[[x-16,y],[x+16,y],[x,y+l*.7]],th.cliff[0],th.cliff[2],2);
+   if(geometry===FIELD_RIM)line(c,x+8,y,x+12+Math.sin(i)*8,y+l*.9,'#5a7f3c',3);
+   else{
+    c.beginPath();c.moveTo(x-7,y-5);c.bezierCurveTo(x+18,y+l*.24,x-21,y+l*.58,x+4,y+l*.89);
+    c.strokeStyle='#624737';c.lineWidth=6;c.stroke();
+    c.beginPath();c.moveTo(x-7,y-5);c.bezierCurveTo(x+14,y+l*.24,x-21,y+l*.58,x+2,y+l*.84);
+    c.strokeStyle='#c59b64';c.lineWidth=2;c.stroke();
+    if(i%2===0){
+     c.beginPath();c.moveTo(x+1,y+l*.37);c.quadraticCurveTo(x+15,y+l*.48,x+16,y+l*.68);
+     c.strokeStyle='#996a55';c.lineWidth=2.6;c.stroke();
+    }
+   }
+  }
   else if(th.drip==='ice')poly(c,[[x-12,y],[x+12,y],[x+1,y+l]],'#d8f2ff','#7fb8d8',2);
   else if(th.drip==='crystal')poly(c,[[x-13,y],[x+13,y],[x+2,y+l]],th.hedgeColors[1],th.hedgeColors[0],2);
   else if(th.drip==='lava'){poly(c,[[x-16,y],[x+16,y],[x,y+l*.7]],th.cliff[0],th.cliff[2],2);if(i%2)line(c,x,y+4,x+2,y+l*.8,'#ff7a3acc',3);}
@@ -165,14 +201,15 @@ function cliff(c,th){
  }
 }
 const FALL=34;// rim index of the waterfall, on the lower right away from both gates
-function fallStill(c,th){
+function fallStill(c,th,geometry){
+ const {depth,grow,fall}=geometry;
  if(!th.fall)return;
- const [x0,y0]=rimPoint(FALL,GROW-20),top=y0-30;
+ const [x0,y0]=fall??rimPoint(FALL,grow-20,0,geometry),top=y0-30;
  const col=th.fall==='lava'?['#ffb070','#ff7a3a','#ff7a3a00']:th.fall==='ice'?['#f0fbffee','#cdeefacc','#cdeefa00']:['#c8f4ffee','#bdefffcc','#bdefff00'];
- const g=c.createLinearGradient(0,top,0,top+CLIFF+540);
+ const g=c.createLinearGradient(0,top,0,top+depth+540);
  g.addColorStop(0,col[0]);g.addColorStop(.4,col[1]);g.addColorStop(1,col[2]);
- c.fillStyle=g;c.fillRect(x0-44,top,88,CLIFF+540);
- for(let k=0;k<7;k++)line(c,x0-34+k*11,top,x0-34+k*11,top+CLIFF+120+rnd(k+9)*160,th.fall==='lava'?'#ffe0a0aa':'#ffffffaa',3);
+ c.fillStyle=g;c.fillRect(x0-44,top,88,depth+540);
+ for(let k=0;k<7;k++)line(c,x0-34+k*11,top,x0-34+k*11,top+depth+120+rnd(k+9)*160,th.fall==='lava'?'#ffe0a0aa':'#ffffffaa',3);
 }
 // A pool on the rim feeding the fall, drawn over the island top.
 function fallPool(c,th){
@@ -184,12 +221,13 @@ function fallPool(c,th){
  oval(c,-20,-12,34,8,'#ffffff66');
  c.restore();
 }
-function top(c,th,box){
- rimPath(c,GROW);
+function top(c,th,box,geometry){
+ const {grow}=geometry;
+ rimPath(c,grow,0,geometry);
  const g=c.createLinearGradient(0,-1300,0,1400);
  g.addColorStop(0,th.top[0]);g.addColorStop(.5,th.top[1]);g.addColorStop(1,th.top[2]);
  c.fillStyle=g;c.fill();
- c.save();rimPath(c,GROW);c.clip();
+ c.save();rimPath(c,grow,0,geometry);c.clip();
  const inBox=(x,y,m)=>x>box.l-m&&x<box.r+m&&y>box.t-m&&y<box.b+m;
  for(let i=0;i<80;i++){
   const x=-1500+rnd(i+70)*3000,y=-1400+rnd(i+170)*2900;if(!inBox(x,y,300))continue;
@@ -217,11 +255,12 @@ function top(c,th,box){
   dot(c,th.dots.kind,x,y,th.dots.colors[i%th.dots.colors.length],i);
  }
  c.restore();
- rimPath(c,GROW);c.strokeStyle=th.lip;c.lineWidth=8;c.stroke();
+ rimPath(c,grow,0,geometry);c.strokeStyle=th.lip;c.lineWidth=8;c.stroke();
 }
 // Bushes, rocks or drifts just outside the walkable edge so the boundary reads as scenery.
 function hedge(c,th,box){
  const [dark,mid,light]=th.hedgeColors;
+ const P=FIELD_RIM.polygon;
  for(let i=0;i<P.length;i++){
   const a=P[i],b=P[(i+1)%P.length],len=Math.hypot(b.x-a.x,b.y-a.y),nx=(b.y-a.y)/len,ny=-(b.x-a.x)/len;
   for(let d=20;d<len;d+=44){
@@ -281,26 +320,28 @@ function viewBox(c){
 }
 // Paints the island for `id`, then `extra` (the field's own roads and landmarks, in world
 // coordinates) clipped to the island top, into cached chunks; then the animated layer.
-export function drawIsland(c,id,time,extra){
+export function drawIsland(c,id,time,extra,geometry=FIELD_RIM){
  if(typeof document==='undefined'||!c.getTransform)return;
- const th=islandTheme(id),box=viewBox(c);
- const paint=(g,b)=>{sky(g,th,b);cliff(g,th);fallStill(g,th);top(g,th,b);fallPool(g,th);
-  if(extra){g.save();rimPath(g,GROW);g.clip();extra(g,b);g.restore();}
-  hedge(g,th,b);};
+ const th=islandTheme(id),box=viewBox(c),{grow}=geometry;
+ const paint=(g,b)=>{sky(g,th,b,geometry);cliff(g,th,geometry);fallStill(g,th,geometry);top(g,th,b,geometry);if(!geometry.fall)fallPool(g,th);
+  if(extra){g.save();rimPath(g,grow,0,geometry);g.clip();extra(g,b);g.restore();}
+  if(geometry===FIELD_RIM)hedge(g,th,b);};
  for(let cx=Math.floor(box.l/CHUNK);cx<=Math.floor(box.r/CHUNK);cx++)
   for(let cy=Math.floor(box.t/CHUNK);cy<=Math.floor(box.b/CHUNK);cy++)
    c.drawImage(chunkAt(id,cx,cy,paint),cx*CHUNK-2,cy*CHUNK-2);
- islandLive(c,th,reducedMotion?.matches?0:time,box);
+ islandLive(c,th,reducedMotion?.matches?0:time,box,geometry);
 }
 
-function islandLive(c,th,t,box){
+function islandLive(c,th,t,box,geometry){
+ const {grow,depth,fall}=geometry;
  if(th.fall){
-  const [wx,wy]=rimPoint(FALL,GROW-20),col=th.fall==='lava'?'#ffd08ab0':'#ffffffb0';
-  for(let k=0;k<8;k++){const q=(t*1.4+k/8)%1;line(c,wx-32+k*9,wy-30+q*(CLIFF+200),wx-32+k*9,wy+q*(CLIFF+200),col,3);}
-  for(let k=0;k<5;k++)oval(c,wx-46+k*23,wy+CLIFF-10+Math.sin(t*3+k)*4,18,9,th.fall==='lava'?'#ffb07055':'#ffffff55');
+  const [wx,wy]=fall??rimPoint(FALL,grow-20,0,geometry),col=th.fall==='lava'?'#ffd08ab0':'#ffffffb0';
+  for(let k=0;k<8;k++){const q=(t*1.4+k/8)%1;line(c,wx-32+k*9,wy-30+q*(depth+200),wx-32+k*9,wy+q*(depth+200),col,3);}
+  for(let k=0;k<5;k++)oval(c,wx-46+k*23,wy+depth-10+Math.sin(t*3+k)*4,18,9,th.fall==='lava'?'#ffb07055':'#ffffff55');
  }
  // Clouds drifting under the island.
  for(let i=0;i<4;i++){const x=((t*14+i*900)%4400)-2200,y=1580+i*80;if(y>box.b+60||y<box.t-60)continue;for(let k=0;k<4;k++)oval(c,x+k*40,y+Math.sin(k)*8,50,22,th.cloud+'99');}
+ if(!th.fx)return;
  const w=box.r-box.l,h=box.b-box.t;
  c.save();
  for(let i=0;i<34;i++){
@@ -389,9 +430,9 @@ const propCache=new Map();
 export function islandProps(id,clear=()=>true){
  let list=propCache.get(id);
  if(!list){
-  const th=islandTheme(id);list=[];
-  for(let i=0;i<RIM.length;i+=2){
-   if(Math.sin(RIM[i].a)>.55)continue;
+  const th=islandTheme(id),{rim}=FIELD_RIM;list=[];
+  for(let i=0;i<rim.length;i+=2){
+   if(Math.sin(rim[i].a)>.55)continue;
    const kind=th.trees[(i*7)%th.trees.length],seed=i*31+id.length*7;
    const [x,y]=rimPoint(i,30+rnd(seed)*80),k=.75+rnd(seed+1)*.45;
    if(nearGate(x,y,230)||!clear(x,y))continue;
