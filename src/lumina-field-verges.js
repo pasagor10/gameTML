@@ -1,5 +1,6 @@
 import {isInArena} from './arena.js';
 import {fieldSeed} from './lumina-field-scenes.js';
+const TAU=Math.PI*2;
 
 export const meadowTreeKinds=new Set(['green','blossom','pine']);
 const meadowEdges=[
@@ -26,6 +27,19 @@ export function plantFieldVerges(map,props,{nearRoad,wet}){
     for(const [i,kind] of recipe.entries()){
       const p={x:gx+(i-1)*51*direction+(random()-.5)*41,y:gy+(i-1)*(meadow?27:17)+(random()-.5)*34};
       const major=kind==='scree-ledge'||kind==='slate-fan'||kind==='broken-fence';
+      if(kind==='cactus'){
+        // Cacti grow in stands of 1-4 of mixed size, and about a third of the spots stay bare,
+        // so they never read as one sprite stamped on a grid.
+        if(random()<.34)continue;
+        const count=1+Math.floor(random()*4);
+        for(let j=0;j<count;j++){
+          const angle=random()*TAU,reach=j?34+random()*40:0;
+          const q={x:p.x+Math.cos(angle)*reach,y:p.y+Math.sin(angle)*reach*.6};
+          if(!canPlace(q,30)||props.some(other=>Math.hypot(other.x-q.x,other.y-q.y)<(other.kind==='cactus'?30:39)))continue;
+          props.push({...q,kind,k:.55+random()*.65,flip:random()<.5});
+        }
+        continue;
+      }
       if(!canPlace(p,major?58:36)||props.some(other=>Math.hypot(other.x-p.x,other.y-p.y)<(major?76:39)))continue;
       props.push({...p,kind,k:.71+random()*.46,flip:direction===-1});
     }

@@ -514,16 +514,41 @@ function vergeProp(c,{kind,seed}){
     return;
   }
   if(kind==='cactus'){
-    const dark='#58705b',light='#8da06e';
-    oval(c,5,9,42,13,'#88606766');
-    for(const [x,y,k] of [[-32,4,.48],[-3,2,1.03],[24,11,.58]]){
-      rr(c,x-9*k,y-63*k,18*k,67*k,8*k,'#718968',dark,2.2);
+    // Three shapes picked by the seed: a lone column, a branched saguaro and a low clump of
+    // paddles round a small barrel cactus. Arm heights and lean come from the seed too.
+    const dark='#58705b',light='#8da06e',body='#718968',arm='#7c906b',spine='#e5c790';
+    const column=(x,y,k,arms)=>{
+      rr(c,x-9*k,y-63*k,18*k,67*k,8*k,body,dark,2.2);
       line(c,x-3*k,y-56*k,x-4*k,y-5*k,light,2.7*k);
-      for(const side of [-1,1]){
-        rr(c,x+side*14*k-4*k,y-43*k,8*k,23*k,3*k,'#7c906b',dark,1.6);
-        line(c,x+side*14*k,y-22*k,x,y-21*k,light,3*k);
+      for(const [side,at,len] of arms){
+        const top=y-(at+len)*k;
+        line(c,x+side*5*k,y-at*k,x+side*15*k,y-at*k,body,7*k);
+        rr(c,x+side*15*k-4*k,top,8*k,len*k,3.5*k,arm,dark,1.6);
+        line(c,x+side*15*k,top+3*k,x+side*15*k,y-at*k-2*k,light,2*k);
       }
-      for(let j=0;j<4;j++)line(c,x+5*k,y-(13+j*11)*k,x+10*k,y-(16+j*11)*k,'#e5c790',1.05);
+      for(let j=0;j<4;j++)line(c,x+5*k,y-(13+j*11)*k,x+10*k,y-(16+j*11)*k,spine,1.05);
+    };
+    const form=Math.abs(seed)%3;
+    if(form===0){
+      oval(c,2,6,24,8,'#88606766');
+      column(0,2,.62+random()*.22,random()<.5?[]:[[random()<.5?-1:1,26+random()*10,16+random()*8]]);
+    }else if(form===1){
+      oval(c,3,8,34,11,'#88606766');
+      const lift=random()*12;
+      column(0,4,1.05+random()*.2,[[-1,30+lift,20+random()*8],[1,40-lift,16+random()*10]]);
+      if(random()<.6)column(27,10,.42,[]);
+    }else{
+      oval(c,4,8,46,12,'#88606766');
+      for(const [x,y,w,h,r] of [[-26,-12,15,20,-.5],[-9,-24,13,18,.2],[-14,-4,17,22,.1],[9,-7,14,19,.45]]){
+        c.save();c.translate(x,y);c.rotate(r+(random()-.5)*.2);
+        oval(c,0,0,w,h,'#7d9566');c.strokeStyle=dark;c.lineWidth=1.8;c.beginPath();c.ellipse(0,0,w,h,0,0,TAU);c.stroke();
+        line(c,-w*.3,-h*.4,-w*.2,h*.3,light,2);
+        for(let j=0;j<3;j++)line(c,w*(j-1)*.4,-h*.2+j*5,w*(j-1)*.4+3,-h*.2+j*5-3,spine,1);
+        c.restore();
+      }
+      oval(c,28,-6,12,14,'#6f8a62');c.strokeStyle=dark;c.lineWidth=1.8;c.beginPath();c.ellipse(28,-6,12,14,0,0,TAU);c.stroke();
+      for(let j=-1;j<=1;j++)line(c,28+j*6,-18,28+j*7,4,light,1.4);
+      if(random()<.7){oval(c,28,-21,5,4,'#f08aa6');oval(c,28,-22,2.4,2,'#ffe08a');}
     }
     return;
   }
