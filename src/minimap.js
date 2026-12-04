@@ -5,7 +5,8 @@ import {MEADOW_DISCOVERIES} from './meadow.js';
 import {caravanPoint} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {FRONTIER_VENDOR} from './frontier.js';
-import {ARENA_POLYGON,MEADOW_POLYGON} from './arena.js';
+import {ARENA_POLYGON} from './arena.js';
+import {luminaField} from './world.js';
 import {FOREST_LANDMARKS, FOREST_LANTERNS, outdoorGates, outdoorRegion} from './twilight.js';
 import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS, TOWN_RIM, TOWN_BRIDGES, TOWN_RIVER, riverX} from './safe-town.js';
 
@@ -15,14 +16,15 @@ function polygonBounds(polygon){
   top:Math.min(...polygon.map(p=>p.y)),bottom:Math.max(...polygon.map(p=>p.y)),
  };
 }
-const arenaBounds=polygonBounds(ARENA_POLYGON),meadowBounds=polygonBounds(MEADOW_POLYGON);
+const arenaBounds=polygonBounds(ARENA_POLYGON);
 
 export function drawMinimap(canvas,run) {
   canvas.hidden=!run.inTown&&run.mode!=='meadow';
   if(canvas.hidden)return;
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  const field=luminaField(run.outdoorRegion);
   const inMeadow=run.outdoorRegion==='meadow';
-  const bounds=run.inTown?TOWN_BOUNDS:inMeadow?meadowBounds:arenaBounds;
+  const bounds=run.inTown?TOWN_BOUNDS:field?.bounds??arenaBounds;
   const scale=Math.min((w-22)/(bounds.right-bounds.left),(h-22)/(bounds.bottom-bounds.top));
   const x=p=>w/2+(p-(bounds.left+bounds.right)/2)*scale;
   const y=p=>h/2+(p-(bounds.top+bounds.bottom)/2)*scale;
@@ -54,11 +56,18 @@ export function drawMinimap(canvas,run) {
     }
   }else{
     ctx.fillStyle='#465f50';ctx.beginPath();
-    for(const [index,point] of (inMeadow?MEADOW_POLYGON:ARENA_POLYGON).entries()){
+    for(const [index,point] of (field?.polygon??ARENA_POLYGON).entries()){
       if(index===0)ctx.moveTo(x(point.x),y(point.y));
       else ctx.lineTo(x(point.x),y(point.y));
     }
     ctx.closePath();ctx.fill();
+    if(field){
+      for(const road of field.roads){
+        ctx.beginPath();road.points.forEach((p,i)=>i?ctx.lineTo(x(p.x),y(p.y)):ctx.moveTo(x(p.x),y(p.y)));
+        ctx.strokeStyle=road.kind==='main'?'#d9bf88':'#a19678';ctx.lineWidth=road.kind==='main'?2:1;ctx.stroke();
+      }
+      dot(field.safeZone.position,3.7,'#a4edc6');
+    }
     if(outdoorRegion(run.outdoorRegion).camp)dot(FRONTIER_VENDOR,4,'#87e4c1');
     for(const habitat of outdoorRegion(run.outdoorRegion).habitats)dot(habitat,5,'#a96953');
     for(const enemy of run.enemies)if(enemy.hp>0&&enemy.habitat)dot(enemy,1.8,'#f5a98c');

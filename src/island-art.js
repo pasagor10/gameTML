@@ -10,7 +10,7 @@ const TAU=Math.PI*2,GROW=135,CLIFF=175;
 const GATES=[{x:-910,y:975},{x:865,y:-690}];
 const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 
-export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,fallLength}={}){
+export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,fallLength,bounds,portals}={}){
  const center=polygon.reduce((a,p)=>({x:a.x+p.x/polygon.length,y:a.y+p.y/polygon.length}),{x:0,y:0});
  const rim=Array.from({length:180},(_,i)=>{
   const a=i/180*TAU,ux=Math.cos(a),uy=Math.sin(a);
@@ -23,7 +23,7 @@ export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,
   }
   return {a,r};
  });
- return {polygon,center,rim,grow,depth,roughness,fall,fallLength};
+ return {polygon,center,rim,grow,depth,roughness,fall,fallLength,bounds,portals};
 }
 const FIELD_RIM=createIslandRim(ARENA_POLYGON);
 function rimPoint(i,grow,dy=0,geometry=FIELD_RIM){
@@ -55,6 +55,18 @@ const lush={sky:['#7ec4ff','#b9e1ff','#e6f5ff'],cloud:'#ffffff',cliff:['#5f4a3c'
  trees:['green','pine','pineDark','green'],fall:'water',fx:'firefly',lip:'#9ad67a'};
 export const ISLAND_THEMES={
  fern:lush,
+ 'lumina-meadow':{...lush,sky:['#86bfea','#c2e4ee','#fff0d6'],cloud:'#fff8e6',
+  cliff:['#785971','#aa806c','#5b4a63'],top:['#88ae64','#a3bf6d','#669a62'],
+  fine:['#d8e48e','#548058'],hedgeColors:['#597b4d','#789654','#a5bb61'],lip:'#d6e198'},
+ 'lumina-forest':{...lush,sky:['#506382','#97a9c1','#eed3c3'],cloud:'#f4e4e0',
+  cliff:['#51485f','#766273','#42394e'],top:['#586583','#627f78','#779185'],
+  fine:['#bfcc9f','#3d625f'],blades:['#476c66','#9abb91'],
+  dots:{kind:'flower',colors:['#c1a6e9','#f6d8a2','#98dbc1']},
+  hedgeColors:['#385956','#527d6c','#81a483'],fall:null,fx:'firefly',lip:'#93b295'},
+ 'lumina-valley':{...lush,sky:['#a97882','#eab396','#fff0cc'],cloud:'#fff2d6',
+  cliff:['#744c63','#a16c65','#593b56'],drip:'rock',top:['#b47b68','#cf9b76','#e1b684'],
+  fine:['#f5d897','#9a635f'],blades:null,dots:{kind:'pebble',colors:['#eccb96','#a96d5b','#fff0cd']},
+  hedge:'rock',hedgeColors:['#805262','#ad756e','#d8a884'],fall:null,fx:'dust',lip:'#f1ca9e'},
  riverside:{...lush,sky:['#83bdea','#bde3ef','#fff1da'],cloud:'#fff8e6',cliff:['#755970','#a57865','#564565'],
   top:['#a4bc6b','#88a65c','#628655'],fine:['#d6e499','#53784e'],blades:['#63834e','#c1d488'],
   dots:{kind:'flower',colors:['#ffe7a7','#fff4cf','#eb98ac','#b5a2dc']},lip:'#d2df95',fx:null},
@@ -128,7 +140,8 @@ function dot(c,kind,x,y,col,i){
  else poly(c,[[x-3,y],[x-1,y-7-rnd(i)*6],[x+2,y-5],[x+3,y]],col,'#ffffff55',1);
 }
 function sky(c,th,box,geometry){
- const g=c.createLinearGradient(0,-2300,0,2300);
+ const {bounds}=geometry;
+ const g=c.createLinearGradient(0,bounds?.top??-2300,0,bounds?.bottom??2300);
  g.addColorStop(0,th.sky[0]);g.addColorStop(.55,th.sky[1]);g.addColorStop(1,th.sky[2]);
  c.fillStyle=g;c.fillRect(box.l,box.t,box.r-box.l,box.b-box.t);
  if(th.stars)for(let i=0;i<700;i++){
@@ -145,8 +158,10 @@ function sky(c,th,box,geometry){
   }
  }
  if(th.moon){const mx=-1750,my=-1550;glow(c,mx,my,260,'rgba(255,250,220,.35)');oval(c,mx,my,90,90,'#fff8e0');oval(c,mx+26,my-18,22,18,'#efe6c8');oval(c,mx-30,my+24,14,12,'#efe6c8');}
- for(let i=0;i<150;i++){
-  const x=-2800+rnd(i+500)*5600,y=-2800+rnd(i+640)*5600;
+ const cloudLeft=bounds?bounds.left-600:-2800,cloudTop=bounds?bounds.top-600:-2800;
+ const cloudWidth=bounds?bounds.right-bounds.left+1200:5600,cloudHeight=bounds?bounds.bottom-bounds.top+1200:5600;
+ for(let i=0;i<(bounds?230:150);i++){
+  const x=cloudLeft+rnd(i+500)*cloudWidth,y=cloudTop+rnd(i+640)*cloudHeight;
   if(x<box.l-260||x>box.r+260||y<box.t-120||y>box.b+120||insideRim(x,y,geometry.grow+120,geometry))continue;
   for(let k=0;k<5;k++)oval(c,x+k*34-60,y+Math.sin(k)*10,46+rnd(i+k)*30,22+rnd(i*2+k)*10,th.cloud+(th.stars?'40':'b0'));
  }
@@ -160,13 +175,13 @@ function sky(c,th,box,geometry){
  }
 }
 function cliff(c,th,geometry){
- const {depth,grow,center,rim}=geometry;
+ const {depth,grow,center,rim,bounds}=geometry;
  rimPath(c,grow,depth,geometry);c.fillStyle=th.cliff[0];c.fill();
  rimPath(c,grow,depth*.55,geometry);c.fillStyle=th.cliff[1];c.fill();
  c.save();rimPath(c,grow,depth,geometry);c.clip();
- for(let i=0;i<14;i++){
-  const y=center.y+i*130-800;c.strokeStyle=th.cliff[2]+'55';c.lineWidth=7;c.beginPath();
-  for(let x=-1900;x<=1900;x+=60)c.lineTo(x,y+Math.sin(x*.01+i)*14+(i%3)*10);
+ const strataTop=bounds?.top??center.y-800,strataBottom=bounds?bounds.bottom+depth+80:strataTop+13*130;
+ for(let i=0,y=strataTop;y<=strataBottom;y+=130,i++){c.strokeStyle=th.cliff[2]+'55';c.lineWidth=7;c.beginPath();
+  for(let x=(bounds?.left??-1800)-100;x<=(bounds?.right??1800)+100;x+=60)c.lineTo(x,y+Math.sin(x*.01+i)*14+(i%3)*10);
   c.stroke();
  }
  if(geometry.fall){
@@ -240,9 +255,9 @@ function fallPool(c,th){
  c.restore();
 }
 function top(c,th,box,geometry){
- const {grow}=geometry;
+ const {grow,bounds}=geometry;
  rimPath(c,grow,0,geometry);
- const g=c.createLinearGradient(0,-1300,0,1400);
+ const g=c.createLinearGradient(0,bounds?.top??-1300,0,bounds?.bottom??1400);
  g.addColorStop(0,th.top[0]);g.addColorStop(.5,th.top[1]);g.addColorStop(1,th.top[2]);
  c.fillStyle=g;c.fill();
  c.save();rimPath(c,grow,0,geometry);c.clip();
@@ -276,14 +291,15 @@ function top(c,th,box,geometry){
  rimPath(c,grow,0,geometry);c.strokeStyle=th.lip;c.lineWidth=8;c.stroke();
 }
 // Bushes, rocks or drifts just outside the walkable edge so the boundary reads as scenery.
-function hedge(c,th,box){
+function hedge(c,th,box,geometry=FIELD_RIM){
  const [dark,mid,light]=th.hedgeColors;
- const P=FIELD_RIM.polygon;
+ const P=geometry.polygon;
  for(let i=0;i<P.length;i++){
   const a=P[i],b=P[(i+1)%P.length],len=Math.hypot(b.x-a.x,b.y-a.y),nx=(b.y-a.y)/len,ny=-(b.x-a.x)/len;
   for(let d=20;d<len;d+=44){
    const k=i*97+d,x=a.x+(b.x-a.x)*d/len+nx*(30+rnd(k)*18),y=a.y+(b.y-a.y)*d/len+ny*(30+rnd(k)*18);
-   if(nearGate(x,y,170)||x<box.l-60||x>box.r+60||y<box.t-60||y>box.b+60)continue;
+   const atPortal=geometry.portals?geometry.portals.some(portal=>Math.hypot(x-portal.rim.x,y-portal.rim.y)<160):nearGate(x,y,170);
+   if(atPortal||x<box.l-60||x>box.r+60||y<box.t-60||y>box.b+60)continue;
    const s=.8+rnd(k+3)*.5;
    if(th.hedge==='bush'||th.hedge==='reed'&&rnd(k+1)<.45){
     oval(c,x,y+8,30*s,10*s,'#1c2c4a2a');oval(c,x-14*s,y,20*s,17*s,dark);oval(c,x+12*s,y-2,22*s,18*s,mid);oval(c,x,y-10*s,18*s,14*s,light);
@@ -343,7 +359,7 @@ export function drawIsland(c,id,time,extra,geometry=FIELD_RIM){
  const th=islandTheme(id),box=viewBox(c),{grow}=geometry;
  const paint=(g,b)=>{sky(g,th,b,geometry);cliff(g,th,geometry);fallStill(g,th,geometry);top(g,th,b,geometry);if(!geometry.fall)fallPool(g,th);
   if(extra){g.save();rimPath(g,grow,0,geometry);g.clip();extra(g,b);g.restore();}
-  if(geometry===FIELD_RIM)hedge(g,th,b);};
+  if(geometry===FIELD_RIM||geometry.portals)hedge(g,th,b,geometry);};
  for(let cx=Math.floor(box.l/CHUNK);cx<=Math.floor(box.r/CHUNK);cx++)
   for(let cy=Math.floor(box.t/CHUNK);cy<=Math.floor(box.b/CHUNK);cy++)
    c.drawImage(chunkAt(id,cx,cy,paint),cx*CHUNK-2,cy*CHUNK-2);
@@ -362,7 +378,7 @@ function islandLive(c,th,t,box,geometry){
   for(let k=0;k<5;k++)oval(c,wx-46+k*23,wy+depth-10+Math.sin(t*3+k)*4,18,9,th.fall==='lava'?'#ffb07055':'#ffffff55');
  }
  // Clouds drifting under the island.
- for(let i=0;i<4;i++){const x=((t*14+i*900)%4400)-2200,y=1580+i*80;if(y>box.b+60||y<box.t-60)continue;for(let k=0;k<4;k++)oval(c,x+k*40,y+Math.sin(k)*8,50,22,th.cloud+'99');}
+ for(let i=0;i<4;i++){const span=geometry.bounds?geometry.bounds.right-geometry.bounds.left+1300:4400;const x=((t*14+i*span/4)%span)+(geometry.bounds?geometry.bounds.left-650:-2200),y=(geometry.bounds?geometry.bounds.bottom+90:1580)+i*80;if(y>box.b+60||y<box.t-60)continue;for(let k=0;k<4;k++)oval(c,x+k*40,y+Math.sin(k)*8,50,22,th.cloud+'99');}
  if(!th.fx)return;
  const w=box.r-box.l,h=box.b-box.t;
  c.save();

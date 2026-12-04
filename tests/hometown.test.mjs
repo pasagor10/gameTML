@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {Run,xpNeed} from '../src/model.js';
 import {outdoorGates} from '../src/twilight.js';
 import {isInArena} from '../src/arena.js';
+import {luminaField} from '../src/world.js';
 import {QUEST_STEPS} from '../src/quests.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HUNT_TARGET, MEADOW_HABITATS, MEADOW_RESPAWN_SECONDS, atMeadowGate} from '../src/meadow.js';
 import {atTownGate, GATE_RETURN, HOME_START, TOWN_BOUNDS, TOWN_NPCS, TOWN_SPAWN, TOWN_FOUNTAIN, PORTRAIT_UNDERSIDE, townCamera} from '../src/safe-town.js';
@@ -55,7 +56,7 @@ test('the city gate and meadow connect and death returns to the city', () => {
   assert.equal(run.inTown, false);
   assert.equal(run.canSummon(), false);
   assert.equal(run.p.x, MEADOW_ENTRY.x);
-  assert.equal(isInArena(MEADOW_GATE, 25), true);
+  assert.equal(isInArena(MEADOW_GATE,25,run.fieldPolygon()), true);
   assert.equal(atMeadowGate(MEADOW_GATE), true);
   run.retreat();
   assert.equal(run.inTown, true);
@@ -133,7 +134,7 @@ test('meadow monsters patrol their own habitats while the southern entrance stay
     furthest=Math.max(furthest,Math.hypot(resident.x-start.x,resident.y-start.y));
   }
   assert.ok(furthest>20&&furthest<65);
-  assert.ok(isInArena(resident,resident.r));
+  assert.ok(isInArena(resident,resident.r,run.fieldPolygon()));
   assert.equal(run.p.hp,run.maxHp);
   Object.assign(resident,{x:start.x+390,y:start.y});
   run.update(.05);
@@ -147,8 +148,8 @@ test('twilight gate checks level, keeps forest progress on reload, and returns n
   run.enterMeadow();
   run.questStep=QUEST_STEPS.findIndex(step=>step.id==='forest-hunt');
   run.level=FOREST_LEVEL-1;
-  assert.ok(isInArena(MEADOW_FOREST_GATE,20));
-  assert.ok(isInArena(FOREST_MEADOW_GATE,20));
+  assert.ok(isInArena(MEADOW_FOREST_GATE,20,luminaField('meadow').polygon));
+  assert.ok(isInArena(FOREST_MEADOW_GATE,20,luminaField('forest').polygon));
   Object.assign(run.p,MEADOW_FOREST_GATE);
   assert.equal(run.crossOutdoorGate(),'locked');
   run.level=FOREST_LEVEL;
@@ -207,7 +208,7 @@ test('the bone valley route opens at level 21 and resumes with its own hunt and 
   const {VALLEY,VALLEY_LEVEL,VALLEY_HUNT_TARGET,FOREST_VALLEY_GATE,FOREST_VALLEY_RETURN,VALLEY_FOREST_GATE}=await import('../src/bone-valley.js');
   const run=new Run(()=>.5,{job:'knight'});
   run.enterOutdoor('forest',FOREST_VALLEY_GATE);
-  assert.ok(isInArena(FOREST_VALLEY_GATE,20)&&isInArena(VALLEY_FOREST_GATE,20));
+  assert.ok(isInArena(FOREST_VALLEY_GATE,20,luminaField('forest').polygon)&&isInArena(VALLEY_FOREST_GATE,20,luminaField('valley').polygon));
   run.level=VALLEY_LEVEL-1;
   assert.equal(run.crossOutdoorGate(),'locked');
   run.level=VALLEY_LEVEL;
@@ -264,7 +265,7 @@ test('four tower trials block the valley exit until cleared and activated',()=>{
  const gate=outdoorGates('valley').find(g=>g.to==='camp-fern');
  Object.assign(run.p,gate);assert.equal(run.crossOutdoorGate(),'towers');
  for(const [i,tower] of VALLEY_TOWERS.entries()){
-  assert.ok(isInArena(tower,20));
+  assert.ok(isInArena(tower,20,run.fieldPolygon()));
   Object.assign(run.p,tower);
   if(i===0){run.level=22;assert.equal(run.interactField().id,'valley-level');run.level=30;}
   assert.equal(run.interactField().id,'valley-guard-start');

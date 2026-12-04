@@ -18,7 +18,7 @@ test('linked outdoor route continues from Bone Valley to the level 150 region an
  for(const tower of VALLEY_TOWERS)run.fieldClaims[tower.id]=true;
  for(const region of FRONTIER_REGIONS){
   const gate=outdoorGates(run.outdoorRegion).find(g=>g.to===region.id);
-  assert.ok(isInArena(gate,16),region.name);
+  assert.ok(isInArena(gate,16,run.fieldPolygon()),region.name);
   Object.assign(run.p,gate);
   if(!outdoorRegion(run.outdoorRegion).camp){
     assert.equal(run.crossOutdoorGate(),'stage-boss');

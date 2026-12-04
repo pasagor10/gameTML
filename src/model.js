@@ -15,7 +15,9 @@ import {restoreQuests, updateQuests, readyQuest, turnInQuest, acceptQuest, quest
 import {EXTRA_CLASSES,EXTRA_SKILLS,EXTRA_CD} from './extra-classes.js';
 import {extraBasic,castExtra} from './class-combat.js';
 import{GATE_RETURN,HOME_START,TOWN_SPAWN,constrainTown,stepTown}from'./safe-town.js';
-import {ARENA_POLYGON,MEADOW_POLYGON,constrainToArena,enemySpawn} from './arena.js';
+import {ARENA_POLYGON,constrainToArena,enemySpawn} from './arena.js';
+import {luminaField} from './world.js';
+import {constrainLuminaWater} from './lumina-terrain.js';
 import {ARMOR,SLOTS,BAG_MAX,MAX_PLUS,GOLD_DROP,rollDrop,rollOutdoorBossGear,canEquip,itemName,itemStats,itemCrit,sellPrice,enhanceCost} from './loot.js';
 import {directionFor} from './sprite-layout.js';
 import {TIERS} from './weapons.js';
@@ -287,8 +289,13 @@ hardUnlocked(){return this.cleared.normal>=LAST_STAGE || (this.cleared.normal>=L
 canChallenge(stage=this.cleared[this.hard?'hard':'normal']+1,hard=this.hard){
   return this.mode!=='rift'&&this.mode!=='raid'&&Number.isInteger(stage)&&stage>=1&&stage<=LAST_STAGE&&stage<=this.cleared[hard?'hard':'normal']+1&&(!hard||this.hardUnlocked());
 }
-fieldPolygon(){return this.mode==='meadow'&&this.outdoorRegion==='meadow'?MEADOW_POLYGON:ARENA_POLYGON;}
-constrainField(point,radius){return constrainToArena(point,radius,this.fieldPolygon());}
+fieldPolygon(){return (this.mode==='meadow'&&luminaField(this.outdoorRegion)?.polygon)||ARENA_POLYGON;}
+constrainField(point,radius=16){
+ const polygon=this.fieldPolygon(),shore=constrainToArena(point,radius,polygon);
+ if(this.mode!=='meadow')return shore;
+ const dry=constrainLuminaWater(this.outdoorRegion,shore,radius);
+ return dry===shore?shore:constrainToArena(dry,radius,polygon);
+}
 enterMeadow(position){
   return this.enterOutdoor('meadow',position);
 }
@@ -346,7 +353,7 @@ summonOutdoorBoss(mark){
   const progress=(area.stage-1)/140;
   const artScale=1.65+.2*progress;
   const radius=Math.round(enemy.r*(1.3+.12*progress));
-  const home=this.constrainField({x:mark.x*.82,y:mark.y*.82},radius);
+  const home=this.constrainField(luminaField(region)?.boss.position??{x:mark.x*.82,y:mark.y*.82},radius);
   const hp=Math.round(Math.max(enemy.hp*1.75,recommendedPower(this.stage,false)*42)*(1.4+.35*progress));
   Object.assign(enemy,home,{home,aggro:440,r:radius,artScale,hp,max:hp,xpMultiplier:area.xpMultiplier??1,
     outdoorBoss:claim,bossReplay:!!this.fieldClaims[claim],bossLevel:Math.min(MAX_LEVEL,area.stage+9),bossName:boss.name,artStage:boss.artStage,
@@ -665,7 +672,8 @@ outdoorBossMarker(){
   const region=this.outdoorRegion,boss=outdoorBossFor(region);
   if(!boss)return null;
   const gate=outdoorGates(region).find(g=>g.level);
-  const point=region==='crown'?CROWN_BOSS_MARK:gate?{id:'outdoor-boss-revisit',x:gate.x*.98,y:gate.y*.72,label:'ท้าบอสประจำแผนที่'}:null;
+  const layoutBoss=luminaField(region)?.boss;
+  const point=layoutBoss?{id:'outdoor-boss-revisit',...layoutBoss.position,label:'ท้าบอสประจำแผนที่'}:region==='crown'?CROWN_BOSS_MARK:gate?{id:'outdoor-boss-revisit',x:gate.x*.98,y:gate.y*.72,label:'ท้าบอสประจำแผนที่'}:null;
   if(!point)return null;
   const defeated=Boolean(this.fieldClaims[outdoorBossClaim(region)]);
   const fighting=this.enemies.some(e=>e.outdoorBoss&&e.hp>0);
@@ -985,7 +993,7 @@ retreat(){
 // Plain snapshot for saving; the stage restarts on restore and enemies respawn.
 serialize(){
   const keep=['quests','materials','questTitle','gatherAt','fieldActivities','visitedOutdoor','marketApplied','outdoorRegion','valleyKills','forestSpringAt','forestKills','meadowKills','questStep','inTown','townBack','townPosition','job','appearance','look','name','t','stage','hard','cleared','stars','mode','autoChallenge','bossesDefeated','level','xp','need','kills','skills','slots','skillPoints','autoBuild','bag','equipped','nextItemId','gold','paidGrants','goldEarned','evolved','welcome','firstMoved','firstKill','magnetClock','awaitingClass','retreats','xpEarned','supplies','buffs','shopStock','shopClock','potionAt','showEquippedHelmet','magnetCharges','magnetGranted','pets','petLv','petId','petPity','raidJoined','riftClock','riftOffer','riftReward','fieldClaims'];
-  const out={v:7,hp:this.rift?.back.hp??this.p.hp};
+  const out={v:7,fieldLayout:1,hp:this.rift?.back.hp??this.p.hp};
   if(this.mode==='meadow'&&!this.inTown)out.meadowPosition={x:this.p.x,y:this.p.y};
   for(const k of keep)out[k]=structuredClone(this[k]);
   if(out.mode==='rift')out.mode='farm';
@@ -1015,7 +1023,7 @@ static restore(snap,rng=Math.random){
   if(!AUTO_BUILDS.some(option => option.id === r.autoBuild))r.autoBuild=null;
   r.job=normalizeJob(r.job);for(const k of ['potion','luck','guard','egg'])if(!Number.isFinite(r.supplies[k]))r.supplies[k]=0;
   r.applyGear();r.p.hp=Math.max(1,Math.min(r.maxHp,snap.hp||r.maxHp));
-  if(r.mode==='meadow'){r.inTown=false;r.enterOutdoor(r.outdoorRegion,snap.meadowPosition);}
+  if(r.mode==='meadow'){r.inTown=false;r.enterOutdoor(r.outdoorRegion,snap.fieldLayout===1||!luminaField(r.outdoorRegion)?snap.meadowPosition:undefined);}
   else if(r.mode==='farm')r.farmAt(r.stage,r.hard);else if(!r.startChallenge(r.stage,r.hard))r.farmAt(r.stage,r.hard);
   r.questStep=restoreQuestStep(snap.v<7?Math.min(r.questStep,1):r.questStep);
   r.quests=restoreQuests(snap.quests,r.questStep,{meadow:r.meadowKills,forest:r.forestKills,valley:r.valleyKills});
@@ -1025,7 +1033,10 @@ static restore(snap,rng=Math.random){
   if(snap.v<7||snap.inTown){
     r.inTown=false;
     r.enterTown(constrainTown(snap.inTown&&snap.townPosition?snap.townPosition:HOME_START));
-    if(snap.inTown)r.townBack=snap.townBack||{x:0,y:0};
+    if(snap.inTown){
+      const previousField=snap.mode==='meadow'&&snap.fieldLayout!==1?luminaField(r.outdoorRegion):null;
+      r.townBack=previousField?.spawn??snap.townBack??{x:0,y:0};
+    }
   }
   if(r.riftReward)r.state='riftResult';
   r.emit('run_restored',{stage:r.stage,level:r.level});

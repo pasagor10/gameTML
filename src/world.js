@@ -39,7 +39,7 @@ const fields = [
     },
   },
   {
-    id:'forest', name:'ป่าไม้สนธยา', levels:[11,20], size:[5200,6700],
+    id:'forest', name:'ป่าไม้สนธยา', levels:[11,20], size:[5400,6900],
     outline:[[-65,-89],[-10,-100],[54,-80],[89,-37],[99,24],[71,75],[16,100],[-50,88],[-88,43],[-98,-22]],
     concept:'ป่าแนวยาวเหนือ–ใต้ มีทางโคมเลียบสนทึบ บ่อน้ำจันทรา และวิหารใต้รากไม้',
     effects:['spring-ripples','ground-mist','fireflies','lanterns'],
@@ -57,7 +57,7 @@ const fields = [
     ],
   },
   {
-    id:'valley', name:'หุบเขากระดูก', levels:[21,30], size:[8000,4000],
+    id:'valley', name:'หุบเขากระดูก', levels:[21,30], size:[8650,4400],
     outline:[[-100,-15],[-80,-61],[-39,-90],[24,-97],[68,-79],[96,-41],[100,13],[73,61],[30,91],[-27,95],[-75,62]],
     concept:'แนวชั้นหินกว้างตะวันตก–ตะวันออก โอบหุบทรายกลางเกาะด้วยซี่โครงยักษ์และเสาทดลองสี่ต้น',
     effects:['dust','campfire','trial-lights','portal-glow'],
@@ -359,12 +359,11 @@ function buildMap(definition,region,kind){
   const landmarks = definition.landmarks.map(([name,silhouette,x,y,junction],i)=>({
     id:definition.landmarkIds?.[i]??`${id}-landmark-${i+1}`,name,silhouette,position:project([x,y]),junction,
   }));
-  const spots = (definition.spots??[]).map(([spotId,name,type,min,max,x,y,count,radius,junction],i,list)=>{
+  const spots = (definition.spots??[]).map(([spotId,name,type,min,max,x,y,count,radius,junction])=>{
     const packs = (definition.secondary?.[spotId]??[]).map(([id,name,type,count])=>({id,name,type,count}));
     return {
       id:spotId,name,position:project([x,y]),levels:{min,max},radius,junction,
       encounters:[{id:spotId,name,type,count},...packs],
-      rewardMultiplier:i===list.length-1?1.25:1,
     };
   });
   const boss = definition.boss?{...feature(id,'boss',definition.boss,project),radius:190}:null;
@@ -404,6 +403,11 @@ const maps = [lumina,...WORLD_REGIONS.flatMap(region=>[
   ...region.fields.map(id=>buildMap(fields.find(d=>d.id===id),region,'hunt')),
 ])];
 export const WORLD_MAPS = Object.fromEntries(maps.map(map=>[map.id,map]));
+export const LUMINA_FIELDS = WORLD_REGIONS[0].fields.map(id=>WORLD_MAPS[id]);
+const luminaFields = new Map(LUMINA_FIELDS.map(map=>[map.id,map]));
+export const luminaField = id=>luminaFields.get(id);
+export const luminaPortal = (id,to)=>luminaField(id)?.portals.find(portal=>portal.to.mapId===to);
+export const luminaLandmark = (id,key)=>luminaField(id)?.landmarks.find(mark=>mark.id===key)?.position;
 
 const definitions = new Map([...settlements,...fields].map(definition=>[definition.id,definition]));
 const cross = (ax,ay,bx,by)=>ax*by-ay*bx;

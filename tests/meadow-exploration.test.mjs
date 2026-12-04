@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {isInArena,MEADOW_POLYGON,ARENA_POLYGON} from '../src/arena.js';
+import {isInArena} from '../src/arena.js';
 import {MEADOW_DISCOVERIES} from '../src/meadow.js';
 import {Run} from '../src/model.js';
+import {luminaField} from '../src/world.js';
 
 test('expanded meadow discovery sites stay reachable and rewards persist exactly once',()=>{
  let run=new Run(()=>.5,{job:'knight'});
  for(const mark of MEADOW_DISCOVERIES){
   assert.equal(isInArena(mark),false);
-  assert.ok(isInArena(mark,16,MEADOW_POLYGON));
+  assert.ok(isInArena(mark,16,luminaField('meadow').polygon));
   run.enterMeadow(mark);
-  assert.equal(run.fieldPolygon(),MEADOW_POLYGON);
+  assert.equal(run.fieldPolygon(),luminaField('meadow').polygon);
   assert.equal(run.p.x,mark.x);
   assert.equal(run.p.y,mark.y);
   run.update(.05,{x:0,y:0},false);
@@ -25,8 +26,8 @@ test('expanded meadow discovery sites stay reachable and rewards persist exactly
   assert.equal(run.gold,gold+mark.gold);
  }
  run.enterOutdoor('forest',MEADOW_DISCOVERIES[0]);
- assert.equal(run.fieldPolygon(),ARENA_POLYGON);
- assert.ok(isInArena(run.p,16));
+ assert.equal(run.fieldPolygon(),luminaField('forest').polygon);
+ assert.ok(isInArena(run.p,16,run.fieldPolygon()));
 });
 
 test('each expanded meadow habitat has a local equipment drop matching its sign',async()=>{
@@ -40,7 +41,7 @@ test('each expanded meadow habitat has a local equipment drop matching its sign'
  for(const habitat of habitats){
   const residents=run.enemies.filter(enemy=>enemy.habitat===habitat.id);
   assert.equal(residents.length,5);
-  assert.ok(residents.every(enemy=>isInArena(enemy,enemy.r,MEADOW_POLYGON)));
+  assert.ok(residents.every(enemy=>isInArena(enemy,enemy.r,luminaField('meadow').polygon)));
   const [first,second]=residents;
   assert.equal(drawMeadowMonster(canvas,first,1),true);
   run.rng=()=>.99;

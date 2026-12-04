@@ -7,7 +7,7 @@ import {isInArena} from '../src/arena.js';
 test('the meadow caravan requires clearing the ambush and escorting the wagon before paying once',()=>{
   let run=new Run(()=>.5);
   run.enterMeadow();
-  assert.ok(CARAVAN_ROUTE.every(point=>isInArena(point)));
+  assert.ok(CARAVAN_ROUTE.every(point=>isInArena(point,16,run.fieldPolygon())));
   const visit=index=>Object.assign(run.p,CARAVAN_ROUTE[index]);
   visit(1);
   assert.equal(run.interactField(),null);
@@ -27,7 +27,7 @@ test('the meadow caravan requires clearing the ambush and escorting the wagon be
   const start=run.caravanEscort.x;
   moveCaravanEscort(run,.05);
   assert.equal(run.caravanEscort.x,start);
-  for(let i=0;i<240;i++){
+  for(let i=0;i<800;i++){
     Object.assign(run.p,run.caravanEscort);
     moveCaravanEscort(run,.05);
   }

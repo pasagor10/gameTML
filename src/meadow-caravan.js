@@ -1,12 +1,16 @@
+import {luminaField,luminaPortal} from './world.js';
+
 // The saved checkpoint is independent of the main quest and survives leaving the meadow.
 const claim = 'meadow-caravan';
+const meadow=luminaField('meadow');
+const spine=meadow.roads[0].points;
 export const CARAVAN_ROUTE = [
-  {x:-760,y:745,label:'คุยกับคนขับเกวียน'},
-  {x:-430,y:365,label:'ซ่อมสะพานไม้'},
-  {x:-40,y:85,label:'เปิดทางให้เกวียน'},
-  {x:780,y:-655,label:'ส่งเกวียนถึงซุ้มประตู'},
+  {x:meadow.spawn.x-105,y:meadow.spawn.y+35,label:'คุยกับคนขับเกวียน'},
+  {x:spine[1].x-25,y:spine[1].y-156,label:'ซ่อมสะพานไม้'},
+  {x:spine[2].x+100,y:spine[2].y+16,label:'เปิดทางให้เกวียน'},
+  {...luminaPortal('meadow','forest').landing,label:'ส่งเกวียนถึงซุ้มประตู'},
 ];
-const escortRoute = [CARAVAN_ROUTE[2],{x:235,y:-155},{x:535,y:-390},CARAVAN_ROUTE[3]];
+const escortRoute = [CARAVAN_ROUTE[2],spine[3],spine[4],CARAVAN_ROUTE[3]];
 const objectives = [
   'เปิดทางกองเกวียน · พบคนขับใกล้ทางเข้าเมือง',
   'เปิดทางกองเกวียน · ซ่อมสะพานไม้เหนือบ่อ',

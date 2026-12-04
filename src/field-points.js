@@ -1,5 +1,7 @@
 import {CARAVAN_ROUTE} from './meadow-caravan.js';
-import {ARENA_POLYGON,MEADOW_POLYGON,isInArena} from './arena.js';
+import {ARENA_POLYGON,isInArena} from './arena.js';
+import {luminaField} from './world.js';
+import {onLuminaWater} from './lumina-terrain.js';
 import {FRONTIER_VENDOR,FRONTIER_BACK,FRONTIER_FORWARD} from './frontier.js';
 import {frontierLayout} from './frontier-layout.js';
 import {OUTDOOR_REGIONS,outdoorRegion,outdoorGates,FOREST_LANDMARKS,FOREST_LANTERNS} from './twilight.js';
@@ -17,7 +19,7 @@ const existing={meadow:[...MEADOW_DISCOVERIES,...CARAVAN_ROUTE],forest:[...FORES
 export function validFieldPoint(id,point,others=FIELD_POINTS[id]??[]){
  const region=outdoorRegion(id);
  const layout=existing[id]?null:frontierLayout(region);
- if(!isInArena(point,90,id==='meadow'?MEADOW_POLYGON:ARENA_POLYGON))return false;
+ if(!isInArena(point,90,luminaField(id)?.polygon??ARENA_POLYGON)||onLuminaWater(id,point,24))return false;
  if(layout?.route.some((p,i,route)=>i>0&&segmentDistance(point,route[i-1],p)<130))return false;
  if(layout&&distance(point,{x:layout.site[0],y:layout.site[1]})<300)return false;
  const gates=outdoorGates(id);
@@ -33,7 +35,8 @@ for(const region of OUTDOOR_REGIONS){
  const id=region.id,content=FIELD_CONTENT[id],points=[];
  FIELD_POINTS[id]=points;
  const candidates=[];
- for(let y=-1330;y<=1250;y+=105)for(let x=-1580;x<=1580;x+=105){
+ const bounds=luminaField(id)?.bounds??{left:-1580,right:1580,top:-1330,bottom:1250};
+ for(let y=bounds.top;y<=bounds.bottom;y+=105)for(let x=bounds.left;x<=bounds.right;x+=105){
   if(validFieldPoint(id,{x,y},[]))candidates.push({x,y});
  }
  function place(suffix,kind,name,extra={}){
@@ -44,7 +47,8 @@ for(const region of OUTDOOR_REGIONS){
   const mark={...options[0],id:`${id}-${suffix}`,region:id,kind,name,label:name,...extra};
   points.push(mark);return mark;
  }
- const discoveryTargets=[{x:-600,y:400},{x:480,y:140},{x:150,y:-470}];
+ const spine=luminaField(id)?.roads[0].points;
+ const discoveryTargets=spine?[spine[1],spine[2],spine[3]]:[{x:-600,y:400},{x:480,y:140},{x:150,y:-470}];
  content.discoveries.forEach((name,i)=>place(`discovery-${i}`,'discovery',name,{target:discoveryTargets[i],lore:FIELD_TEXT.lore[i],gold:45+region.stage*5,potions:1}));
  if(region.camp){
   const keeper=CAMP_KEEPERS[id];
@@ -52,7 +56,7 @@ for(const region of OUTDOOR_REGIONS){
   place('campfire','campfire',FIELD_TEXT.campfire,{target:FRONTIER_VENDOR});
   place('board','board',FIELD_TEXT.board,{target:FRONTIER_VENDOR});
  }
- const event=place('event','event',content.name,{target:{x:0,y:130}});
+ const event=place('event','event',content.name,{target:spine?.[2]??{x:0,y:130}});
  if(content.kind==='ritual')for(let i=0;i<3;i++)place(`ritual-${i}`,'ritual',FIELD_TEXT.ritual,{index:i,target:{x:event.x+(i+1)*90,y:event.y-200}});
  for(let i=0;i<4;i++)place(`gather-${i}`,'gather',content.material,{node:content.node,target:discoveryTargets[i%3]});
  if(content.elite)for(let i=0;i<3;i++)place(`elite-${i}`,'elite',content.elite,{target:discoveryTargets[i]});

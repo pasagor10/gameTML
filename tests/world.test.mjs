@@ -1,9 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARENA_POLYGON,MEADOW_POLYGON,isInArena} from '../src/arena.js';
+import {Run} from '../src/model.js';
+import {FOREST_POOL,MEADOW_BRIDGE,MEADOW_STREAM,onLuminaWater} from '../src/lumina-terrain.js';
+import {outdoorGates} from '../src/twilight.js';
 import {townWalkable} from '../src/safe-town.js';
 import {OUTDOOR_REGIONS} from '../src/twilight.js';
-import {WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
+import {LUMINA_FIELDS,WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
 
 const maps=Object.values(WORLD_MAPS);
 const hunts=maps.filter(map=>map.kind==='hunt');
@@ -65,6 +68,7 @@ test('the road network can be walked from each portal to all farms and the safe 
       for(let j=0;j<=samples;j++){
         const p={x:a.x+(b.x-a.x)*j/samples,y:a.y+(b.y-a.y)*j/samples};
         assert.ok(walkable(map,p),`${map.id}/${road.id} at ${key(p)}`);
+      assert.ok(!onLuminaWater(map.id,p,16),`${map.id}/${road.id} enters water at ${key(p)}`);
       }
       add(a,b);add(b,a);
     }
@@ -82,7 +86,7 @@ test('the road network can be walked from each portal to all farms and the safe 
   }
 });
 
-test('hunting polygons are distinct and at least triple the old walkable area',()=>{
+test('hunting polygons are distinct and the three playable Lumina fields are at least triple the old Meadow',()=>{
   const signatures=new Set();
   for(const map of maps){
     const signature=map.polygon.map(key).sort().join(';');
@@ -91,7 +95,7 @@ test('hunting polygons are distinct and at least triple the old walkable area',(
   }
   const farmSignatures=new Set();
   for(const map of hunts){
-    const original=map.id==='meadow'?MEADOW_POLYGON:ARENA_POLYGON;
+    const original=LUMINA_FIELDS.includes(map)?MEADOW_POLYGON:ARENA_POLYGON;
     assert.ok(area(map.polygon)>=3*area(original),map.id);
     assert.ok(map.spots.length>=4&&map.spots.length<=6,map.id);
     const signature=map.spots.map(s=>key(s.position)).sort().join(';');
@@ -100,7 +104,8 @@ test('hunting polygons are distinct and at least triple the old walkable area',(
     const entry=map.portals.find(p=>p.id===`${map.id}-entry`).landing;
     const near=map.spots[0],deep=map.spots.at(-1);
     assert.ok(dist(deep.position,entry)>dist(near.position,entry)*2,map.id);
-    assert.ok(deep.rewardMultiplier>near.rewardMultiplier,map.id);
+    assert.ok(deep.levels.max>near.levels.max,map.id);
+    assert.ok(map.spots.every(spot=>!('rewardMultiplier' in spot)),map.id);
     for(let i=0;i<map.spots.length;i++){
       const spot=map.spots[i];
       assert.ok(isInArena(spot.position,spot.radius+18,map.polygon),spot.id);
@@ -118,4 +123,37 @@ test('the proposal preserves existing map and monster population IDs for the lat
     const ids=new Set(map.spots.flatMap(spot=>spot.encounters.map(group=>group.id)));
     for(const group of existing.habitats)assert.ok(ids.has(group.id),group.id);
   }
+});
+
+test('the Lumina layout backs runtime walkability and remaps legacy field saves to the new rest area',()=>{
+  const run=new Run(()=>.5);
+  for(const map of LUMINA_FIELDS){
+    assert.ok(run.enterOutdoor(map.id));
+    assert.equal(run.fieldPolygon(),map.polygon);
+    assert.deepEqual({x:run.p.x,y:run.p.y},map.spawn);
+    assert.ok(run.enemies.every(enemy=>isInArena(enemy.home,enemy.r,map.polygon)),map.id);
+    for(const gate of outdoorGates(map.id)){
+      const portal=map.portals.find(candidate=>candidate.to.mapId===gate.to);
+      assert.deepEqual({x:gate.x,y:gate.y},portal.position);
+    }
+    const saved=run.serialize();
+    saved.meadowPosition=map.roads[0].points[1];
+    const {p}=Run.restore(saved,()=>.5);
+    assert.deepEqual({x:p.x,y:p.y},saved.meadowPosition);
+    delete saved.fieldLayout;
+    const legacy=Run.restore(saved,()=>.5);
+    assert.deepEqual({x:legacy.p.x,y:legacy.p.y},map.spawn);
+  }
+});
+
+test('field water blocks actors but the meadow bridge keeps the town approach walkable',()=>{
+  const run=new Run(()=>.5);
+  run.enterOutdoor('meadow');
+  const stream=MEADOW_STREAM[0];
+  assert.ok(onLuminaWater('meadow',stream,16));
+  assert.ok(!onLuminaWater('meadow',run.constrainField(stream),15));
+  assert.ok(!onLuminaWater('meadow',MEADOW_BRIDGE,16));
+  run.enterOutdoor('forest');
+  assert.ok(onLuminaWater('forest',FOREST_POOL,16));
+  assert.ok(!onLuminaWater('forest',run.constrainField(FOREST_POOL),15));
 });

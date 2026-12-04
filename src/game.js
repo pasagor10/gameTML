@@ -14,15 +14,16 @@ import {renderRegionAtlas} from './region-atlas.js';
 import {openMarket,pendingMarketTransfer} from './market-ui.js';
 import {drawCamp,drawFrontier,drawFrontierProp,frontierProps} from './frontier-art.js';
 import {FRONTIER_VENDOR} from './frontier.js';
-import {drawBoneValley,valleyProps,drawValleyProp,drawValleyTrial} from './bone-valley-art.js';
+import {drawValleyTrial} from './bone-valley-art.js';
+import {drawLuminaField,luminaFieldProps,drawLuminaFieldProp} from './lumina-field-art.js';
+import {luminaField} from './world.js';
+import {onLuminaWater} from './lumina-terrain.js';
 import {drawValleyMonster} from './valley-monster-art.js';
 import {drawOutdoorGate} from './outdoor-gate-art.js';
 import {drawMeadowMonster} from './meadow-monster-art.js';
 import {drawForestMonster} from './forest-monster-art.js';
 import {drawMinimap} from './minimap.js';
-import {drawMeadow,meadowProps,drawMeadowProp} from './meadow-art.js';
 import{FOREST_LANDMARKS,nearbyOutdoorGate,outdoorGates,outdoorRegion,outdoorRegionForStage}from'./twilight.js';
-import{drawTwilightForest,twilightProps,drawTwilightProp}from'./twilight-art.js';
 import {openDuelArena} from './duel-ui.js';
 import{installPlayInsights,reportClientIssue}from'./play-insights.js';
 import{openFeedback}from'./feedback.js';
@@ -46,7 +47,7 @@ import {whenCutoutReady} from './cutout.js';
 import {whenPaintedKnightReady} from './painted-knight.js';
 import {createFrameMeter} from './perf/meter.js';
 import {loadSceneArt,drawForest,drawSlime,sceneStatus} from './scene-art.js';
-import {cameraPosition,explorationZoom,isInArena,ARENA_HALF,MEADOW_POLYGON,MEADOW_SCALE} from './arena.js';
+import {cameraPosition,explorationZoom,isInArena,ARENA_HALF} from './arena.js';
 import {cameraZoom} from './sprite-layout.js';
 import {loadSprites,spriteStatus,prewarmJob} from './sprites.js';
 import {Run,SKILLS,CLASSES,RIFT_TIME,RIFT_RULES,FIELD_MARKS,AUTO_BUILDS,maxLevel,activeSlots,respecCost,SKILL_CD,randomHeroName,cleanHeroName,MAGNET_COOLDOWN,stageInfo,WORLD_NAMES,STAGES_PER_WORLD,LAST_STAGE,FARM_RETRY,BERSERK_AT,MAGNET_LIMIT_FROM,MAGNET_GRANT} from './model.js';
@@ -94,7 +95,7 @@ function objectiveText(){if(run.mode==='meadow'&&!run.inTown){
  if(bossMark?.status==='ready')return `หมุดแดงบนมินิแมป · กด F เพื่อท้า${bossMark.name}`;
  if(region.id==='valley'&&!run.visitedOutdoor.includes('camp-fern'))return `เปิดหอพลัง ${run.valleyTowersLit()}/4 · ประตูค่ายต้อง Lv.30`;
  if(region.camp)return 'เดินไปที่เต็นท์แล้วกด E เพื่อซื้อเสบียง';
- return next?`ทางไป${next.label}อยู่ทิศตะวันออกเฉียงเหนือ · เลเวล ${next.level}`:'เขตล่าปลายทาง · ประตูกลับอยู่ตะวันตกเฉียงใต้';
+ return next?`ตามทางหลักไป${next.label} · เลเวล ${next.level}`:'เขตล่าปลายทาง · ประตูกลับอยู่ตะวันตกเฉียงใต้';
 }if(run.rift)return RIFT_RULES[run.rift.rule];if(run.inTown)return'หมู่บ้าน · พื้นที่ปลอดภัย';if(run.raid?.key&&!run.raid.room)return 'กำลังเชื่อมต่อห้องบอสโลก';if(run.raid?.fell)return 'คุณล้มแล้ว · รอผลพร้อมผู้เล่นในห้อง';if(run.mode==='raid')return `ศึกบอสโลก • ติด 1–5 ลุ้นของสีรุ้ง • โอกาสได้ของ ${Math.round(raidGearChance(run.raidBoard().length)*100)}% (ครบ 5 คนได้แน่นอน)`;if(run.job==='novice'&&run.level<10&&run.stage===1&&run.t<8)return 'เดินเข้าหามอนเพื่อโจมตี · พุ่งหลบเมื่อโดนล้อม';const g=run.enemies.find(e=>e.guardian&&e.hp>0);
   if(g?.openingGuardian)return g.exposedUntil>run.t?'เสียหลัก · สวนตอนนี้!':'หลบเส้นพุ่งสีแดงแล้วสวน';
   if(g)return `โค่นผู้พิทักษ์ด่าน ${stageName()} • หลบวงเตือนสีแดง`;
@@ -106,7 +107,7 @@ function start(){track('start');try{characterStore.removeItem(SAVE_KEY);}catch{}
 const introMarkup=$('overlay').innerHTML;function resume(save){track('start');setScreen('playing');run=Run.restore(save.run);run.questSlot=characterStore.active;run.returnToVillageOnDefeat=true;mergeGoldGrants(run,characterStore.active,localStorage);seen=run.events.length;uiState='';saved=false;started=true;keys.clear();move={x:0,y:0};$('overlay').hidden=true;beep();
   if(run.inTown&&pendingMarketTransfer(characterStore)){run.state='market';return;}
   const away=save.auto&&canBackgroundFarm(run,autoPlay)?Math.min(MAX_BACKLOG,(Date.now()-save.at)/1000):0;
-  if(away>=1){run.holdPicks=true;awayFrom={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};addAwayTime(away);toast('กำลังเก็บผลฟาร์มขณะปิดเกม…');}else{toast(run.inTown?'ยินดีต้อนรับกลับหมู่บ้าน':`เล่นต่อ · ด่าน ${run.stage} · Lv.${run.level}`);run.openPending();}saveRun();maybeOpenGoldPacks();}
+  if(away>=1){run.holdPicks=true;awayFrom={kills:run.kills,level:run.level,stage:run.stage,xp:run.xpEarned,gold:run.goldEarned,t:run.t};addAwayTime(away);toast('กำลังเก็บผลฟาร์มขณะปิดเกม…');}else{toast(run.inTown?'ยินดีต้อนรับกลับหมู่บ้าน':`เล่นต่อ · ${run.mode==='meadow'?outdoorRegion(run.outdoorRegion).name:`ด่าน ${run.stage}`} · Lv.${run.level}`);run.openPending();}saveRun();maybeOpenGoldPacks();}
 function escapeText(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function readCharacter(key,id,fallback=null){try{return JSON.parse(characterStore.getItem(key,id))??fallback;}catch{return fallback;}}
 function showDuel(){
@@ -769,17 +770,28 @@ let walkGoal=null;
 function fieldZoom(){
  return run.mode==='meadow'?explorationZoom(w,h,2040,1350,zoom*.86):zoom;
 }
+function fieldCamera(z){
+ const local=run.mode==='meadow'&&luminaField(run.outdoorRegion);
+ const bounds=local?.bounds;
+ if(!bounds)return cameraPosition(run.p,w,h,z,35,ARENA_HALF);
+ const margin=170;
+ const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
+ return {
+  x:clamp(run.p.x,bounds.left+w/(2*z)-margin,bounds.right-w/(2*z)+margin),
+  y:clamp(run.p.y,bounds.top+(h/2+35)/z-margin,bounds.bottom-(h/2-35)/z+margin),
+ };
+}
 function screenToWorld(sx,sy){
  if(run.inTown){
   const v=townCamera(run.p,w,h);
   return {x:(sx-w/2)/v.z+v.x,y:(sy-v.cy)/v.z+v.y};
  }
- const z=fieldZoom(),camera=cameraPosition(run.p,w,h,z,35,run.fieldPolygon()===MEADOW_POLYGON?ARENA_HALF*MEADOW_SCALE:ARENA_HALF);
+ const z=fieldZoom(),camera=fieldCamera(z);
  return {x:(sx-w/2)/z+camera.x,y:(sy-h/2-35)/z+camera.y};
 }
 function walkTo(sx,sy){
  const g=screenToWorld(sx,sy);
- if(sx<0||sy<0||sx>w||sy>h||(!run.inTown&&!isInArena(g,0,run.fieldPolygon()))){walkGoal=null;return;}
+ if(sx<0||sy<0||sx>w||sy>h||(!run.inTown&&(!isInArena(g,0,run.fieldPolygon())||(run.mode==='meadow'&&onLuminaWater(run.outdoorRegion,g))))){walkGoal=null;return;}
  const now=performance.now();if(run.inTown){
   // Clicking a person walks over and talks to them on arrival (no need to press E).
   const n=townNPCAt(g);if(n){run.townGoal={x:n.x,y:n.y+45};run.townTalk=n.id;walkGoal={...run.townGoal,town:true};return;}
@@ -1050,7 +1062,7 @@ function drawOutdoorLandmarks({left,right,top,bottom}){
  }
  ctx.restore();
 }
-function ground(bounds){if(run.mode==='meadow'){if(run.outdoorRegion==='valley')drawBoneValley(ctx,run.t);else if(run.outdoorRegion==='forest')drawTwilightForest(ctx,run.t);else if(run.outdoorRegion==='meadow')drawMeadow(ctx,run.t);else drawFrontier(ctx,outdoorRegion(run.outdoorRegion),bounds,run.t);return;}if(run.rift||artStyle==='toon'){drawToonArena(ctx,run.t,run.rift?51:run.stage);return;}if(drawForest(ctx,run.t))return;ctx.fillStyle='#779d68';ctx.fillRect(-1100,-1100,2200,2200);for(let y=-1000;y<=1000;y+=64)for(let x=-1000;x<=1000;x+=90){const n=Math.sin(x*12.4+y*7.8)*.5+.5;ellipse(x+n*35,y,40,20,n>.5?'#7da36b':'#739962');if(Math.abs(x+Math.sin(y*.006)*180)<165){poly([[x-41,y],[x,y-20],[x+41,y],[x,y+20]],n>.5?'#a8b58a':'#b3bd94','#98a67c');}else{line(x,y,x+3,y-9,'#a2c77b',2);if(n>.87){ellipse(x,y-10,3,3,'#f9d8a4');ellipse(x+5,y-8,2,2,'#fff1c4');}}}
+function ground(bounds){if(run.mode==='meadow'){const field=luminaField(run.outdoorRegion);if(field)drawLuminaField(ctx,field,run.t);else drawFrontier(ctx,outdoorRegion(run.outdoorRegion),bounds,run.t);return;}if(run.rift||artStyle==='toon'){drawToonArena(ctx,run.t,run.rift?51:run.stage);return;}if(drawForest(ctx,run.t))return;ctx.fillStyle='#779d68';ctx.fillRect(-1100,-1100,2200,2200);for(let y=-1000;y<=1000;y+=64)for(let x=-1000;x<=1000;x+=90){const n=Math.sin(x*12.4+y*7.8)*.5+.5;ellipse(x+n*35,y,40,20,n>.5?'#7da36b':'#739962');if(Math.abs(x+Math.sin(y*.006)*180)<165){poly([[x-41,y],[x,y-20],[x+41,y],[x,y+20]],n>.5?'#a8b58a':'#b3bd94','#98a67c');}else{line(x,y,x+3,y-9,'#a2c77b',2);if(n>.87){ellipse(x,y-10,3,3,'#f9d8a4');ellipse(x+5,y-8,2,2,'#fff1c4');}}}
 // A real world boundary, with layered stonework and woodland outside it.
 ctx.strokeStyle='#486b56';ctx.lineWidth=18;ctx.strokeRect(-820,-820,1640,1640);
 for(let i=0;i<55;i++){const a=i*2.399,x=Math.cos(a)*(590+(i%4)*100),y=Math.sin(a)*(570+(i%3)*110);if(Math.abs(x)<190)continue;ellipse(x,y+22,47,17,'#264d4038');poly([[x-30,y-28],[x+7,y-40],[x+36,y-20],[x+29,y+22],[x-28,y+16]],'#7e9485','#526e63');poly([[x-30,y-28],[x+7,y-40],[x+36,y-20],[x,y-10]],'#a4b5a0');ellipse(x-10,y-26,23,7,'#709661');}
@@ -1149,7 +1161,7 @@ function drawFieldPet(pet){
  }
  ctx.restore();
 }
-function render(){if(run.inTown){renderTown();return;}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#325a55';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2+35);shakeCamera(ctx,performance.now());const z=fieldZoom();ctx.scale(z,z);const camera=cameraPosition(run.p,w,h,z,35,run.fieldPolygon()===MEADOW_POLYGON?ARENA_HALF*MEADOW_SCALE:ARENA_HALF);ctx.translate(-camera.x,-camera.y);
+function render(){if(run.inTown){renderTown();return;}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#325a55';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2+35);shakeCamera(ctx,performance.now());const z=fieldZoom();ctx.scale(z,z);const camera=fieldCamera(z);ctx.translate(-camera.x,-camera.y);
 const left=camera.x-w/(2*z)-170,right=camera.x+w/(2*z)+170,top=camera.y-(h/2+35)/z-170,bottom=camera.y+(h/2-35)/z+170;
 ground({left,right,top,bottom});drawFieldMarks();drawWalkGoal();drawRiftMarks();
 for(const e of run.enemies)if(e.warn){const q=e.warn;ctx.globalAlpha=.35+Math.sin(run.t*20)*.13;if(q.kind==='dash'){line(q.ox,q.oy,q.x,q.y,'#ff594f',96);ctx.globalAlpha=1;line(q.ox,q.oy,q.x,q.y,'#ffe2ba',3);}else{const pts=q.kind==='meteor'?q.pts:[q],R=q.kind==='shot'||q.kind==='shot3'?30:q.r||95,col=q.kind==='nova'||q.kind==='summon'?'#b45aff':q.kind==='boom'?'#ff8a2a':'#e45f53',fill=1-Math.max(0,q.t)/1.25;
@@ -1163,11 +1175,10 @@ renderEnemies.length=0;
 for(const enemy of run.enemies)if(enemy.x>=left&&enemy.x<=right&&enemy.y>=top&&enemy.y<=bottom)renderEnemies.push(enemy);
 renderEnemies.sort((a,b)=>a.y-b.y);
 // Meadow trees, pillars and the gate sort with the actors; one standing in front of the hero turns see-through.
-const isForest=run.mode==='meadow'&&run.outdoorRegion==='forest';
-const isValley=run.mode==='meadow'&&run.outdoorRegion==='valley';
-const frontier=run.mode==='meadow'&&!isValley&&!isForest&&run.outdoorRegion!=='meadow'?outdoorRegion(run.outdoorRegion):null;
-const props=frontier?frontierProps(frontier,left,right,top,bottom):isValley?valleyProps(left,right,top,bottom):isForest?twilightProps(left,right,top,bottom):
- run.mode==='meadow'&&run.outdoorRegion==='meadow'?meadowProps(left,right,top,bottom):[];
+const localField=run.mode==='meadow'?luminaField(run.outdoorRegion):null;
+const isValley=localField?.id==='valley';
+const frontier=run.mode==='meadow'&&!localField?outdoorRegion(run.outdoorRegion):null;
+const props=localField?luminaFieldProps(localField,left,right,top,bottom):frontier?frontierProps(frontier,left,right,top,bottom):[];
 if(run.mode==='meadow'&&outdoorRegion(run.outdoorRegion).camp)props.push({...FRONTIER_VENDOR,camp:true});
 if(isValley){
  const amber=VALLEY_TORCHES.every(mark=>run.fieldClaims[mark.id])?[VALLEY_AMBER_EVENT]:[];
@@ -1190,14 +1201,13 @@ if(run.mode==='meadow'){
  props.sort((a,b)=>a.y-b.y);
 }
 let pi=0;
-const drawOutdoorProp=isValley?drawValleyProp:isForest?drawTwilightProp:drawMeadowProp;
 const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(p.caravan){drawCaravanMark(ctx,p.caravan,run.t);continue;}if(p.camp){drawCamp(ctx,run.t,frontier);continue;}if(p.trial){drawValleyTrial(ctx,p,run.valleyMarkStatus(p),run.t,p.torch);continue;}if(p.gate){
   ctx.save();
   if(p.y>run.p.y&&p.y-run.p.y<235&&Math.abs(p.x-run.p.x)<132)ctx.globalAlpha=.56;
   const lock=run.outdoorGateLock(p);
   drawOutdoorGate(ctx,p,run.t,lock==='towers'?`เปิดหอพลัง ${run.valleyTowersLit()}/4`:lock==='stage-boss'?run.job==='novice'?'บอสดรอปชุด หมวก หรือแหวน':'บอสดรอปอาวุธ ชุด หมวก หรือแหวน':Boolean(lock));ctx.restore();continue;
  }if(frontier){drawFrontierProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);continue;}
- drawOutdoorProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
+ if(localField)drawLuminaFieldProp(ctx,localField,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
 const companions=[{y:run.p.y,draw:()=>hero(run.p.x,run.p.y)}];
 const pet=run.petPos;
 if(pet&&run.pet()&&pet.x>=left&&pet.x<=right&&pet.y>=top&&pet.y<=bottom){

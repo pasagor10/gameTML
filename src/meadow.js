@@ -1,13 +1,15 @@
+import {luminaField,luminaLandmark,luminaPortal} from './world.js';
+
 export const MEADOW_NAME = 'ทุ่งหญ้าเขียว';
-export const MEADOW_ENTRY = {x:-805,y:810};
-export const MEADOW_GATE = {x:-910,y:975};
+export const MEADOW_ENTRY = luminaField('meadow').spawn;
+export const MEADOW_GATE = luminaPortal('meadow','town').position;
 export const MEADOW_HUNT_TARGET = 3;
 export const MEADOW_RESPAWN_SECONDS = 7;
 
 export const MEADOW_DISCOVERIES=[
-  {id:'meadow-west-garden',name:'สวนสมุนไพรริมผา',label:'สำรวจสวนสมุนไพร',kind:'garden',x:-1430,y:205,gold:45,potions:3},
-  {id:'meadow-north-watch',name:'หอเฝ้าลม',label:'อ่านบันทึกหอเฝ้าลม',kind:'watch',x:-475,y:-1260,gold:90,potions:1},
-  {id:'meadow-east-stream',name:'ศิลาริมธารสายฟ้า',label:'สำรวจศิลาริมธาร',kind:'stream',x:1380,y:495,gold:65,potions:2},
+  {id:'meadow-west-garden',name:'สวนสมุนไพรริมผา',label:'สำรวจสวนสมุนไพร',kind:'garden',...luminaLandmark('meadow','meadow-west-garden'),gold:45,potions:3},
+  {id:'meadow-north-watch',name:'หอเฝ้าลม',label:'อ่านบันทึกหอเฝ้าลม',kind:'watch',...luminaLandmark('meadow','meadow-north-watch'),gold:90,potions:1},
+  {id:'meadow-east-stream',name:'ศิลาริมธารสายฟ้า',label:'สำรวจศิลาริมธาร',kind:'stream',...luminaLandmark('meadow','meadow-east-stream'),gold:65,potions:2},
 ];
 
 export const MEADOW_HABITATS = [
