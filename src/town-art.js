@@ -741,6 +741,13 @@ function residentName(c,name,x,y){
  text(c,name,x,y+1,19,'#fff2cf');
  c.restore();
 }
+// The quest mark floats over the head unless a shop sign hangs there; then it
+// moves beside the head. drawQuestBadge writes its glyph 76 units above the point.
+function badgePoint(n){
+ const hits=(x,y)=>SIGNS.some(r=>x+14>r.left&&x-14<r.right&&y-76+6>r.top&&y-76-24<r.bottom);
+ for(const p of [{x:n.x,y:n.y-32},{x:n.x+36,y:n.y+6},{x:n.x-36,y:n.y+6},{x:n.x+36,y:n.y+24},{x:n.x-36,y:n.y+24},{x:n.x+38,y:n.y+36}])if(!hits(p.x,p.y))return p;
+ return {x:n.x+36,y:n.y+6};
+}
 function visibleTown(c){
  const m=c.getTransform(),w=c.canvas.width,h=c.canvas.height;
  return {left:-m.e/m.a-90,right:(w-m.e)/m.a+90,top:-m.f/m.d-60,bottom:(h-m.f)/m.d+75};
@@ -786,7 +793,7 @@ export function drawTownResidents(c,time,drawHero,peers,self){
  }
  while(i<people.length)drawPerson(people[i++]);
  for(const p of names)residentName(c,p.name,p.x,p.y+NAME_DROP);
- for(const n of TOWN_NPCS)if(visible(n))drawQuestBadge(c,{x:n.x,y:n.y-32},npcQuestBadge(self,n.id));
+ for(const n of TOWN_NPCS)if(visible(n))drawQuestBadge(c,badgePoint(n),npcQuestBadge(self,n.id));
 }
 
 export {C as PALETTE,rnd,oval,poly,rr,line,glow,sprite,text,crystalTip};

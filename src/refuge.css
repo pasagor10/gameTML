@@ -420,3 +420,13 @@ body[data-town="true"] #safe-town-ui .town-talk[data-side="right"]::after {
 body[data-town="true"] #safe-town-ui .town-talk[data-side="left"]::after {
   top:calc(50% - 4px);left:100%;border-top-color:transparent;border-left-color:#ae8264;
 }
+
+/* Phones in town: party and ranking shrink to icon buttons so they stop
+   covering the shop signs on the east side of the island. */
+@media(max-width:699px) {
+  body[data-town="true"] #game :is(.party-chip,.rank-chip) {
+    width:36px;height:36px;min-height:0;padding:0;justify-content:center;gap:0;border-radius:11px;
+  }
+  body[data-town="true"] #game :is(.party-chip,.rank-chip) .rc-text {display:none;}
+  body[data-town="true"] #game :is(.party-chip,.rank-chip) .rc-ico {font-size:18px;line-height:1;}
+}
