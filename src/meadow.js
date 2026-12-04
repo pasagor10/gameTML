@@ -4,7 +4,7 @@ export const MEADOW_NAME = 'ทุ่งหญ้าเขียว';
 export const MEADOW_ENTRY = luminaField('meadow').spawn;
 export const MEADOW_GATE = luminaPortal('meadow','town').position;
 export const MEADOW_HUNT_TARGET = 3;
-export const MEADOW_RESPAWN_SECONDS = 7;
+export const MEADOW_RESPAWN_SECONDS = 14;
 
 export const MEADOW_DISCOVERIES=[
   {id:'meadow-west-garden',name:'สวนสมุนไพรริมผา',label:'สำรวจสวนสมุนไพร',kind:'garden',...luminaLandmark('meadow','meadow-west-garden'),gold:45,potions:3},

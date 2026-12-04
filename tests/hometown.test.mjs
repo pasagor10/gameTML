@@ -77,7 +77,8 @@ test('meadow residents hold habitat positions, respawn, and restore at the saved
   assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 7);
   for(let elapsed=0;elapsed<MEADOW_RESPAWN_SECONDS+1.2;elapsed+=.05) run.update(.05);
   assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 8);
-  assert.equal(run.enemies.filter(enemy=>enemy.hp>0).length,population);
+  // Count spot residents only: a gold-goblin field event may also be out by now.
+  assert.equal(run.enemies.filter(enemy=>enemy.hp>0&&enemy.meadowSlot).length,population);
   Object.assign(run.p, {x:20,y:100});
   const restored = Run.restore(run.serialize());
   assert.equal(restored.mode, 'meadow');
@@ -244,13 +245,13 @@ test('upper Bone Valley offers faster farming from level 28 to the level 30 camp
   const first=run.enemies.find(upper);
   run.hit(first,first.hp+1);
   assert.equal(run.gems[0].value,30);
-  assert.equal(run.meadowRespawns.get(first.meadowSlot),run.t+6);
+  assert.equal(run.meadowRespawns.get(first.meadowSlot),run.t+12);
   run.xp+=run.gems.pop().value;run.checkLevel();
   for(let wave=0;wave<10&&run.level<30;wave++){
     for(const enemy of run.enemies.filter(upper))run.hit(enemy,enemy.hp+1);
     run.xp+=run.gems.reduce((sum,gem)=>sum+gem.value,0);run.gems=[];
     run.checkLevel();
-    run.t+=6;run.spawnMeadow();
+    run.t+=12;run.spawnMeadow();
   }
   assert.equal(run.level,30);
   const gate=outdoorGates('valley').find(g=>g.to==='camp-fern');
