@@ -714,3 +714,23 @@ body[data-town=true] #game #toast { top: 16%; }
   #game .skill-slot { width: 34px; height: 34px; }
   #game .combat-actions #dodgeBtn, #game #manualAttack { height: 34px; min-width: 56px; }
 }
+
+/* Touch screens show the joystick at the bottom-left (25px in, 95px up, 114px square). The field
+   minimap used to sit under it; lift it clear, and on phones stack chat and party bars above it. */
+@media (pointer: coarse) and (min-height: 561px) {
+  body:not([data-town=true]) #game #minimap { bottom: calc(95px + 114px + 8px + var(--sab, 0px)); }
+}
+@media (pointer: coarse) and (min-height: 561px) and (max-width: 600px) {
+  body:not([data-town=true]) #gameChat { bottom: calc(95px + 114px + 8px + 67px + 8px + var(--sab, 0px)); }
+  body:not([data-town=true]) #partyHud { bottom: calc(95px + 114px + 8px + 67px + 8px + 27px + 8px + var(--sab, 0px)); }
+}
+@media (pointer: coarse) and (min-height: 561px) and (min-width: 601px) and (max-width: 700px) {
+  body:not([data-town=true]) #gameChat { bottom: calc(95px + 114px + 8px + 67px + 8px + var(--sab, 0px)); }
+}
+@media (pointer: coarse) and (min-height: 561px) and (min-width: 701px) {
+  body:not([data-town=true]) #gameChat { bottom: calc(95px + 114px + 8px + 104px + 8px + var(--sab, 0px)); }
+}
+/* A landscape phone has no room above the joystick: the map button in the dock opens the map. */
+@media (pointer: coarse) and (max-height: 560px) {
+  body:not([data-town=true]) #game #minimap { display: none; }
+}
