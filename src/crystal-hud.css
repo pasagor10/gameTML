@@ -722,7 +722,12 @@ body[data-town=true] #game #toast { top: 16%; }
 }
 @media (pointer: coarse) and (min-height: 561px) and (max-width: 600px) {
   body:not([data-town=true]) #gameChat { bottom: calc(95px + 114px + 8px + 67px + 8px + var(--sab, 0px)); }
-  body:not([data-town=true]) #partyHud { bottom: calc(95px + 114px + 8px + 67px + 8px + 27px + 8px + var(--sab, 0px)); }
+}
+/* Phone party bars: fixed under the map plate in short rows. As a child of the top HUD, the old
+   bottom offset put them above the screen; lower down they covered the hero. */
+@media (max-width: 600px) {
+  body:not([data-town=true]) #partyHud { position: fixed; top: calc(212px + env(safe-area-inset-top, 0px)); bottom: auto; left: 12px; width: 150px; gap: 3px; }
+  body:not([data-town=true]) #partyHud .party-mini small { display: none; }
 }
 @media (pointer: coarse) and (min-height: 561px) and (min-width: 601px) and (max-width: 700px) {
   body:not([data-town=true]) #gameChat { bottom: calc(95px + 114px + 8px + 67px + 8px + var(--sab, 0px)); }
