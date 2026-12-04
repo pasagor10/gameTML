@@ -1,21 +1,26 @@
 import {isInArena} from './arena.js';
 import {createIslandRim,drawIsland} from './island-art.js';
 import {drawMeadowTree} from './meadow-tree-art.js';
+import {drawWoodlandFir} from './woodland-art.js';
+import {fieldScenes,scenePieces} from './lumina-field-scenes.js';
 import {drawTwilightProp} from './twilight-art.js';
 import {drawValleyProp} from './bone-valley-art.js';
 import {glow,line,oval,poly,rnd,rr,sprite} from './town-art.js';
-import {FOREST_POOL,MEADOW_BRIDGE,MEADOW_FALL,MEADOW_STREAM,onLuminaWater} from './lumina-terrain.js';
+import {MEADOW_BRIDGE,MEADOW_FALL,MEADOW_STREAM,fieldPools,onLuminaWater} from './lumina-terrain.js';
 
 const TAU=Math.PI*2;
 const palettes={
-  meadow:{grass:['#547c5270','#d0df8070','#7ca65a70'],road:['#849457','#b8ad74','#e6cb91'],small:['#f8dda3','#fff8d8','#eaa8bf','#a599de'],trees:['green','gold','pine'],stone:['#54685b','#8a9a71','#b1b685']},
-  forest:{grass:['#294d5766','#adb98a50','#3e766b77'],road:['#45625f','#708e77','#aab492'],small:['#b89ee8','#d7e7b5','#76d5bd','#eed594'],trees:['pineDark','pine','green'],stone:['#3f525d','#788a88','#a8aea3']},
-  valley:{grass:['#98626e5c','#f0c18c80','#a76e4d5e'],road:['#985f59','#b87f66','#eec995'],small:['#eed2a8','#f9e0bc','#ad8490','#ba9f72'],trees:['gold','autumn'],stone:['#79505c','#ae776f','#e3a78a']},
+  meadow:{grass:['#75974a','#9eb665','#a7bd70'],road:['#8e9760','#c9ad76','#ecce95'],small:['#f8dda3','#fff8d8','#eaa8bf','#a599de'],stone:['#54685b','#8a9a71','#b1b685']},
+  forest:{grass:['#183840','#274b50','#335854'],road:['#263f4a','#50736c','#879984'],small:['#b89ee8','#d7e7b5','#76d5bd','#eed594'],stone:['#3f525d','#788a88','#a8aea3']},
+  valley:{grass:['#ac7563','#cc986b','#dcab7b'],road:['#a17061','#ce9c72','#f1cd95'],small:['#eed2a8','#f9e0bc','#ad8490','#ba9f72'],stone:['#79505c','#ae776f','#e3a78a']},
 };
 const site=(anchor,kind,x=0,y=0,k=1)=>({x:anchor.x+x,y:anchor.y+y,kind,k});
 const styles={windmill:[240,290],spring:[245,140],temple:[340,265],ruin:[210,160],tower:[150,202],
   camp:[200,155],bone:[300,210],skull:[164,118],lantern:[70,110],mushrooms:[100,75],crystal:[105,115],
-  rock:[200,150],thicket:[110,65],garden:[150,102],fence:[160,75],waterwheel:[165,167],pine:[185,235]};
+  thicket:[110,65],garden:[150,102],fence:[160,75],waterwheel:[165,167],pine:[185,235],
+  pool:[225,110],bench:[118,66],wagon:[156,108],barrel:[62,61],flowers:[124,64],reeds:[90,66],
+  stump:[102,83],fallen:[192,96],fern:[132,110],'fir-tall':[183,252],'fir-wide':[224,237],'fir-young':[142,190],
+  'rock-boulder':[180,142],'rock-slate':[180,90],'rock-pillar':[135,201],'rock-shale':[179,120]};
 const cache=new Map(),propSprites=new Map();
 
 function segment(point,a,b){
@@ -24,69 +29,45 @@ function segment(point,a,b){
   return Math.hypot(point.x-a.x-t*x,point.y-a.y-t*y);
 }
 
-function plannedScenery(map){
-  const p=map.spawn,spine=map.roads[0].points;
-  const features=map.landmarks.filter(mark=>mark.silhouette!=='trial').map(mark=>site(mark.position,mark.silhouette,0,mark.silhouette==='windmill'?-110:0,1.14));
-  if(map.id==='meadow')return [...features,
-    site(p,'windmill',-278,-138,1.06),site(p,'garden',-210,62,1.3),site(p,'fence',99,75),site(p,'camp',208,-100,.72),
-    site(p,'thicket',30,-180,.95),site(p,'thicket',123,162,1.32),site(p,'tree',-127,-275,1.19),
-    site(p,'garden',252,212,1.22),site(p,'fence',-148,197,.79),site(spine[1],'waterwheel',-215,-148,1.04),site(spine[2],'ruin',-115,-152),
-    site(map.boss.position,'ruin',-92,-100,.9)];
-  if(map.id==='forest')return [...features,
-    site(p,'temple',-267,-138,1.07),site(p,'lantern',-83,38,1.08),site(p,'lantern',112,32,1.03),site(p,'mushrooms',147,-82,1.36),
-    site(p,'mushrooms',153,106,1.07),site(p,'ruin',-175,225,.73),site(p,'lantern',155,192,.84),
-    site(p,'pine',-325,93,1.2),site(p,'pine',-354,-8,.94),site(p,'pine',230,-132,1.17),
-    site(spine[2],'lantern',88,56),site(spine[3],'ruin',-101,-139),site(map.boss.position,'temple',-14,-142,1.13)];
-  return [...features,
-    site(p,'bone',-245,-129,1.54),site(p,'camp',174,-124,1.2),site(p,'skull',-108,165,.86),
-    site(p,'crystal',214,88,1.37),site(p,'rock',-299,109,1.24),
-    site(p,'rock',224,186,.96),site(p,'bone',-51,258,.57),site(p,'crystal',132,-246,.91),site(spine[2],'bone',95,-130,.98),
-    site(spine[3],'skull',-100,-110,1.0),site(map.boss.position,'crystal',-152,-134,1.55)];
-}
-
 function layout(map){
-  const scenery=plannedScenery(map),palette=palettes[map.id],roads=map.roads.flatMap(road=>road.points.slice(1).map((b,i)=>[road.points[i],b,road.width]));
-  const {left,right,top,bottom}=map.bounds;
-  const seed=map.id==='forest'?4500:map.id==='valley'?8800:1200;
+  const palette=palettes[map.id];
+  const roads=map.roads.flatMap(road=>road.points.slice(1).map((b,i)=>[road.points[i],b,road.width]));
   const nearRoad=(x,y,margin)=>roads.some(([a,b,w])=>segment({x,y},a,b)<w/2+margin);
-  const inBounds=(p,r)=>isInArena(p,r,map.polygon);
-  const canPlant=(x,y,r)=>inBounds({x,y},r)&&!nearRoad(x,y,52)&&!onLuminaWater(map.id,{x,y},35)
-    &&Math.hypot(x-map.spawn.x,y-map.spawn.y)>205
-    &&map.spots.every(s=>Math.hypot(x-s.position.x,y-s.position.y)>s.radius+62)
-    &&scenery.every(s=>Math.hypot(x-s.x,(y-s.y)*1.35)>104);
-  const add=(x,y,kind,k,n)=>{
-    const [w,h]=styles[kind]??[190,225];scenery.push({x,y,kind,k,seed:n,w:w*k,h:h*k});
-  };
-  for(let gi=0;gi<180;gi++){
-    const v=seed+gi*97,gx=left+rnd(v)*(right-left),gy=top+rnd(v+5)*(bottom-top);
-    if(!canPlant(gx,gy,115))continue;
-    for(let j=0;j<3+Math.floor(rnd(v+3)*4);j++){
-      const n=v+j*13,a=n*2.399,r=j?83+rnd(n+8)*117:0;
-      const x=gx+Math.cos(a)*r,y=gy+Math.sin(a)*r*.77;
-      if(!canPlant(x,y,82))continue;
-      const type=map.id==='valley'?(j===0?'rock':j%3===0?'crystal':j%2?'thicket':'tree'):j%4===3?'thicket':'tree';
-      add(x,y,type,.63+rnd(n+1)*.65,n);
-    }
+  const seed=map.id==='forest'?4500:map.id==='valley'?8800:1200;
+  const scenes=fieldScenes(map);
+  const laidOut=scenes.flatMap(scene=>scenePieces(scene).filter(prop=>
+    isInArena(prop,30,map.polygon)&&
+    (!nearRoad(prop.x,prop.y,14)||prop.kind==='flowers'||prop.kind==='reeds')&&
+    prop.kind!=='pool'&&!onLuminaWater(map.id,prop,12)));
+  const props=[];
+  for(const prop of laidOut){
+    if(props.some(other=>other.kind===prop.kind&&Math.hypot(other.x-prop.x,other.y-prop.y)<94))continue;
+    props.push(prop);
   }
+  for(const mark of map.landmarks){
+    if(mark.silhouette==='trial'||map.id==='meadow'&&mark.silhouette==='windmill')continue;
+    const kind={spring:'spring',pine:'fir-tall'}[mark.silhouette]??mark.silhouette;
+    props.push(site(mark.position,kind,0,-57,1.14));
+  }
+  // Keep the rim in small plantings, with breaks at overlooks and portal approaches.
+  const rimKinds=map.id==='forest'?['fir-wide','fir-tall','fern']:map.id==='valley'?['rock-boulder','crystal','rock-slate']:['green','blossom','pine'];
   for(let i=0;i<map.polygon.length;i++){
     const a=map.polygon[i],b=map.polygon[(i+1)%map.polygon.length];
-    const dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy);
-    for(let d=60;d<l-50;d+=144){
-      const n=seed+i*180+d,z=48+rnd(n)*38;
-      const x=a.x+(d*dx+z*dy)/l,y=a.y+(d*dy-z*dx)/l;
-      if(map.portals.some(portal=>Math.hypot(portal.rim.x-x,portal.rim.y-y)<200))continue;
-      const type=map.id==='valley'?(d%5===0?'rock':'crystal'):dy>=0&&dx<0&&d%3===0?'thicket':'tree';
-      add(x,y,type,.76+rnd(n+3)*.62,n);
+    const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
+    for(let d=216;d<length-170;d+=510){
+      for(const [j,offset,depth,k] of [[0,-102,36,.85],[1,8,54,1.19],[2,94,30,.63]]){
+        const u=d+offset,x=a.x+(u*dx+depth*dy)/length,y=a.y+(u*dy-depth*dx)/length;
+        if(map.portals.some(portal=>Math.hypot(portal.rim.x-x,portal.rim.y-y)<220))continue;
+        props.push({x,y,kind:rimKinds[(j+i)%3],k});
+      }
     }
   }
-  const props=scenery.map((item,i)=>{
-    if(item.w)return item;
-    const [w,h]=styles[item.kind]??[190,225];
-    return {...item,w:w*item.k,h:h*item.k,seed:seed+i*7};
-  }).sort((a,b)=>a.y-b.y);
   const meadowFall=map.id==='meadow'?[MEADOW_FALL.x,MEADOW_FALL.y]:undefined;
-  return {map,palette,props,roads,nearRoad,seed,fall:meadowFall,
-    geometry:createIslandRim(map.polygon,{grow:64,depth:285,fall:meadowFall,fallLength:590,bounds:map.bounds,portals:map.portals})};
+  return {map,palette,scenes,roads,nearRoad,seed,fall:meadowFall,props:props.map((prop,i)=>{
+    const [w,h]=styles[prop.kind]??[190,225];
+    return {...prop,w:w*prop.k,h:h*prop.k,seed:seed+i*7};
+  }).sort((a,b)=>a.y-b.y),
+    geometry:createIslandRim(map.polygon,{grow:64,depth:285,fall:meadowFall,fallLength:590,bounds:map.bounds,portals:map.portals,detail:false})};
 }
 
 function worldArt(map){
@@ -108,9 +89,8 @@ function streamPath(c){
 }
 
 function paintWater(c,art,box){
-  if(art.map.id==='forest'){
-    const {x,y,rx,ry}=FOREST_POOL;
-    if(x<box.l-rx-35||x>box.r+rx+35||y<box.t-ry-35||y>box.b+ry+35)return;
+  for(const {x,y,rx,ry} of fieldPools(art.map.id)){
+    if(x<box.l-rx-35||x>box.r+rx+35||y<box.t-ry-35||y>box.b+ry+35)continue;
     c.save();c.translate(x,y);pool(c,rx,ry);c.restore();
   }
   if(!art.fall)return;
@@ -150,19 +130,85 @@ function paintBridge(c){
 function paintLand(c,box,art){
   const {map,palette,seed,nearRoad,roads}=art;
   const inView=(x,y,m)=>x>box.l-m&&x<box.r+m&&y>box.t-m&&y<box.b+m;
-  for(let row=Math.floor((box.t-235)/240);row<=Math.ceil((box.b+235)/240);row++){
-    for(let col=Math.floor((box.l-235)/255);col<=Math.ceil((box.r+235)/255);col++){
-      const n=seed+row*1381+col*78,x=col*255+(rnd(n)-.5)*200,y=row*240+(rnd(n+1)-.5)*190;
-      if(!inView(x,y,240))continue;
-      const radius=105+rnd(n+6)*137;
-      c.save();c.translate(x,y);c.scale(1,.44+rnd(n+7)*.43);
-      const shade=c.createRadialGradient(0,0,radius*.07,0,0,radius);
-      shade.addColorStop(0,palette.grass[Math.floor(rnd(n+4)*3)]);shade.addColorStop(1,'#00000000');
-      c.fillStyle=shade;c.fillRect(-radius,-radius,radius*2,radius*2);c.restore();
-      if(map.id==='valley'){
-        for(let j=0;j<4;j++){
-          const q=n+j*29,u=x+(rnd(q)-.5)*145,v=y+(rnd(q+2)-.5)*70;
-          line(c,u,v,u+15+rnd(q+7)*36,v-4,palette.stone[j%3]+'77',2.2);
+  for(const [i,spot] of map.spots.entries()){
+    const {x,y}=spot.position,rx=spot.radius*1.24,ry=spot.radius*.73;
+    if(!inView(x,y,rx+70))continue;
+    const tones=map.id==='meadow'?['#6a9a53','#b2c874','#d0dc83']:
+      map.id==='forest'?['#163543','#3c6159','#629078']:['#9a6260','#d9a776','#efc38c'];
+    c.save();c.translate(x,y);
+    for(const [idx,scale] of [[0,1.05],[1,.91],[2,.73]]){
+      c.save();c.scale(1,ry/rx);
+      const shade=c.createRadialGradient(-rx*.21,-rx*.14,rx*.26,0,0,rx*scale);
+      shade.addColorStop(0,tones[idx]+(idx===2?'66':'94'));
+      shade.addColorStop(.67,tones[idx]+'5e');shade.addColorStop(1,tones[idx]+'00');
+      c.fillStyle=shade;c.fillRect(-rx*1.14,-rx*1.13,rx*2.28,rx*2.26);c.restore();
+    }
+    // Flora and small deposits collect along the lumpy outer edge of the clearing.
+    for(let patch=0;patch<10;patch++){
+      const a=patch*TAU/10+i*.47;
+      const cx=Math.cos(a)*rx*(.87+.1*Math.sin(patch*4)),cy=Math.sin(a)*ry*(.87+.13*Math.cos(patch*2.5));
+      const n=seed+i*507+patch*41;
+      if(nearRoad(x+cx,y+cy,20))continue;
+      for(let j=0;j<6;j++){
+        const q=n+j*12,px=cx+(rnd(q)-.5)*66,py=cy+(rnd(q+2)-.5)*25;
+        const radius=3+rnd(q+3)*5,col=palette.small[(i+patch+j)%4];
+        if(map.id==='valley'){
+          poly(c,[[px-radius,py],[px-2,py-radius*.71],[px+radius*.67,py-radius*.43],[px+radius,py+3]],col,palette.stone[0]+'80',1.1);
+        }else{
+          line(c,px,py+9,px+1,py-4,palette.stone[0],1.7);
+          oval(c,px-3,py-6,radius*.7,2.65,col);oval(c,px+2,py-7,radius*.72,2.65,col);
+          oval(c,px-1,py-10,2.4,2.7,col);oval(c,px-.5,py-6,1.7,1.3,'#ecd283');
+        }
+      }
+    }
+    c.restore();
+  }
+  for(const [index,scene] of art.scenes.entries()){
+    const {x,y}=scene;
+    if(!inView(x,y,310))continue;
+    const n=seed+index*191,rx=scene.compact?193:266,ry=scene.compact?92:126;
+    for(const [j,dx,dy,w,h] of [[0,12,22,1,.98],[1,-34,-12,.82,.91],[2,99,21,.57,.77],[1,-142,32,.41,.54]]){
+      c.save();c.translate(x+dx,y+dy);c.scale(1,h*ry/(w*rx));
+      const r=w*rx,shade=c.createRadialGradient(0,0,r*.36,0,0,r);
+      shade.addColorStop(0,palette.grass[j]+'d0');shade.addColorStop(.70,palette.grass[j]+'97');
+      shade.addColorStop(1,palette.grass[j]+'00');
+      c.fillStyle=shade;c.fillRect(-r,-r,r*2,r*2);c.restore();
+    }
+    // Shallow relief gathers under the larger props. The exposed bands follow the
+    // same warm light and cooler lower-right shadow as the island face.
+    const terrace=(dx,dy,rx,ry)=>{
+      c.save();c.translate(x+dx,y+dy);
+      for(const [y2,color,width] of [[9,palette.grass[0]+'71',5],[3,palette.grass[2]+'a8',2.4]]){
+        c.beginPath();c.moveTo(-rx,y2);
+        c.bezierCurveTo(-rx*.45,y2+ry,rx*.16,y2-ry,rx,y2+ry*.28);
+        c.strokeStyle=color;c.lineWidth=width;c.stroke();
+      }
+      c.restore();
+    };
+    if(map.id==='valley'){
+      for(const [dx,dy,w,h] of [[-91,77,100,16],[-123,92,91,13],[83,48,104,17],[96,79,94,11],[-35,-34,93,16]]){
+        if(!nearRoad(x+dx,y+dy,w*.44))terrace(dx,dy,w,h);
+      }
+    }else{
+      for(const [dx,dy,w,h] of [[58,58,88,12],[-104,44,67,18],[-48,-62,90,12]]){
+        if(!nearRoad(x+dx,y+dy,w*.5)&&!onLuminaWater(map.id,{x:x+dx,y:y+dy},30))terrace(dx,dy,w,h);
+      }
+    }
+    // Short groupings of small detail stay around the vignette and leave the open ground quiet.
+    for(let clump=0;clump<9;clump++){
+      const g=n+clump*31,dir=clump*2.399,px=x+Math.cos(dir)*rx*(.53+rnd(g)*.35),py=y+Math.sin(dir)*ry*(.55+rnd(g+1)*.45);
+      if(nearRoad(px,py,19)||onLuminaWater(map.id,{x:px,y:py},12))continue;
+      for(let j=0;j<7;j++){
+        const q=g+j*3,X=px+(rnd(q)-.5)*46,Y=py+(rnd(q+5)-.5)*26;
+        oval(c,X+2,Y+2,3+rnd(q+7)*7,2,palette.stone[0]+'72');
+        if(map.id==='valley')oval(c,X,Y,2+rnd(q+9)*5,1+rnd(q+2)*2,palette.small[j%4]);
+        else{
+          line(c,X,Y+5,X-1,Y-5,palette.stone[0],1.65);
+          for(let petal=0;petal<5;petal++){
+            const a=petal*TAU/5;
+            oval(c,X+Math.cos(a)*2.7,Y-5+Math.sin(a)*2.3,2.15,1.65,palette.small[j%4]);
+          }
+          oval(c,X,Y-5,1.35,1.25,'#e8bd69');
         }
       }
     }
@@ -188,32 +234,22 @@ function paintLand(c,box,art){
   for(let i=0;i<roads.length;i++){
     const [a,b,width]=roads[i],dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
     if(!length)continue;
-    for(let d=16;d<length;d+=21){
-      const n=seed+i*471+d,s=d/length;
-      const x=a.x+dx*s,y=a.y+dy*s;
-      if(!inView(x,y,85))continue;
-      const side=rnd(n)<.5?-1:1,reach=width*.5+4+rnd(n+2)*16;
-      const px=x-dy/length*reach*side,py=y+dx/length*reach*side;
-      if(!nearRoad(px,py,-7)){
-        oval(c,px+2,py+2,5+rnd(n+4)*7,3,palette.stone[0]+'88');
-        oval(c,px,py,5+rnd(n+4)*7,2.7,palette.stone[2]);
-      }
-      const ox=x+(rnd(n+3)-.5)*width*.55,oy=y+(rnd(n+5)-.5)*width*.35;
-      oval(c,ox,oy,3+rnd(n+7)*7,1+rnd(n+10)*2,palette.road[1]+'8c');
-    }
-  }
-  for(let row=Math.floor((box.t-52)/78);row<=Math.ceil((box.b+52)/78);row++){
-    for(let col=Math.floor((box.l-52)/89);col<=Math.ceil((box.r+52)/89);col++){
-      const n=seed+row*1973+col*34;
-      const x=col*89+rnd(n)*78,y=row*78+rnd(n+1)*70;
-      if(nearRoad(x,y,27)||rnd(n+6)<.41)continue;
-      for(let i=0;i<4;i++){
-        const q=n+i*11,px=x+(rnd(q+2)-.5)*45,py=y+(rnd(q+3)-.5)*26;
-        if(map.id==='valley'){
-          oval(c,px+2,py+2,5,2.4,palette.stone[0]+'88');oval(c,px,py,4+rnd(q)*5,2,palette.small[i]);
-        }else{
-          line(c,px,py+4,px-1,py-7,palette.stone[0],1.6);
-          oval(c,px,py-7,4.5,2.8,palette.small[i]);oval(c,px-1,py-8,1.9,1.4,'#fff4cb');
+    for(let group=23;group<length;group+=128){
+      const side=(i+Math.floor(group/128))%2?1:-1;
+      const n=seed+i*1093+group;
+      for(let j=0;j<5;j++){
+        const d=Math.min(length,group+j*14),u=d/length,k=n+j*11;
+        const reach=width*.47+rnd(k+2)*23;
+        const x=a.x+dx*u-dy/length*reach*side,y=a.y+dy*u+dx/length*reach*side;
+        if(!inView(x,y,28)||nearRoad(x,y,-12)||onLuminaWater(map.id,{x,y},3))continue;
+        const rx=5+rnd(k+1)*8,ry=2+rnd(k+9)*4;
+        oval(c,x+2,y+2,rx,ry,palette.stone[0]);oval(c,x,y,rx*.92,ry*.82,palette.stone[1]);
+        oval(c,x-rx*.34,y-ry*.35,rx*.44,ry*.32,palette.stone[2]);
+        if(j===2&&map.id!=='valley'){
+          for(const [ox,oy] of [[-7,0],[0,-5],[8,1]]){
+            line(c,x+ox,y+oy,x+ox-1,y+oy-10,palette.stone[0],1.8);
+            oval(c,x+ox,y+oy-10,3.8,2.8,palette.small[j%4]);
+          }
         }
       }
     }
@@ -293,13 +329,119 @@ function pool(c,rx,ry){
   }
 }
 
-function propBase(c,p,biome){
-  const {kind,seed}=p;
-  if(kind==='tree'||kind==='pine'){
-    const types=palettes[biome].trees;
-    drawMeadowTree(c,kind==='pine'?1.06:.98,kind==='pine'?'pineDark':types[seed%types.length],seed);
+const ROCK_FACES={
+  'rock-boulder':{body:[[-73,6],[-67,-38],[-43,-78],[14,-91],[62,-60],[80,-15],[55,15],[-27,20]],
+    crown:[[-67,-38],[-43,-78],[14,-91],[42,-56],[-2,-38],[-44,-29]],
+    side:[[-2,-38],[42,-56],[62,-60],[80,-15],[55,15],[20,6]]},
+  'rock-slate':{body:[[-83,3],[-69,-16],[-29,-34],[49,-46],[81,-29],[68,-4],[16,14],[-39,14]],
+    crown:[[-69,-16],[-29,-34],[49,-46],[57,-25],[7,-7],[-48,-5]],
+    side:[[7,-7],[57,-25],[81,-29],[68,-4],[16,14]]},
+  'rock-pillar':{body:[[-45,14],[-49,-26],[-28,-74],[-31,-120],[3,-151],[36,-121],[32,-52],[48,4],[8,22]],
+    crown:[[-31,-120],[3,-151],[36,-121],[12,-106],[-11,-108]],
+    side:[[12,-106],[36,-121],[32,-52],[48,4],[8,22],[12,-7],[3,-61]]},
+  'rock-shale':{body:[[-77,8],[-57,-20],[-61,-43],[-16,-38],[31,-88],[65,-69],[74,-28],[58,4],[2,22]],
+    crown:[[-61,-43],[-16,-38],[31,-88],[65,-69],[16,-29],[-22,-10],[-64,-16]],
+    side:[[16,-29],[65,-69],[74,-28],[58,4],[2,22],[-15,4]]},
+};
+function rock(c,kind,biome){
+  const {body,crown,side}=ROCK_FACES[kind],ink=biome==='valley'?'#68485b':'#43545c';
+  const colors=biome==='valley'?['#b68b7c','#e4b496','#906674','#f5cea2']:['#82988b','#bac3a1','#617b78','#d3cda3'];
+  oval(c,11,11,75,19,ink+'70');
+  poly(c,body,colors[0],ink,3);
+  poly(c,side,colors[2]);
+  poly(c,crown,colors[1]);
+  const [[x,y],[u,v],[m,n]]=crown;
+  line(c,x,y,u,v,colors[3],3);line(c,u,v,m,n,colors[3],2);
+  for(const [dx,dy,length] of [[-36,-9,29],[-14,-4,21],[31,3,15]]){
+    line(c,dx,dy,dx+length,dy-8,ink+'6b',1.8);
+    line(c,dx+1,dy+2,dx+length-6,dy-6,colors[3]+'9c',1.3);
+  }
+  for(const [x2,y2,r] of [[-66,12,13],[37,18,15],[69,13,9]]){
+    poly(c,[[x2-r,y2],[x2-r*.55,y2-r*.57],[x2+1,y2-r*.76],[x2+r,y2],[x2+3,y2+5]],colors[0],ink,1.6);
+    line(c,x2-r*.46,y2-r*.53,x2+1,y2-r*.76,colors[3],1.5);
+  }
+}
+
+function detailProp(c,{kind,seed},biome){
+  const shade='#574457',wood='#a67259',rim='#dcb483',grass=biome==='forest'?'#598f76':'#9eb954';
+  if(kind==='bench'){
+    oval(c,7,6,55,13,'#3c4b565e');
+    for(const x of [-34,33])rr(c,x-3,-23,7,29,2,shade);
+    rr(c,-47,-38,94,14,4,wood,shade,2);line(c,-44,-34,45,-34,rim,2.3);
+    rr(c,-47,-18,94,15,4,rim,shade,2);line(c,-43,-12,43,-12,wood,1.8);
     return;
   }
+  if(kind==='wagon'){
+    oval(c,7,6,66,15,'#4b42536a');
+    poly(c,[[-53,-42],[41,-49],[52,-18],[-41,-11]],rim,shade,3);
+    rr(c,-52,-44,100,29,4,wood,shade,2);
+    for(let i=0;i<3;i++)line(c,-47,-36+i*7,46,-38+i*7,rim,2);
+    line(c,42,-21,73,-12,rim,6);
+    for(const x of [-31,31]){
+      oval(c,x,1,16,16,shade);oval(c,x,1,12,12,rim);oval(c,x,1,8,8,wood);
+      for(let i=0;i<5;i++){const a=i*TAU/5;line(c,x,1,x+Math.cos(a)*12,1+Math.sin(a)*12,rim,1.7);}
+    }
+    for(const x of [-29,-7,13,32])oval(c,x,-49,12,8,'#d9b65d');
+    return;
+  }
+  if(kind==='barrel'){
+    oval(c,4,7,25,10,'#4b435877');rr(c,-17,-40,35,47,10,wood,shade,2.4);
+    for(let i=0;i<3;i++)line(c,-11+i*9,-32,-10+i*9,3,rim,2);
+    oval(c,0,-40,18,8,rim,shade,2);line(c,-16,-26,17,-26,shade,3);line(c,-16,-9,17,-9,shade,3);
+    return;
+  }
+  if(kind==='stump'||kind==='fallen'){
+    oval(c,8,8,kind==='fallen'?76:36,13,'#263f4b7d');
+    if(kind==='fallen'){c.scale(seed%2?1:-1,1);c.rotate(-.13-(seed%5)*.043);}
+    const w=kind==='fallen'?130:46,x=-w/2,y=kind==='fallen'?-33:-42;
+    rr(c,x,y,w,35,10,wood,shade,2.5);
+    for(let j=0;j<4;j++)line(c,x+6,y+5+j*5,x+w-8,y+8+j*5,j%2?rim:shade,1.6);
+    oval(c,kind==='fallen'?x+w:0,y+4,kind==='fallen'?17:24,kind==='fallen'?17:10,rim,shade,2.3);
+    c.strokeStyle='#94765e';c.lineWidth=1.5;
+    for(let r=5;r<15;r+=4){c.beginPath();c.ellipse(kind==='fallen'?x+w:0,y+4,r,r*(kind==='fallen'?.81:.36),0,0,TAU);c.stroke();}
+    return;
+  }
+  if(kind==='reeds'||kind==='fern'){
+    oval(c,5,4,40,8,'#43525860');
+    for(let j=0;j<7;j++){
+      const dx=(j-3)*(kind==='fern'?15:7),h=18+rnd(seed+j)*33;
+      c.beginPath();c.moveTo((j-3)*3,3);c.quadraticCurveTo(dx*.39,-h*.75,dx,-h);
+      c.strokeStyle=grass;c.lineWidth=kind==='fern'?3.2:2.2;c.stroke();
+      if(kind==='reeds')oval(c,dx,-h,2.9,6.7,'#c9a377');
+      else for(let k=1;k<5;k++){
+        const gx=dx*k/5,gy=-h*k/5;
+        poly(c,[[gx-13,gy-8],[gx+3,gy-2],[gx+12,gy-9],[gx+7,gy+4],[gx-5,gy+5]],k%2?'#98b787':'#6e9c7a',null);
+      }
+    }
+    return;
+  }
+  const colors=palettes[biome].small;
+  for(let i=0;i<19;i++){
+    const x=(rnd(seed+i*7)-.5)*105,y=(rnd(seed+i*7+2)-.5)*36,r=2.8+rnd(seed+i*7+4)*2.5;
+    line(c,x,y+7,x+1,y,grass,1.7);
+    for(let j=0;j<5;j++){
+      const a=j*TAU/5;oval(c,x+Math.cos(a)*r*.8,y+Math.sin(a)*r*.68,r*.67,r*.62,colors[i%4]);
+    }
+    oval(c,x,y,r*.36,r*.33,'#e5bc60');
+  }
+}
+
+function propBase(c,p,biome){
+  const {kind,seed}=p;
+  if(['green','blossom','pine'].includes(kind)){
+    drawMeadowTree(c,1,kind,seed);return;
+  }
+  if(kind.startsWith('fir-')){
+    const forms={
+      'fir-tall':[99,227,2],'fir-wide':[159,168,1],'fir-young':[82,131,0],
+    };
+    const [w,h,variant]=forms[kind];
+    oval(c,8,8,w*.46,15,'#162b405f');
+    drawWoodlandFir(c,0,0,w,h,variant,kind==='fir-young'?.04:0);
+    return;
+  }
+  if(kind.startsWith('rock-')){rock(c,kind,biome);return;}
+  if(['bench','wagon','barrel','flowers','reeds','fern','stump','fallen'].includes(kind)){detailProp(c,p,biome);return;}
   if(kind==='thicket'||kind==='garden'||kind==='fence'){
     if(kind==='garden'){
       for(let j=0;j<3;j++){
@@ -339,7 +481,7 @@ function propBase(c,p,biome){
   if(kind==='lantern'||kind==='mushrooms'){
     drawTwilightProp(c,{...p,x:0,y:0,w:75,h:92},0,false);return;
   }
-  if(['bone','rock','skull','crystal'].includes(kind)){
+  if(['bone','skull','crystal'].includes(kind)){
     const [w,h]=styles[kind];
     drawValleyProp(c,{...p,kind,x:seed,y:-seed,w,h},0,false);
   }
@@ -353,7 +495,7 @@ function spriteFor(p,biome){
   if(propSprites.has(key))return propSprites.get(key);
   const [w,h]=styles[p.kind]??[190,225];
   const art=sprite(w+76,h+85,(w+76)/2,h+26,c=>{
-    if(['bone','rock','skull','crystal'].includes(p.kind)) {
+    if(['bone','skull','crystal'].includes(p.kind)) {
       c.translate(-p.seed,p.seed);
     }
     propBase(c,p,biome);
@@ -365,10 +507,35 @@ function spriteFor(p,biome){
 export function drawLuminaField(c,map,time){
   const art=worldArt(map);
   drawIsland(c,'lumina-'+map.id,time,(g,box)=>paintLand(g,box,art),art.geometry);
-  if(map.id==='forest'){
-    c.strokeStyle='#b1e6d36a';c.lineWidth=1.7;
-    const a=(time*.7)%1;
-    c.beginPath();c.ellipse(FOREST_POOL.x+7,FOREST_POOL.y+2,10+a*44,3+a*13,0,0,TAU);c.stroke();
+  const matrix=c.getTransform();
+  const visible=(x,y)=>{
+    const sx=x*matrix.a+matrix.e,sy=y*matrix.d+matrix.f;
+    return sx>-140&&sx<c.canvas.width+140&&sy>-110&&sy<c.canvas.height+110;
+  };
+  for(const [i,{x,y,rx,ry}] of fieldPools(map.id).entries()){
+    if(!visible(x,y))continue;
+    const a=(time*.54+i*.33)%1;
+    c.strokeStyle='#b7eee1a0';c.lineWidth=1.75;
+    c.beginPath();c.ellipse(x+7,y+2,9+a*rx*.53,3+a*ry*.40,0,0,TAU);c.stroke();
+    if(map.id==='forest'){
+      const wind=Math.sin(time*.37+i);
+      for(const [j,dx,dy] of [[0,-69,31],[1,29,41],[2,89,32]]){
+        const mx=x+dx+wind*15,my=y+dy+Math.sin(j+time*.5)*3;
+        c.save();c.translate(mx,my);c.scale(1,.16);
+        const mist=c.createRadialGradient(0,0,8,0,0,73);
+        mist.addColorStop(0,'#adc9c95e');mist.addColorStop(1,'#adc9c900');
+        c.fillStyle=mist;c.fillRect(-73,-73,146,146);c.restore();
+      }
+    }
+  }
+  if(map.id==='forest')for(const [i,scene] of art.scenes.entries()){
+    if(!visible(scene.x,scene.y))continue;
+    for(let j=0;j<7;j++){
+      const phase=time*.88+j*2.39+i,fx=scene.x+Math.sin(phase*.65)*132,fy=scene.y-29+Math.cos(phase*.67)*43;
+      const lit=Math.max(.04,Math.sin(phase));
+      glow(c,fx,fy,8+lit*9,`rgba(221,241,152,${.36*lit})`);
+      oval(c,fx,fy,1.4+lit,1.2+lit,`rgba(250,244,190,${.74*lit})`);
+    }
   }
   if(art.fall){
     const [x,y]=art.fall;
@@ -386,6 +553,7 @@ export function luminaFieldProps(map,left,right,top,bottom){
 export function drawLuminaFieldProp(c,map,p,time,fade){
   c.save();c.translate(p.x,p.y);c.scale(p.k,p.k);
   if(fade)c.globalAlpha*=.46;
+  if(p.kind.startsWith('rock-')){c.scale(p.seed%2?-1:1,1);c.rotate((p.seed%7-3)*.047);}
   spriteFor(p,map.id).draw(c,0,0);
   if(p.kind==='windmill')sails(c,time);
   if(p.kind==='lantern')glow(c,0,-81,28+3*Math.sin(time*2+p.x),'#e4db8a60');

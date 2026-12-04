@@ -10,7 +10,7 @@ const TAU=Math.PI*2,GROW=135,CLIFF=175;
 const GATES=[{x:-910,y:975},{x:865,y:-690}];
 const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
 
-export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,fallLength,bounds,portals}={}){
+export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,fallLength,bounds,portals,detail=true}={}){
  const center=polygon.reduce((a,p)=>({x:a.x+p.x/polygon.length,y:a.y+p.y/polygon.length}),{x:0,y:0});
  const rim=Array.from({length:180},(_,i)=>{
   const a=i/180*TAU,ux=Math.cos(a),uy=Math.sin(a);
@@ -23,7 +23,7 @@ export function createIslandRim(polygon,{grow=GROW,depth=CLIFF,roughness=1,fall,
   }
   return {a,r};
  });
- return {polygon,center,rim,grow,depth,roughness,fall,fallLength,bounds,portals};
+ return {polygon,center,rim,grow,depth,roughness,fall,fallLength,bounds,portals,detail};
 }
 const FIELD_RIM=createIslandRim(ARENA_POLYGON);
 function rimPoint(i,grow,dy=0,geometry=FIELD_RIM){
@@ -55,14 +55,14 @@ const lush={sky:['#7ec4ff','#b9e1ff','#e6f5ff'],cloud:'#ffffff',cliff:['#5f4a3c'
  trees:['green','pine','pineDark','green'],fall:'water',fx:'firefly',lip:'#9ad67a'};
 export const ISLAND_THEMES={
  fern:lush,
- 'lumina-meadow':{...lush,sky:['#86bfea','#c2e4ee','#fff0d6'],cloud:'#fff8e6',
+ 'lumina-meadow':{...lush,sky:['#7ebce7','#b6deef','#e2f3f6'],cloud:'#fff8e6',
   cliff:['#785971','#aa806c','#5b4a63'],top:['#88ae64','#a3bf6d','#669a62'],
   fine:['#d8e48e','#548058'],hedgeColors:['#597b4d','#789654','#a5bb61'],lip:'#d6e198'},
- 'lumina-forest':{...lush,sky:['#506382','#97a9c1','#eed3c3'],cloud:'#f4e4e0',
-  cliff:['#51485f','#766273','#42394e'],top:['#586583','#627f78','#779185'],
+ 'lumina-forest':{...lush,sky:['#233752','#415b73','#708899'],cloud:'#aabdbd',
+  cliff:['#333b54','#53617b','#27374e'],top:['#264557','#284c51','#365652'],
   fine:['#bfcc9f','#3d625f'],blades:['#476c66','#9abb91'],
   dots:{kind:'flower',colors:['#c1a6e9','#f6d8a2','#98dbc1']},
-  hedgeColors:['#385956','#527d6c','#81a483'],fall:null,fx:'firefly',lip:'#93b295'},
+  hedgeColors:['#294b54','#41685f','#62917b'],fall:null,fx:null,lip:'#749783'},
  'lumina-valley':{...lush,sky:['#a97882','#eab396','#fff0cc'],cloud:'#fff2d6',
   cliff:['#744c63','#a16c65','#593b56'],drip:'rock',top:['#b47b68','#cf9b76','#e1b684'],
   fine:['#f5d897','#9a635f'],blades:null,dots:{kind:'pebble',colors:['#eccb96','#a96d5b','#fff0cd']},
@@ -260,6 +260,7 @@ function top(c,th,box,geometry){
  const g=c.createLinearGradient(0,bounds?.top??-1300,0,bounds?.bottom??1400);
  g.addColorStop(0,th.top[0]);g.addColorStop(.5,th.top[1]);g.addColorStop(1,th.top[2]);
  c.fillStyle=g;c.fill();
+ if(!geometry.detail){c.strokeStyle=th.lip;c.lineWidth=8;c.stroke();return;}
  c.save();rimPath(c,grow,0,geometry);c.clip();
  const inBox=(x,y,m)=>x>box.l-m&&x<box.r+m&&y>box.t-m&&y<box.b+m;
  for(let i=0;i<80;i++){

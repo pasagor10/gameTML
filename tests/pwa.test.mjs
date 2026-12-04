@@ -101,7 +101,7 @@ test("service worker keeps live game and account traffic out of its cache", asyn
 
 test("install button prompts on supported browsers, explains iOS and hides after installation", async () => {
   const script = await readFile(new URL("src/install.js", publicRoot), "utf8");
-  function setup(ios = false) {
+  function setup(ios = false, url = "https://game.test/") {
     const windowEvents = {};
     const buttons = {};
     const element = (id) =>
@@ -121,29 +121,41 @@ test("install button prompts on supported browsers, explains iOS and hides after
           this.open = false;
         },
       });
+    let registered = false;
     const context = {
       document: { querySelector: element },
+      location: new URL(url),
+      URLSearchParams,
       navigator: {
         userAgent: ios ? "iPhone" : "Chrome",
         platform: ios ? "iPhone" : "Linux",
         maxTouchPoints: ios ? 1 : 0,
+        serviceWorker: { register: async () => { registered = true; } },
       },
       matchMedia: () => ({ matches: false, addEventListener() {} }),
       window: {
         addEventListener: (type, fn) => (windowEvents[type] = fn),
-        isSecureContext: false,
+        isSecureContext: true,
       },
       console,
     };
     vm.runInNewContext(script, context);
     return {
       windowEvents,
+      registered: () => registered,
       button: buttons["#install-app"],
       dialog: buttons["#install-help"],
       steps: element("#install-steps"),
     };
   }
+  const preview = setup(false, "http://localhost/?field-review");
+  assert.equal(preview.windowEvents.load, undefined);
+  assert.equal(preview.registered(), false);
+  const localFile = setup(false, "file:///tmp/tilmo.html");
+  assert.equal(localFile.windowEvents.load, undefined);
   const desktop = setup();
+  desktop.windowEvents.load();
+  assert.equal(desktop.registered(), true);
   assert.equal(desktop.button.hidden, false);
   let prevented = false,
     prompted = false;

@@ -55,7 +55,10 @@ for (const type of ["keydown", "keyup"]) {
   dialog.addEventListener(type, (event) => event.stopPropagation());
 }
 syncInstallButton();
-if ("serviceWorker" in navigator && window.isSecureContext) {
+// The local art-review session uses a disposable save and always loads the
+// working tree directly. Keep it out of the normal install/offline lifecycle.
+const fieldReview = new URLSearchParams(location.search).has("field-review");
+if ("serviceWorker" in navigator && window.isSecureContext && !fieldReview && location.protocol !== "file:") {
   window.addEventListener(
     "load",
     () => {

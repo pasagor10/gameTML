@@ -1,6 +1,6 @@
 import {oval,poly,rr,line,glow,text} from './town-art.js';
 
-export function drawOutdoorGate(ctx,gate,time,locked=false) {
+export function drawOutdoorGate(ctx,gate,time,locked=false,showSign=true) {
   const accent=gate.to==='valley'?'#f2a862':gate.to==='forest'?'#ab98f4':gate.to==='town'?'#8ff2ff':'#f4d17a';
   const dark=gate.to==='valley'?'#78543f':gate.to==='forest'?'#403963':'#344766';
   ctx.save();ctx.translate(gate.x,gate.y);
@@ -36,11 +36,13 @@ export function drawOutdoorGate(ctx,gate,time,locked=false) {
   ctx.strokeStyle='#b8c6d5';ctx.lineWidth=16;ctx.stroke();
   poly(ctx,[[-27,-173],[0,-208],[27,-173],[0,-145]],dark,accent,3);
   poly(ctx,[[-8,-174],[0,-189],[8,-174],[0,-161]],accent,'#f3effc',2);
-  rr(ctx,-130,-264,260,57,10,'#21314bee','#ead49a',3);
-  text(ctx,gate.label,0,-245,20,'#fff0ba');
-  text(ctx,typeof locked==='string'?locked:locked?`ต้องการเลเวล ${gate.level}`:'เดินผ่านประตูเพื่อเดินทาง',0,-222,13,'#d5e5ec');
+  if(showSign){
+    rr(ctx,-130,-264,260,57,10,'#21314bee','#ead49a',3);
+    text(ctx,gate.label,0,-245,20,'#fff0ba');
+    text(ctx,typeof locked==='string'?locked:locked?`ต้องการเลเวล ${gate.level}`:'เดินผ่านประตูเพื่อเดินทาง',0,-222,13,'#d5e5ec');
+  }
   if(!locked){
-    const bob=Math.sin(time*3)*6;
+    const bob=Math.sin(time*3)*6+(showSign?0:45);
     poly(ctx,[[-10,-284+bob],[10,-284+bob],[0,-270+bob]],accent,'#302b55',2);
   }
   ctx.restore();

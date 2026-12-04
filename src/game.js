@@ -16,7 +16,10 @@ import {drawCamp,drawFrontier,drawFrontierProp,frontierProps} from './frontier-a
 import {FRONTIER_VENDOR} from './frontier.js';
 import {drawValleyTrial} from './bone-valley-art.js';
 import {drawLuminaField,luminaFieldProps,drawLuminaFieldProp} from './lumina-field-art.js';
-import {luminaField} from './world.js';
+import {WORLD_MAPS,luminaField} from './world.js';
+import {fieldWaypoints} from './lumina-field-scenes.js';
+import {luminaFieldCamera} from './lumina-field-camera.js';
+import {placeFieldSigns} from './field-sign-layout.js';
 import {onLuminaWater} from './lumina-terrain.js';
 import {drawValleyMonster} from './valley-monster-art.js';
 import {drawOutdoorGate} from './outdoor-gate-art.js';
@@ -767,27 +770,19 @@ let attackPending=false;
 function clearInput(){attackPending=false;keys.clear();pointer=null;move={x:0,y:0};$('stick').style.transform='';}
 // Click or tap the ground to walk there; a drag or a key press takes over.
 let walkGoal=null;
-function fieldZoom(){
- return run.mode==='meadow'?explorationZoom(w,h,2040,1350,zoom*.86):zoom;
-}
-function fieldCamera(z){
- const local=run.mode==='meadow'&&luminaField(run.outdoorRegion);
- const bounds=local?.bounds;
- if(!bounds)return cameraPosition(run.p,w,h,z,35,ARENA_HALF);
- const margin=170;
- const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
- return {
-  x:clamp(run.p.x,bounds.left+w/(2*z)-margin,bounds.right-w/(2*z)+margin),
-  y:clamp(run.p.y,bounds.top+(h/2+35)/z-margin,bounds.bottom-(h/2-35)/z+margin),
- };
+function fieldView(){
+ const map=run.mode==='meadow'?luminaField(run.outdoorRegion):null;
+ if(map)return luminaFieldCamera(map,run.p,w,h,zoom);
+ const z=run.mode==='meadow'?explorationZoom(w,h,2040,1350,zoom*.86):zoom;
+ return {...cameraPosition(run.p,w,h,z,35,ARENA_HALF),z,cy:h/2+35};
 }
 function screenToWorld(sx,sy){
  if(run.inTown){
   const v=townCamera(run.p,w,h);
   return {x:(sx-w/2)/v.z+v.x,y:(sy-v.cy)/v.z+v.y};
  }
- const z=fieldZoom(),camera=fieldCamera(z);
- return {x:(sx-w/2)/z+camera.x,y:(sy-h/2-35)/z+camera.y};
+ const camera=fieldView();
+ return {x:(sx-w/2)/camera.z+camera.x,y:(sy-camera.cy)/camera.z+camera.y};
 }
 function walkTo(sx,sy){
  const g=screenToWorld(sx,sy);
@@ -1014,10 +1009,74 @@ ellipse(g.x,g.y+5*k,9*k,4*k,shade);
 if(g.gold||g.value>=8){ctx.save();ctx.globalAlpha=.35+.2*Math.sin(t*6+g.x);ellipse(g.x,y,w*2.2,h*1.6,g.gold?'#ffe680':'#d9b8ff');ctx.restore();}
 poly([[g.x,y-h],[g.x+w,y],[g.x,y+h*.9],[g.x-w,y]],fill,rim);poly([[g.x,y-h],[g.x+w*.45,y-h*.1],[g.x,y+h*.2]],'#ffffff88');
 if(g.gold){for(let i=0;i<3;i++){const a=t*3+i*2.1,r=w*2;ctx.save();ctx.globalAlpha=.6+.4*Math.sin(t*8+i);ellipse(g.x+Math.cos(a)*r,y+Math.sin(a)*r*.6,2.2,2.2,'#fffbe0');ctx.restore();}}}
+function gateDetail(gate,lock){
+ if(lock==='towers')return `เปิดหอพลัง ${run.valleyTowersLit()}/4`;
+ if(lock==='stage-boss')return 'ปราบผู้เฝ้าประตู';
+ if(lock==='locked')return `ต้องการเลเวล ${gate.level}`;
+ return 'เดินผ่านประตูเพื่อเดินทาง';
+}
+const fieldSignsHud=document.querySelectorAll('#minimap,.hero-card,#stagePlate,#partyBtn,#rankBtn,#raidBtn,#skillSlots,#skillHud,#manualAttack,#dodgeBtn,#skillCast,.play-actions,#gameChat,#joystick,#exploreBtn,#riftBtn,#fieldQuestHud,#bossbar,#toast');
+let lastFieldHud=0,fieldHudRects=[];
+const fieldSignWidths=new Map();
+function drawFieldSigns(candidates){
+ const now=performance.now();
+ if(now-lastFieldHud>=85){
+  lastFieldHud=now;
+  fieldHudRects=[...fieldSignsHud].flatMap(element=>{
+   const style=getComputedStyle(element);
+   if(element.hidden||style.display==='none'||style.visibility==='hidden'||Number(style.opacity)<.12)return [];
+   const {x,y,width,height}=element.getBoundingClientRect();
+   return width&&height?[{x,y,w:width,h:height}]:[];
+  });
+ }
+ const matrix=ctx.getTransform();
+ const point=(x,y)=>({x:(matrix.a*x+matrix.c*y+matrix.e)/dpr,y:(matrix.b*x+matrix.d*y+matrix.f)/dpr});
+ const blockers=[...fieldHudRects];
+ const player=point(run.p.x,run.p.y);
+ blockers.push({x:player.x-19,y:player.y-54,w:38,h:57});
+ for(const enemy of renderEnemies){
+  const p=point(enemy.x,enemy.y),half=Math.max(14,enemy.r*matrix.a/dpr);
+  blockers.push({x:p.x-half,y:p.y-half*2.3,w:half*2,h:half*2.7});
+ }
+ ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);
+ const titleFont='700 13px "Noto Sans Thai", sans-serif',detailFont='11px "Noto Sans Thai", sans-serif';
+ const signs=candidates.flatMap(candidate=>{
+  const p=point(candidate.x,candidate.y);
+  if(p.x<-86||p.x>w+86||p.y<-68||p.y>h+60)return [];
+  const key=candidate.name+'|'+candidate.detail;
+  let width=fieldSignWidths.get(key);
+  if(width===undefined){
+   ctx.font=titleFont;const title=ctx.measureText(candidate.name).width;
+   ctx.font=detailFont;const detail=ctx.measureText(candidate.detail).width;
+   width=Math.min(268,Math.ceil(Math.max(title,detail))+24);
+   fieldSignWidths.set(key,width);
+  }
+  return [{...candidate,x:p.x,y:p.y,w:width,h:38}];
+ });
+ for(const item of placeFieldSigns(signs,{width:w,height:h},blockers)){
+  const {x,y,w:sw,h:sh}=item.box,anchorX=Math.max(x+8,Math.min(x+sw-8,item.x));
+  if(Math.abs(item.y-y-sh)>14||Math.abs(item.x-anchorX)>15){
+   ctx.strokeStyle='#deb787a8';ctx.lineWidth=1.4;
+   ctx.beginPath();ctx.moveTo(anchorX,item.y<y?y:y+sh);ctx.lineTo(item.x,item.y);ctx.stroke();
+  }
+  ctx.beginPath();ctx.roundRect(x+1,y+3,sw,sh,7);ctx.fillStyle='#31344577';ctx.fill();
+  ctx.beginPath();ctx.roundRect(x,y,sw,sh,7);
+  ctx.fillStyle=item.priority>=3?'#f5e4bd':'#3b393de8';ctx.fill();
+  ctx.strokeStyle=item.priority>=3?'#9b765b':'#e4bf8c';ctx.lineWidth=1.5;ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle=item.priority>=3?'#493a42':'#fff0c9';ctx.font=titleFont;
+  ctx.fillText(item.name,x+sw/2,y+11,sw-12);
+  ctx.font=detailFont;ctx.fillStyle=item.priority>=3?'#665248':'#e5d4ad';
+  ctx.fillText(item.detail,x+sw/2,y+26,sw-12);
+ }
+ ctx.restore();
+}
 const landmarkSigns=new Map();
-function drawOutdoorLandmarks({left,right,top,bottom}){
+function drawOutdoorLandmarks({left,right,top,bottom},localField){
+ const candidates=[];
  ctx.save();
- const sign=(x,y,name,detail)=>{
+ const sign=(x,y,name,detail,priority=1)=>{
+  if(localField){candidates.push({x,y,name,detail,priority});return;}
   if(x<left-175||x>right+175||y<top-70||y>bottom+70)return;
   const key=`${name}|${detail}`;
   let art=landmarkSigns.get(key);
@@ -1037,7 +1096,37 @@ function drawOutdoorLandmarks({left,right,top,bottom}){
   }
   art.draw(ctx,x,y);
  };
- for(const mark of outdoorRegion(run.outdoorRegion).habitats)sign(mark.x,mark.y+112,mark.name,`ระดับ ${mark.levels}${mark.drop?` · ${itemName(mark.drop)} ${+(mark.drop.chance*100).toFixed(1)}%`: ''}`);
+ if(localField){
+  const habitats=outdoorRegion(localField.id).habitats;
+  const farmBand=spot=>{
+   const groups=spot.encounters.map(group=>habitats.find(habitat=>habitat.id===group.id));
+   const levels=groups.flatMap(group=>(group?.levels?.match(/\d+/g)??[]).map(Number));
+   return `ระดับ ${Math.min(spot.levels.min,...levels)}–${Math.max(spot.levels.max,...levels)}`;
+  };
+  const atEntry=Math.hypot(run.p.x-localField.spawn.x,run.p.y-localField.spawn.y)<455;
+  for(const [i,spot] of localField.spots.entries()){
+   if(i!==0||!atEntry)sign(spot.position.x,spot.position.y+135,spot.name,farmBand(spot),2);
+  }
+  for(const gate of outdoorGates(localField.id)){
+   if(gate.x<left-150||gate.x>right+150||gate.y<top-70||gate.y>bottom+70)continue;
+   const lock=run.outdoorGateLock(gate);
+   sign(gate.x,gate.y-248,gate.label,gateDetail(gate,lock),4);
+  }
+  const waypoints=fieldWaypoints(localField);
+  const arrowDistance=waypoint=>Math.hypot(waypoint.position.x-run.p.x,waypoint.position.y-run.p.y);
+  const route=waypoints.slice(1).sort((a,b)=>arrowDistance(a)-arrowDistance(b))[0];
+  const guides=atEntry?[waypoints[0]]:route&&arrowDistance(route)<620?[route]:[];
+  for(const waypoint of guides){
+   const {position,target,mapId,name}=waypoint;
+   const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
+   const angle=Math.atan2(target.y-position.y,target.x-position.x);
+   const arrow=arrows[(Math.round(angle/(Math.PI/4))+8)%8];
+   sign(position.x,position.y-23,`${arrow} ${name??WORLD_MAPS[mapId].name}`,
+    waypoint.id==='field-first-farm'?`จุดฟาร์มแรก · ${farmBand(localField.spots[0])}`:'ตามทางหลัก',3);
+  }
+ }else for(const mark of outdoorRegion(run.outdoorRegion).habitats){
+  sign(mark.x,mark.y+112,mark.name,`ระดับ ${mark.levels}${mark.drop?` · ${itemName(mark.drop)} ${+(mark.drop.chance*100).toFixed(1)}%`: ''}`);
+ }
  if(run.outdoorRegion==='valley'){
   const allTorches=VALLEY_TORCHES.every(mark=>run.fieldClaims[mark.id]);
   for(const mark of [...VALLEY_TOWERS,...VALLEY_TORCHES,...(allTorches?[VALLEY_AMBER_EVENT]:[])]){
@@ -1060,6 +1149,7 @@ function drawOutdoorLandmarks({left,right,top,bottom}){
    sign(mark.x,mark.y+48,mark.name,used?'ปราบผู้เฝ้าแล้ว':'เข้าใกล้แล้วกด F');
   }
  }
+ if(localField)drawFieldSigns(candidates);
  ctx.restore();
 }
 function ground(bounds){if(run.mode==='meadow'){const field=luminaField(run.outdoorRegion);if(field)drawLuminaField(ctx,field,run.t);else drawFrontier(ctx,outdoorRegion(run.outdoorRegion),bounds,run.t);return;}if(run.rift||artStyle==='toon'){drawToonArena(ctx,run.t,run.rift?51:run.stage);return;}if(drawForest(ctx,run.t))return;ctx.fillStyle='#779d68';ctx.fillRect(-1100,-1100,2200,2200);for(let y=-1000;y<=1000;y+=64)for(let x=-1000;x<=1000;x+=90){const n=Math.sin(x*12.4+y*7.8)*.5+.5;ellipse(x+n*35,y,40,20,n>.5?'#7da36b':'#739962');if(Math.abs(x+Math.sin(y*.006)*180)<165){poly([[x-41,y],[x,y-20],[x+41,y],[x,y+20]],n>.5?'#a8b58a':'#b3bd94','#98a67c');}else{line(x,y,x+3,y-9,'#a2c77b',2);if(n>.87){ellipse(x,y-10,3,3,'#f9d8a4');ellipse(x+5,y-8,2,2,'#fff1c4');}}}
@@ -1161,8 +1251,8 @@ function drawFieldPet(pet){
  }
  ctx.restore();
 }
-function render(){if(run.inTown){renderTown();return;}ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#325a55';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,h/2+35);shakeCamera(ctx,performance.now());const z=fieldZoom();ctx.scale(z,z);const camera=fieldCamera(z);ctx.translate(-camera.x,-camera.y);
-const left=camera.x-w/(2*z)-170,right=camera.x+w/(2*z)+170,top=camera.y-(h/2+35)/z-170,bottom=camera.y+(h/2-35)/z+170;
+function render(){if(run.inTown){renderTown();return;}const camera=fieldView(),{z,cy}=camera;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.fillStyle='#325a55';ctx.fillRect(0,0,w,h);ctx.save();ctx.translate(w/2,cy);shakeCamera(ctx,performance.now());ctx.scale(z,z);ctx.translate(-camera.x,-camera.y);
+const left=camera.x-w/(2*z)-170,right=camera.x+w/(2*z)+170,top=camera.y-cy/z-170,bottom=camera.y+(h-cy)/z+170;
 ground({left,right,top,bottom});drawFieldMarks();drawWalkGoal();drawRiftMarks();
 for(const e of run.enemies)if(e.warn){const q=e.warn;ctx.globalAlpha=.35+Math.sin(run.t*20)*.13;if(q.kind==='dash'){line(q.ox,q.oy,q.x,q.y,'#ff594f',96);ctx.globalAlpha=1;line(q.ox,q.oy,q.x,q.y,'#ffe2ba',3);}else{const pts=q.kind==='meteor'?q.pts:[q],R=q.kind==='shot'||q.kind==='shot3'?30:q.r||95,col=q.kind==='nova'||q.kind==='summon'?'#b45aff':q.kind==='boom'?'#ff8a2a':'#e45f53',fill=1-Math.max(0,q.t)/1.25;
   for(const m of pts){ctx.globalAlpha=.3+Math.sin(run.t*20)*.12;ellipse(m.x,m.y,R,R,col);ctx.globalAlpha=.55;ellipse(m.x,m.y,R*Math.min(1,fill),R*Math.min(1,fill),col);ctx.globalAlpha=1;ctx.strokeStyle='#fff0bd';ctx.lineWidth=3;ctx.beginPath();ctx.arc(m.x,m.y,R,0,Math.PI*2);ctx.stroke();ctx.font='bold 28px sans-serif';ctx.fillStyle='#fff1bd';ctx.textAlign='center';ctx.fillText(q.kind==='summon'?'☠':'!',m.x,m.y+8);}}ctx.globalAlpha=1;}
@@ -1205,7 +1295,7 @@ const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(
   ctx.save();
   if(p.y>run.p.y&&p.y-run.p.y<235&&Math.abs(p.x-run.p.x)<132)ctx.globalAlpha=.56;
   const lock=run.outdoorGateLock(p);
-  drawOutdoorGate(ctx,p,run.t,lock==='towers'?`เปิดหอพลัง ${run.valleyTowersLit()}/4`:lock==='stage-boss'?run.job==='novice'?'บอสดรอปชุด หมวก หรือแหวน':'บอสดรอปอาวุธ ชุด หมวก หรือแหวน':Boolean(lock));ctx.restore();continue;
+  drawOutdoorGate(ctx,p,run.t,lock==='locked'?true:lock?gateDetail(p,lock):false,!localField);ctx.restore();continue;
  }if(frontier){drawFrontierProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);continue;}
  if(localField)drawLuminaFieldProp(ctx,localField,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
 const companions=[{y:run.p.y,draw:()=>hero(run.p.x,run.p.y)}];
@@ -1231,7 +1321,7 @@ for(;actorIndex<companions.length;actorIndex++){
 }
 propsTo(Infinity);
 if(run.mode==='meadow'){
- drawOutdoorLandmarks({left,right,top,bottom});
+ drawOutdoorLandmarks({left,right,top,bottom},localField);
  const state=run.fieldActivity;
  if(state?.event.phase==='active'&&FIELD_CONTENT[run.outdoorRegion].kind==='defend'){
   const center=FIELD_POINTS[run.outdoorRegion].find(p=>p.kind==='event');

@@ -1,4 +1,6 @@
-import {luminaField} from './world.js';
+import {isInArena} from './arena.js';
+import {fieldScenes,scenePieces} from './lumina-field-scenes.js';
+import {LUMINA_FIELDS,luminaField} from './world.js';
 
 const meadow=luminaField('meadow');
 const fallX=meadow.spawn.x-900;
@@ -35,8 +37,22 @@ for(let i=0;i<6;i+=3){
       y:o**3*a.y+3*o**2*t*b.y+3*o*t*t*c.y+t**3*d.y});
   }
 }
-const forestSpawn=luminaField('forest').spawn;
-export const FOREST_POOL={x:forestSpawn.x+235,y:forestSpawn.y+158,rx:88,ry:48};
+const pools=new Map(LUMINA_FIELDS.map(map=>{
+  const sites=fieldScenes(map).flatMap(scene=>scenePieces(scene))
+    .filter(prop=>prop.kind==='pool')
+    .map(({x,y,k})=>({x,y,rx:91*k,ry:43*k}));
+  const clear=sites.filter(pond=>isInArena(pond,pond.rx+18,map.polygon)&&map.roads.every(road=>
+    road.points.slice(1).every((b,i)=>{
+      const a=road.points[i],w=road.width/2+18;
+      const dx=(b.x-a.x)/(pond.rx+w),dy=(b.y-a.y)/(pond.ry+w);
+      const x=(a.x-pond.x)/(pond.rx+w),y=(a.y-pond.y)/(pond.ry+w);
+      const t=Math.max(0,Math.min(1,-(x*dx+y*dy)/(dx*dx+dy*dy||1)));
+      return Math.hypot(x+dx*t,y+dy*t)>1;
+    })));
+  return [map.id,clear];
+}));
+export const fieldPools=id=>pools.get(id)??[];
+export const FOREST_POOL=fieldPools('forest')[0];
 
 function closestStreamPoint(point){
   let nearest=null, distance=Infinity;
@@ -50,10 +66,11 @@ function closestStreamPoint(point){
 }
 
 export function constrainLuminaWater(id,point,radius=0){
-  if(id==='forest'){
-    const {x,y,rx,ry}=FOREST_POOL,dx=point.x-x,dy=point.y-y;
+  for(const {x,y,rx,ry} of fieldPools(id)){
+    const dx=point.x-x,dy=point.y-y;
+    if(Math.abs(dx)>rx+radius||Math.abs(dy)>ry+radius)continue;
     const ratio=Math.hypot(dx/(rx+radius),dy/(ry+radius));
-    if(ratio>=1)return point;
+    if(ratio>=1)continue;
     if(ratio<1e-6)return {x,y:y+ry+radius};
     return {x:x+dx/ratio,y:y+dy/ratio};
   }
