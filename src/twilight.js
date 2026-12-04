@@ -36,7 +36,8 @@ function placedHabitats(id,existing){
       x:x+offset,y:y-offset*.45,spread:legacy?.spread??95,aggro:legacy?.aggro??205};
   }));
 }
-const meadow={id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,entry:MEADOW_ENTRY,habitats:placedHabitats('meadow',MEADOW_HABITATS)};
+// dropScale 2: Green Meadow has 40 residents on a 14s respawn, about half the kills it had, so ordinary drops are doubled.
+const meadow={id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,dropScale:2,entry:MEADOW_ENTRY,habitats:placedHabitats('meadow',MEADOW_HABITATS)};
 const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
 export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,habitats:placedHabitats('valley',VALLEY.habitats)},...FRONTIER_REGIONS];
 const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));

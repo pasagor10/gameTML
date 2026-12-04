@@ -79,8 +79,9 @@ export function rollOutdoorBossGear(level,job,rng){
   return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{})};
 }
 // Before awakening no weapons drop: there is no class weapon to find yet.
-export function rollDrop(type, level, job, rng) {
-  if (rng() >= (DROP_CHANCE[type] ?? 0) / (type === 'boss' ? 1 : 3)) return null;
+// `scale` lets a region raise its ordinary drop rate (Green Meadow: x2 after it was thinned).
+export function rollDrop(type, level, job, rng, scale = 1) {
+  if (rng() >= (DROP_CHANCE[type] ?? 0) / (type === 'boss' ? 1 : 3) * scale) return null;
   const tier = rollTier(type, level, rng), v = rng();
   const kind = job !== 'novice' && v < .35 ? 'weapon' : v < .6 ? 'armor' : v < .8 ? 'helmet' : 'ring';
   const crit=rollCritBonus(kind,tier,rng);

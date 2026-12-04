@@ -1116,7 +1116,7 @@ hit(e,damage,continuous=false){
     const localDrop=e.habitatDrop;
     const drop=e.outdoorBoss?null:localDrop&&this.rng()<localDrop.chance
       ?{kind:localDrop.kind,tier:localDrop.tier,job:null}
-      :rollDrop(e.type,this.lootBase(),this.job,this.rng);if(drop){this.loot.push({...drop,x:e.x,y:e.y,id:this.nextId++});this.emit('loot_drop',{kind:drop.kind,tier:drop.tier});}
+      :rollDrop(e.type,this.lootBase(),this.job,this.rng,e.meadowSlot?outdoorRegion(this.outdoorRegion).dropScale??1:1);if(drop){this.loot.push({...drop,x:e.x,y:e.y,id:this.nextId++});this.emit('loot_drop',{kind:drop.kind,tier:drop.tier});}
     if(this.skills.bloodlust||this.skills.soulsteal)this.p.hp=Math.min(this.maxHp,this.p.hp+this.maxHp*.004*((this.skills.bloodlust||0)+(this.skills.soulsteal||0)));
     if(e.mod==='burst'){this.effects.push({kind:'explosion',x:e.x,y:e.y,r:60,lv:1,style:'fire',hostile:true,life:.4,max:.4});if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<60+16)this.damage(10,'burst');}
     if(e.valleyTrial&&!this.enemies.some(peer=>peer.valleyTrial===e.valleyTrial&&peer.hp>0)){
