@@ -20,6 +20,10 @@ const fields = [
     effects:['stream','waterfall','windmill','butterflies'],
     trunk:[[-53,57],[-42,18],[-7,8],[23,-23],[53,-37]],
     bearings:{entry:[-78,76],exit:[82,-68]},
+    roadForks:[
+      {id:'meadow-north-fork',junction:2,at:[-21,-28],branches:['meadow-north-watch','north-bramble']},
+      {id:'meadow-east-fork',junction:3,at:[40,-8],branches:['boar','meadow-east-stream']},
+    ],
     rest:'ลานคาราวานทุ่งหญ้า', landmarks:[['กังหันลมลานนา','windmill',-42,18,1],['ซุ้มรูนหินมอส','ruin',30,-33,3],['ศิลาริมธารสายฟ้า','spring',73,14,4],['สวนสมุนไพรริมผา','garden',-70,3,1],['หอเฝ้าลม','tower',-44,-57,2]],
     landmarkIds:[null,null,'meadow-east-stream','meadow-west-garden','meadow-north-watch'],
     boss:['ผู้พิทักษ์ซุ้มทุ่งหญ้า',62,-58,4], secret:['กล่องเมล็ดพันธุ์หลังตลิ่ง',-78,-28,1],
@@ -369,9 +373,16 @@ function buildMap(definition,region,kind){
   const boss = definition.boss?{...feature(id,'boss',definition.boss,project),radius:190}:null;
   const secret = feature(id,'secret',definition.secret,project);
   if(definition.secretId)secret.id=definition.secretId;
-  const branch = (f,kind)=>road(f.id,kind,[spine[f.junction],f.position]);
+  const forks=(definition.roadForks??[]).map(fork=>({...fork,position:project(fork.at)}));
+  const branch = (f,kind)=>{
+    const fork=forks.find(item=>item.branches.includes(f.id));
+    const lane=road(f.id,kind,[fork?.position??spine[f.junction],f.position]);
+    if(fork)lane.width=57;
+    return lane;
+  };
   const roads = [
     road('spine','main',spine),
+    ...forks.map(fork=>({...road(fork.id,'fork',[spine[fork.junction],fork.position]),width:86,branches:fork.branches})),
     ...landmarks.filter(f=>f.position.x!==spine[f.junction].x||f.position.y!==spine[f.junction].y).map(f=>branch(f,'landmark')),
     ...spots.map(f=>branch(f,'farm')),
     ...(boss?[branch(boss,'boss')]:[]),

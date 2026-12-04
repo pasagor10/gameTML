@@ -1072,6 +1072,11 @@ function drawFieldSigns(candidates){
  ctx.restore();
 }
 const landmarkSigns=new Map();
+const fieldArrows=['→','↘','↓','↙','←','↖','↑','↗'];
+function fieldDirection(from,to){
+ const angle=Math.atan2(to.y-from.y,to.x-from.x);
+ return fieldArrows[(Math.round(angle/(Math.PI/4))+8)%8];
+}
 function drawOutdoorLandmarks({left,right,top,bottom},localField){
  const candidates=[];
  ctx.save();
@@ -1114,6 +1119,14 @@ function drawOutdoorLandmarks({left,right,top,bottom},localField){
   }
   for(const destination of fieldRoadDestinations(localField)){
    if(destination.kind==='lookout')sign(destination.position.x,destination.position.y-38,destination.name,'ชานไม้เหนือทะเลเมฆ',2);
+   if(destination.kind==='fork'){
+    const {position,approach}=destination;
+    const first=Math.hypot(run.p.x-approach.x,run.p.y-approach.y)<Math.hypot(run.p.x-position.x,run.p.y-position.y);
+    const p=first?approach:position;
+    const heading=first?fieldDirection(approach,position):
+     destination.branches.map(branch=>`${fieldDirection(position,branch.position)} ${branch.name}`).join('   ');
+    sign(p.x-(first?48:0),p.y-62,destination.name,first?`${heading} ทางร่วมก่อนแยก`:heading,3);
+   }
   }
   const waypoints=fieldWaypoints(localField);
   const arrowDistance=waypoint=>Math.hypot(waypoint.position.x-run.p.x,waypoint.position.y-run.p.y);
@@ -1121,10 +1134,7 @@ function drawOutdoorLandmarks({left,right,top,bottom},localField){
   const guides=atEntry?[waypoints[0]]:route&&arrowDistance(route)<620?[route]:[];
   for(const waypoint of guides){
    const {position,target,mapId,name}=waypoint;
-   const arrows=['→','↘','↓','↙','←','↖','↑','↗'];
-   const angle=Math.atan2(target.y-position.y,target.x-position.x);
-   const arrow=arrows[(Math.round(angle/(Math.PI/4))+8)%8];
-   sign(position.x,position.y-23,`${arrow} ${name??WORLD_MAPS[mapId].name}`,
+   sign(position.x,position.y-23,`${fieldDirection(position,target)} ${name??WORLD_MAPS[mapId].name}`,
     waypoint.id==='field-first-farm'?`จุดฟาร์มแรก · ${farmBand(localField.spots[0])}`:'ตามทางหลัก',3);
   }
  }else for(const mark of outdoorRegion(run.outdoorRegion).habitats){

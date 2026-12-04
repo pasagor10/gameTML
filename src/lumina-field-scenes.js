@@ -220,6 +220,12 @@ export function fieldRoadDestinations(map){
     ...map.portals.map(portal=>({...portal,kind:portal.unlock==='open'?'gate':'lookout',name:'จุดชมวิวริมหน้าผา'})),
   ];
   if(map.boss)destinations.push({...map.boss,kind:'boss'});
+  for(const lane of map.roads.filter(road=>road.kind==='fork')){
+    const position=lane.points.at(-1);
+    const branches=lane.branches.map(id=>destinations.find(place=>place.id===id)).filter(Boolean);
+    const name=branches.map(branch=>branch.name).join(' · ');
+    destinations.push({id:lane.id,kind:'fork',position,approach:lane.points[0],name,branches});
+  }
   return destinations;
 }
 
