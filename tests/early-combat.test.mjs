@@ -29,7 +29,7 @@ test('the first normal guardian appears early and can be beaten without extra ge
     assert.ok(r.events.find(e=>e.type==='boss_start')?.t<24);
     assert.equal(r.cleared.normal,1);
   }
-  assert.equal(stageQuota(1,true),45);
+  assert.equal(stageQuota(1,true),27);
 });
 
 test('missing an early guardian charge opens a counter window',()=>{

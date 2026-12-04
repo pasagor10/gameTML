@@ -106,12 +106,22 @@ export function migrateHard(r){
 // proportionally harder per cast, so damage per second stays the same. fire/drone run constantly.
 export const SKILL_CD={...EXTRA_CD,ice:1,spark:1,gust:1.4,whirl:2,wave:1,judgement:1.8,meteor:2.2,vortex:2.4,nova:1.6,scatter:1,grenade:1.6,
   charge:1.4,quake:1.8,bladerain:2,blizzard2:2.4,thunder:1.6,beam:1.4,rocket:1.2,mine:2.6,barrage:2,heavensword:5,dragonstorm:5,worldsplitter:6,starfall:5,singularity:6,divinenova:6,orbital:5,annihilation:5,railgun:6};
-export const BASE_CD=1.4;
+export const BASE_CD=2.2;
+// Mana (v0.31): every cast skill costs MP, so AUTO can no longer chain every slot forever.
+// Cost grows with the skill's cooldown weight and the hero's level; the pool and its regen grow
+// with level and class. Regen covers roughly half of what a full bar of slots would spend, so a
+// fight drains the pool and the slot order decides what gets cast first.
+const MANA_CLASS={mage:1.35,cleric:1.25,archer:1.05,gunner:1,assassin:.9,knight:.85,drunkard:.85};
+export const MANA_REGEN=.05,MANA_IDLE_REGEN=3,MANA_ENGAGE=560;
+export function maxMana(job,level=1,skills={}){return Math.round((60+6*level)*(MANA_CLASS[job]??1)*(1+.05*(skills.arcanemind||0)+.04*(skills.blessedmind||0)));}
+export function skillManaCost(id,level=1){return SKILL_CD[id]?Math.round(SKILL_CD[id]*(5+.15*level)):0;}
 // Seconds between skills that come off cooldown together (a fresh load, or AUTO switched on).
 export const SKILL_STAGGER=.6;
 export function maxLevel(skill){return skill.max;}
 // Equipped active skills cast in combat; passives always apply.
-export function activeSlots(job,level=1){return job==='novice'?2:level>=70?8:4;}
+// At most 6 equipped skills: 4 from the class change, a 5th at Lv.40 and the 6th at Lv.70.
+export const MAX_SLOTS=6;
+export function activeSlots(job,level=1){return job==='novice'?2:level>=70?6:level>=40?5:4;}
 export function respecCost(level){return Math.round(30*level*level/5+50);}
 // Hero names: two syllables, re-rollable on the class screen.
 const NAME_HEAD=['ไค','ริว','เอล','ซาร์','ลูน','คิระ','มิ','โนวา','เรน','ทิล','อาร์','ซีน','เวล','ฟิน','ไอ','โร'];
@@ -160,7 +170,16 @@ export const STAGE_HP=1.16,STAGE_HIT=1.075,STAGE_GOLD=1.06;
 export const LATE_FROM=60,LATE_HP=1.035,LATE_HIT=1.025,LATE_GOLD=1.03,LATE_REC=1.028;
 export function stageScale(early,late,eff){return early**(Math.min(eff,LATE_FROM)-1)*late**Math.max(0,eff-LATE_FROM);}
 export function stageInfo(stage){const world=Math.ceil(stage/STAGES_PER_WORLD),sub=(stage-1)%STAGES_PER_WORLD+1;return {world,sub,guardian:sub===10?'boss':sub===5?'mini':'elite',label:`${world}-${sub}`};}
-export function stageQuota(stage,hard=false){return (!hard&&[14,20,26][stage-1])||40+5*stageInfo(stage).sub;}
+// Tougher monsters (v0.31): from level/stage 4 a normal monster takes several hits instead of one.
+// Toughness ramps from x1.3 at 4 to x2.5 from 14; past 60 HP already grows with the hero's level
+// (enemyPressure), so nothing is added there. Fields use each monster spot's level; the stage map
+// uses its stage, with fewer spawns and a smaller kill quota. Each kill pays more EXP and gold
+// (x1.75 at full) on the stage map, while field spots keep their hand-tuned EXP; normal monsters
+// hit harder everywhere (x1.3 at full).
+export const MOB_TOUGH=2.5,MOB_TOUGH_FROM=1.3,MOB_SPAWN_GAP=1.8,FIELD_CAP=45,QUOTA_SCALE=.6;
+export function mobToughness(stage,hard=false){if(hard||stage>LATE_FROM)return 1;if(stage<=3)return 1;return MOB_TOUGH_FROM+(MOB_TOUGH-MOB_TOUGH_FROM)*Math.min(1,(stage-4)/10);}
+export const mobReward=tough=>1+((tough||1)-1)*.5,mobHit=tough=>1+((tough||1)-1)*.2;
+export function stageQuota(stage,hard=false){return (!hard&&[14,20,26][stage-1])||Math.round((40+5*stageInfo(stage).sub)*QUOTA_SCALE);}
 export function parTime(stage){return 70+10*stageInfo(stage).sub;}
 export function effStage(stage,hard){return stage+(hard?LEGACY_STAGE_LIMIT:0);}
 // The combat power a stage expects; compared against Run#combatPower() in the UI.
@@ -218,10 +237,10 @@ const MODS=['swift','shield','burst','giant'];
 
 export class Run{
 constructor(rng=Math.random,profile=null){
-  this.rng=rng;this.job=normalizeJob(profile?.job);this.appearance=profile?.appearance==='b'?'b':'a';this.look=cleanLook(profile?.look,this.appearance);
+  this.rng=rng;this.job=normalizeJob(profile?.job);this.mp=maxMana(this.job,1);this.appearance=profile?.appearance==='b'?'b':'a';this.look=cleanLook(profile?.look,this.appearance);
   this.facing=1;this.direction='se';this.moving=false;this.motionDistance=0;this.vel={x:0,y:0};this.dodgeUntil=0;this.dodgeReadyAt=0;this.dodgeVector={x:0,y:0};this.counterUntil=0;
   this.questStep=0;this.quests=restoreQuests();this.materials={};this.gatherAt={};this.fieldActivities={};this.gathering=null;this.questTitle=null;this.meadowKills=0;this.forestKills=0;this.valleyKills=0;this.forestSpringAt=0;this.outdoorRegion='meadow';this.visitedOutdoor=[];this.returnToVillageOnDefeat=false;this.inTown=false;this.townBack=null;this.townPosition=null;this.townGoal=null;this.townTime=0;this.t=0;this.maxHp=100;this.p={x:0,y:0,hp:100,inv:0};this.enemies=[];this.gems=[];this.shots=[];this.effects=[];this.events=[];this.cues=[];this.zones=[];this.delayed=[];
-  this.skills={};this.level=1;this.xp=0;this.need=xpNeed(1);this.kills=0;this.state='playing';this.spawn=0;this.attack=0;this.swing=0;this.aim=0;this.cooldowns={};this.castGlow={};this.droneClock=0;this.nextId=0;this.slots=[];this.skillPoints=0;this.autoBuild=null;
+  this.skills={};this.level=1;this.xp=0;this.need=xpNeed(1);this.kills=0;this.state='playing';this.spawn=0;this.attack=0;this.swing=0;this.aim=0;this.cooldowns={};this.castGlow={};this.mp=60;this.manaShort=null;this.droneClock=0;this.nextId=0;this.slots=[];this.skillPoints=0;this.autoBuild=null;
   this.stage=1;this.hard=false;this.cleared={normal:0,hard:0};this.stars={};this.mode='challenge';this.stageKills=0;this.quota=stageQuota(1);this.farmClock=0;this.riftClock=65;this.riftOffer=null;this.rift=null;this.riftReward=null;this.fieldClaims={};this.autoChallenge=true;this.stageFailed=false;this.stageStart=0;this.bossSpawned=false;this.eliteSpawned=false;this.bossesDefeated=0;
   this.potionAt=POTION_AT;this.showEquippedHelmet=true;this.weaponTier=0;this.weaponPlus=0;this.armorTier=0;this.guard=0;this.ringBonus=0;this.gearCrit=0;this.bag=[];this.equipped={weapon:null,armor:null,helmet:null,ring:null};this.nextItemId=1;this.marketApplied=[];this.gold=0;this.paidGrants=[];this.goldEarned=0;this.coins=[];this.pose=null;this.supplies={potion:0,luck:0,guard:0,egg:0};this.buffs={xp:0,gold:0};this.potionClock=0;this.shopStock=[];this.shopClock=0;this.loot=[];this.magnetClock=0;this.magnetCharges=0;this.magnetGranted={normal:0,hard:0};this.raid=null;this.raidJoined=-1;this.allies=[];this.allyCd={};this.clock=()=>Date.now();this.pets=[];this.petLv={};this.petId=null;this.petPity=0;this.petPos=null;this.holdPicks=false;this.awaitingClass=false;this.reviveOnDefeat=false;this.retreats=0;this.xpEarned=0;this.name=cleanHeroName(profile?.name)||'TILMO';
   this.firstMoved=false;this.firstKill=false;this.evolved={};
@@ -254,10 +273,11 @@ addEnemy(type,radius=430,angle=this.rng()*Math.PI*2,{guardian=false,mini=false}=
   // From world 2 some monsters roll a trait: swift, shielded, bursting on death or giant.
   let mod=null;if(!boss&&!elite&&world+(this.hard?2:0)>=2&&this.rng()<Math.min(.45,.04*(world-1)+(this.hard?.2:0)+.03)){mod=MODS[Math.floor(this.rng()*(world>=3||this.hard?4:3))];if(type==='imp'||type==='bomber')mod=null;else 
     if(mod==='swift')speed*=1.6;if(mod==='giant'){hp*=2.5;bodyRadius*=1.4;}}
+  const tough=!boss&&!elite&&(this.mode==='challenge'||this.mode==='farm')?mobToughness(this.stage,this.hard):1;hp*=tough;
   if (eff > 60) hp *= enemyPressure(this.level);
   else if (!guardian && !boss) hp *= 1 + (enemyPressure(this.level) - 1) / 10;
   const point=enemySpawn(this.p,radius,angle,bodyRadius,this.fieldPolygon());
-  this.enemies.push({berserkAt:tuning.berserkAt,damageScale:tuning.damage,berserkScale:tuning.berserkDamage,attackPace:tuning.pace,warnTime:tuning.warning,id:this.nextId++,type,stage:this.stage,x:point.x,y:point.y,hp,max:hp,r:bodyRadius,speed,cd:boss?3:2+this.rng()*2,slow:0,flash:0,guardian:guardian||boss,mini,mod,born:this.t});
+  this.enemies.push({tough,berserkAt:tuning.berserkAt,damageScale:tuning.damage,berserkScale:tuning.berserkDamage,attackPace:tuning.pace,warnTime:tuning.warning,id:this.nextId++,type,stage:this.stage,x:point.x,y:point.y,hp,max:hp,r:bodyRadius,speed,cd:boss?3:2+this.rng()*2,slow:0,flash:0,guardian:guardian||boss,mini,mod,born:this.t});
 }
 awaken(job,appearance,name){
   if(this.state!=='awakening'||!CLASSES.some(c=>c.id===job)||!['a','b'].includes(appearance))return false;
@@ -421,6 +441,8 @@ spawnMeadow(){
       const home=this.constrainField({x:habitat.x+Math.cos(angle)*reach,y:habitat.y+Math.sin(angle)*reach},25);
       this.addEnemy(habitat.type);
       Object.assign(this.enemies.at(-1),home,{habitat:habitat.id,meadowSlot:key,home,aggro:habitat.aggro,xpMultiplier:habitat.xpMultiplier??region.xpMultiplier,habitatDrop:habitat.drop});
+      // Field spots are as tough as the level they are labelled for ("4–6" → level 4).
+      {const e=this.enemies.at(-1),tough=e.type==='elite'||e.type==='boss'?1:mobToughness(parseInt(habitat.levels,10)||region.stage);e.tough=tough;e.hp*=tough;e.max*=tough;}
     }
   }
 }
@@ -1024,7 +1046,7 @@ static restore(snap,rng=Math.random){
   r.need=xpNeed(r.level);
   if(!AUTO_BUILDS.some(option => option.id === r.autoBuild))r.autoBuild=null;
   r.job=normalizeJob(r.job);for(const k of ['potion','luck','guard','egg'])if(!Number.isFinite(r.supplies[k]))r.supplies[k]=0;
-  r.applyGear();r.p.hp=Math.max(1,Math.min(r.maxHp,snap.hp||r.maxHp));
+  r.applyGear();r.p.hp=Math.max(1,Math.min(r.maxHp,snap.hp||r.maxHp));r.slots=r.slots.slice(0,activeSlots(r.job,r.level));r.mp=r.maxMp();
   if(r.mode==='meadow'){r.inTown=false;r.enterOutdoor(r.outdoorRegion,snap.fieldLayout===1||!luminaField(r.outdoorRegion)?snap.meadowPosition:undefined);}
   else if(r.mode==='farm')r.farmAt(r.stage,r.hard);else if(!r.startChallenge(r.stage,r.hard))r.farmAt(r.stage,r.hard);
   r.questStep=restoreQuestStep(snap.v<7?Math.min(r.questStep,1):r.questStep);
@@ -1048,7 +1070,7 @@ static restore(snap,rng=Math.random){
 // (x1 / x2 / x3). Rarely a gold crystal worth ~10x drops instead; elites often, bosses always add one.
 dropGems(e){
   const base=GEM_BASE[e.type]||1,r=this.rng(),mult=r<.12?3:r<.4?2:1;
-  this.gems.push({x:e.x,y:e.y,value:Math.round(base*mult*(e.xpMultiplier??1))});
+  this.gems.push({x:e.x,y:e.y,value:Math.round(base*mult*(e.xpMultiplier??1)*(e.meadowSlot?1:mobReward(e.tough)))});
   const goldChance=e.type==='boss'?1:e.type==='elite'?.25:.03;
   if(this.rng()<goldChance){
     const value=e.type==='boss'?Math.min(600,300+10*(this.eff()-1)):Math.max(25,base*10);this.gems.push({x:e.x-10,y:e.y-6,value,gold:true});this.emit('gold_gem',{value});}
@@ -1090,7 +1112,7 @@ hit(e,damage,continuous=false){
       this.emit('field_rune_won');this.cue('loot','rare');
     }
     this.dropGems(e);
-    const gold=Math.round((GOLD_DROP[e.type]||1)*(e.mini?.5:1)*stageScale(STAGE_GOLD,LATE_GOLD,this.eff()));this.coins.push({x:e.x+8,y:e.y+4,value:gold});
+    const gold=Math.round((GOLD_DROP[e.type]||1)*(e.mini?.5:1)*(e.meadowSlot?1:mobReward(e.tough))*stageScale(STAGE_GOLD,LATE_GOLD,this.eff()));this.coins.push({x:e.x+8,y:e.y+4,value:gold});
     const localDrop=e.habitatDrop;
     const drop=e.outdoorBoss?null:localDrop&&this.rng()<localDrop.chance
       ?{kind:localDrop.kind,tier:localDrop.tier,job:null}
@@ -1289,15 +1311,25 @@ skillCooldown(id){return BASE_CD*SKILL_CD[id]*(1-.06*(this.skills.manaflow||0));
 // Counts each slotted skill down on its own; a fresh slot starts staggered so skills do not all fire at once.
 // Turning AUTO on spreads the skills that are already ready one SKILL_STAGGER apart, in slot order,
 // instead of casting every one of them on the same frame.
+maxMp(){return maxMana(this.job,this.level,this.skills);}
+manaCost(id){return skillManaCost(id,this.level);}
+// Mana regen runs on real time; it triples when no monster is near so a short pause refills the pool.
+regenMana(dt){const max=this.maxMp(),idle=!this.nearest(MANA_ENGAGE);this.mp=Math.min(max,Math.max(0,(this.mp??max)+max*MANA_REGEN*(idle?MANA_IDLE_REGEN:1)*(1+.08*(this.skills.manaflow||0))*dt));}
 tickSkills(dt,area,autoCombat=true){
   for(const id in this.castGlow){this.castGlow[id]-=dt;if(this.castGlow[id]<=0)delete this.castGlow[id];}
   if(autoCombat&&!this.autoSkillsOn){let k=0;for(const id of this.slots)if(SKILL_CD[id]&&this.skills[id]&&!(this.cooldowns[id]>SKILL_STAGGER*k))this.cooldowns[id]=SKILL_STAGGER*k++;}
   this.autoSkillsOn=autoCombat;
+  // AUTO only casts with a monster in reach. Slot order is priority: when a ready skill cannot pay
+  // its MP, the slots after it wait too, so cheap skills cannot starve a big one.
+  const engaged=!!this.nearest(MANA_ENGAGE);let waiting=false;this.manaShort=null;
   this.slots.forEach((id,i)=>{
     if((!SKILL_CD[id]&&!['fire','drone'].includes(id))||!this.skills[id])return;
     if(this.cooldowns[id]===undefined)this.cooldowns[id]=SKILL_STAGGER*i;
     this.cooldowns[id]=Math.max(0,this.cooldowns[id]-dt);
-    if(autoCombat)this.castEquipped(id,area);
+    if(!autoCombat||this.cooldowns[id]>0||!SKILL_CD[id])return;
+    if(waiting||!engaged)return;
+    if((this.mp??0)<this.manaCost(id)){waiting=true;this.manaShort=id;return;}
+    this.castEquipped(id,area);
   });
 }
 castEquipped(id,area=1+(this.skills.area||0)*.2,manual=false){
@@ -1308,8 +1340,9 @@ castEquipped(id,area=1+(this.skills.area||0)*.2,manual=false){
     this.manualSustain[id]=this.t+5;
     this.cooldowns[id]=10;
   }else{
-    this.cooldowns[id]=this.skillCooldown(id);
-    this.castSkills(area,[id],SKILL_CD[id]);
+    const cost=this.manaCost(id);if((this.mp??0)<cost){if(manual)this.emit('no_mana',{id,cost});return false;}
+    this.mp-=cost;this.cooldowns[id]=this.skillCooldown(id);
+    this.castSkills(area,[id],SKILL_CD[id]*1.1);
   }
   this.castGlow[id]=.45;
   return true;
@@ -1424,7 +1457,7 @@ update(dt,input={x:0,y:0},autoCombat=true){
     if(this.outdoorRegion==='meadow')moveCaravanEscort(this,dt);
     this.spawn-=dt;if(this.spawn<=0){this.spawn=1;this.spawnMeadow();}
   }else if(this.mode==='raid'){this.raidStep(dt);}
-  else if(this.mode!=='rift'){this.spawn-=dt;}if(this.mode!=='meadow'&&this.mode!=='raid'&&this.mode!=='rift'&&this.spawn<=0&&!(guardianUp&&info.guardian!=='elite')){this.spawn=Math.max(.3,1.2-.05*info.sub-.05*(info.world-1)-(this.hard?.2:0))*(guardianUp?2:1)*(1 + (enemyPressure(this.level) - 1) / 4);if(this.enemies.length<(opening?15:95)){
+  else if(this.mode!=='rift'){this.spawn-=dt;}if(this.mode!=='meadow'&&this.mode!=='raid'&&this.mode!=='rift'&&this.spawn<=0&&!(guardianUp&&info.guardian!=='elite')){this.spawn=(1+(MOB_SPAWN_GAP-1)*(mobToughness(this.stage,this.hard)-1)/(MOB_TOUGH-1))*Math.max(.3,1.2-.05*info.sub-.05*(info.world-1)-(this.hard?.2:0))*(guardianUp?2:1)*(1 + (enemyPressure(this.level) - 1) / 4);if(this.enemies.length<(opening?15:FIELD_CAP)){
     this.spawnWave(st,info);
     if(opening&&!guardianUp&&this.enemies.length<15&&st>=2)this.spawnWave(st,info);
   }}
@@ -1448,7 +1481,7 @@ update(dt,input={x:0,y:0},autoCombat=true){
   const attackSpeed=speed*(1+.08*(this.skills.quickdraw||0));
   if(autoCombat||input.attack)this.basicAttack(dt,attackSpeed,area);
   else this.attack=Math.max(0,this.attack-dt);
-  this.tickSkills(dt*speed,area,autoCombat);
+  this.regenMana(dt);this.tickSkills(dt*speed,area,autoCombat);
   if(this.combatSkillActive('drone',autoCombat))this.drones(dt);
   if(autoCombat&&this.mode!=='raid'&&this.mode!=='rift')this.allyStep(dt);
   if(this.combatSkillActive('fire',autoCombat)&&this.slots.includes('fire')&&this.skills.fire){const count=this.evolved.inferno?6:1+this.skills.fire,sp=this.skillPower();for(let i=0;i<count;i++){const a=this.t*2.4+i*Math.PI*2/count,x=p.x+Math.cos(a)*85*area,y=p.y+Math.sin(a)*85*area;for(const e of this.enemies)if(e.hp>0&&Math.hypot(e.x-x,e.y-y)<e.r+18)this.hit(e,dt*(this.evolved.inferno?110:65)*sp,true);}}
@@ -1460,7 +1493,7 @@ update(dt,input={x:0,y:0},autoCombat=true){
       e.walkFacing=Math.sign(p.x-e.x)||e.walkFacing;
     }if(!e.warn&&((e.type!=='archer'&&e.type!=='spitter')||d>240)){e.x+=Math.cos(a)*e.speed*(e.slow>0?.35:1)*dt;e.y+=Math.sin(a)*e.speed*(e.slow>0?.35:1)*dt;}
   Object.assign(e,this.constrainField(e,e.r));
-  if(d<e.r+16&&e.type!=='bomber')this.damage(e.type==='boss'?(e.rage?28:22):e.type==='brute'?14:9,e.type);
+  if(d<e.r+16&&e.type!=='bomber')this.damage(e.type==='boss'?(e.rage?28:22):(e.type==='brute'?14:9)*mobHit(e.tough),e.type);
   if(e.type==='boss'&&!e.rage&&!e.mini&&e.hp<e.max*.5){e.rage=true;this.cue('roar');this.emit('boss_rage',{stage:this.stage});this.effects.push({kind:'slam',x:e.x,y:e.y,r:140,life:.6,max:.6});for(let i=0;i<2;i++){this.addEnemy('elite',150,i*Math.PI);const g=this.enemies[this.enemies.length-1];g.hp=g.max=g.max*.6;}}
   if(e.type==='boss'&&!e.mini&&!e.berserk&&this.t-(e.born??this.t)>=(e.berserkAt??BERSERK_AT)){e.berserk=e.rage=true;e.speed*=1.4;this.cue('roar');this.emit('boss_berserk',{stage:this.stage});this.effects.push({kind:'slam',x:e.x,y:e.y,r:180,life:.7,max:.7});}
   if(e.type==='spitter'&&e.cd<=0){e.cd=3.6;e.warn={x:p.x,y:p.y,t:.9,kind:'shot3'};}

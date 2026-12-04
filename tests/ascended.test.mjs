@@ -4,16 +4,17 @@ import {Run,SKILLS,activeSlots,xpNeed} from '../src/model.js';
 import {rollStock,shopTier} from '../src/shop.js';
 import {REQ_LEVEL} from '../src/weapons.js';
 
-test('level 70 opens eight slots, preserves old builds and charges one point per rank',()=>{
- const r=new Run(()=>.5,{job:'mage'});r.level=69;r.skillPoints=12;
+test('slots grow 4 → 5 at Lv.40 → 6 at Lv.70, preserve old builds and charge one point per rank',()=>{
+ assert.equal(activeSlots('mage',39),4);assert.equal(activeSlots('mage',40),5);
+ const r=new Run(()=>.5,{job:'mage'});r.level=39;r.skillPoints=12;
  for(const id of ['meteor','vortex','nova','beam'])assert.ok(r.learn(id));
  assert.equal(activeSlots(r.job,r.level),4);assert.equal(r.learn('starfall'),false);
- const before=r.skillPoints;r.level=70;assert.equal(activeSlots(r.job,r.level),8);
+ const before=r.skillPoints;r.level=70;assert.equal(activeSlots(r.job,r.level),6);
  assert.ok(r.learn('starfall'));assert.equal(r.skillPoints,before-1);
  assert.deepEqual(r.slots,['meteor','vortex','nova','beam','starfall']);
  assert.equal(r.learn('orbital'),false);assert.equal(r.learn('singularity'),false);
  r.level=80;for(const id of ['singularity','divinenova','ice'])assert.ok(r.learn(id));
- assert.equal(r.slots.length,8);assert.ok(r.learn('spark'));assert.equal(r.equipSkill('spark'),false);
+ assert.equal(r.slots.length,6);assert.ok(r.learn('spark'));assert.equal(r.equipSkill('spark'),false);
  const restored=Run.restore(r.serialize());assert.deepEqual(restored.slots,r.slots);assert.equal(restored.skillPoints,r.skillPoints);assert.deepEqual(restored.skills,r.skills);
 });
 test('ascension spends saved points and increases damage and HP without affecting earlier builds',()=>{

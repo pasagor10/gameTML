@@ -9,7 +9,7 @@ import {skillArt} from '../src/skill-art.js';
 const jobs=EXTRA_CLASSES.map(c=>c.id);
 test('new classes preserve equipment, progression and multiplayer identity',()=>{
  for(const job of jobs){const r=new Run(()=>.5,{job});r.level=80;r.skillPoints=99;r.applyGear();r.addItem({kind:'weapon',tier:9,job});r.equipBest();const skill=EXTRA_SKILLS.find(s=>s.job===job&&s.req===70);assert.ok(r.learn(skill.id));
- const saved=Run.restore(r.serialize());assert.equal(saved.job,job);assert.equal(saved.skills[skill.id],1);assert.equal(saved.weaponTier,9);assert.equal(cleanState(r.partyState()).job,job);assert.equal(activeSlots(job,80),8);
+ const saved=Run.restore(r.serialize());assert.equal(saved.job,job);assert.equal(saved.skills[skill.id],1);assert.equal(saved.weaponTier,9);assert.equal(cleanState(r.partyState()).job,job);assert.equal(activeSlots(job,80),6);
  assert.equal(WEAPON_NAMES[job].length,TIERS.length);assert.equal(TIER_PERKS[job].length,TIERS.length);assert.ok(WEAPON_NAMES[job].every(s=>!s.includes('ดาบฝึก')));
  for(const other of jobs.filter(x=>x!==job)){r.addItem({kind:'weapon',tier:10,job:other});r.equipBest();assert.equal(r.weaponTier,9);}
  }

@@ -61,7 +61,7 @@ test('class skills cap at Lv.5 while the shared passives go to Lv.20',()=>{
   const r=new Run(()=>.5,{job:'mage'});r.level=60;r.skillPoints=200;
   for(let i=0;i<5;i++)assert.ok(r.learn('meteor'));assert.equal(r.learn('meteor'),false);
   for(let i=0;i<20;i++)assert.ok(r.learn('might'));assert.equal(r.learn('might'),false);assert.ok(Math.abs(r.power()-3)<1e-9);
-  r.autoLearn();assert.ok(r.spentPoints()>40);assert.ok(r.slots.length<=4);
+  r.autoLearn();assert.ok(r.spentPoints()>40);assert.ok(r.slots.length<=5);
 });
 test('sixty stages across six worlds, then Hard mode opens and continues the curve',()=>{
   const r=new Run(()=>.5,{job:'gunner'});
