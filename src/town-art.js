@@ -757,8 +757,9 @@ export function drawTownResidents(c,time,drawHero,peers,self){
  const t=reduceMotion?.matches?0:time,box=visibleTown(c);
  const visible=({x,y,w=98,h=119,anchor=h})=>x+w/2>box.left&&x-w/2<box.right&&y+h-anchor>box.top&&y-anchor<box.bottom;
  const people=[];
+ // Each person blinks on a rhythm of their own (cutout.js), keyed by their name or walker slot.
  const person=(x,y,look,name,color,npc=false)=>{
-  if(visible({x,y}))people.push({x,y,look,name,color,npc});
+  if(visible({x,y}))people.push({x,y,look:{blinkSeed:name,...look},name,color,npc});
  };
  for(const n of TOWN_NPCS)if(n.service!=='exit'&&n.service!=='quest-board'){
   person(n.x,n.y,{job:n.job,...RESIDENTS[n.id],time},n.name.split(' · ')[0],'#fff2cc',true);
@@ -766,9 +767,9 @@ export function drawTownResidents(c,time,drawHero,peers,self){
  for(const p of peers){
   const s=p.s;person(p.x,p.y,{job:s.job,appearance:s.app,look:s.look,tier:s.tier,plus:s.plus,armor:s.armor,helmet:s.helmet,time,moving:s.mv,direction:s.dir,facing:s.face},`${s.name} · Lv.${s.lv}`,'#d7f6de');
  }
- for(const walker of WALKERS){
+ for(const [slot,walker] of WALKERS.entries()){
   const p=passerby(walker,t);
-  person(p.x,p.y,{job:walker.job,appearance:walker.appearance,direction:p.direction,facing:p.facing,moving:!reduceMotion?.matches,time:t});
+  person(p.x,p.y,{blinkSeed:`walker-${slot}`,job:walker.job,appearance:walker.appearance,direction:p.direction,facing:p.facing,moving:!reduceMotion?.matches,time:t});
  }
  person(self.p.x,self.p.y,{job:self.job,appearance:self.appearance,look:self.look,tier:self.weaponTier,plus:self.weaponPlus,armor:self.armorLook,helmet:self.helmetLook,time,moving:self.moving,direction:self.direction,facing:self.facing},self.name,'#fff8d9');
  people.sort((a,b)=>a.y-b.y);

@@ -315,15 +315,42 @@ export function poseRaw({time, moving, phase, attacking, pose, swing, job, hideW
   return P;
 }
 
-function face({pose, attacking, time, back}, look) {
+// A stable number per character, so each one keeps its own blink rhythm: an explicit blinkSeed
+// (a name or id) when the caller has one, otherwise the look and class it is drawn with.
+const seeds = new Map();
+function blinkSeed(o, look) {
+  const key = o.blinkSeed !== undefined ? String(o.blinkSeed)
+    : [o.job, look.hair, look.hairColour, look.eyeColour, look.eyes, look.skin, look.outfit, look.outfitColour].join('|');
+  let h = seeds.get(key);
+  if (h === undefined) {
+    h = 2166136261;
+    for (let i = 0; i < key.length; i++) h = Math.imul(h ^ key.charCodeAt(i), 16777619);
+    h >>>= 0;
+    if (seeds.size > 500) seeds.clear();
+    seeds.set(key, h);
+  }
+  return h;
+}
+
+// Blink for a moment every 2.8-4.6 s, at a point of the cycle and a pace of the character's own;
+// about a third of the characters sometimes blink twice.
+export function blinking(time, seed) {
+  const period = 2.8 + (seed % 1000) / 1000 * 1.8, at = ((seed >>> 10) % 1000) / 1000 * period;
+  const cycle = Math.floor((time + at) / period), t = (time + at) - cycle * period;
+  if (t > period - .12) return true;
+  const twice = (seed >>> 20) % 3 === 0 && (cycle + (seed >>> 22)) % 2 === 0;
+  return twice && t > period - .36 && t < period - .24;
+}
+
+function face(o, look) {
+  const {pose, attacking, time, back} = o;
   if (back) return {eyes: null, mouth: null};
   const kind = pose?.kind;
   if (pose?.skill && MOVES[pose.skill]) return {eyes: 'focus', mouth: 'open'};
   if (kind === 'recoil') return {eyes: 'wince', mouth: 'open'};
   if (kind === 'raise') return {eyes: 'happy', mouth: 'open'};
   if (kind || attacking) return {eyes: 'focus', mouth: attacking && !kind ? 'open' : 'flat'};
-  // Blink for a moment every few seconds.
-  return {eyes: (time % 3.4) > 3.28 ? 'closed' : look.eyes, mouth: look.mouth};
+  return {eyes: blinking(time, blinkSeed(o, look)) ? 'closed' : look.eyes, mouth: look.mouth};
 }
 
 // Blade trail: a crescent swept by the sword tip from where the strike began to where the arm is

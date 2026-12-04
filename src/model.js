@@ -107,6 +107,8 @@ export function migrateHard(r){
 export const SKILL_CD={...EXTRA_CD,ice:1,spark:1,gust:1.4,whirl:2,wave:1,judgement:1.8,meteor:2.2,vortex:2.4,nova:1.6,scatter:1,grenade:1.6,
   charge:1.4,quake:1.8,bladerain:2,blizzard2:2.4,thunder:1.6,beam:1.4,rocket:1.2,mine:2.6,barrage:2,heavensword:5,dragonstorm:5,worldsplitter:6,starfall:5,singularity:6,divinenova:6,orbital:5,annihilation:5,railgun:6};
 export const BASE_CD=1.4;
+// Seconds between skills that come off cooldown together (a fresh load, or AUTO switched on).
+export const SKILL_STAGGER=.6;
 export function maxLevel(skill){return skill.max;}
 // Equipped active skills cast in combat; passives always apply.
 export function activeSlots(job,level=1){return job==='novice'?2:level>=70?8:4;}
@@ -1285,11 +1287,15 @@ castSkills(area,ids=this.slots,mult=1){
 // Full cooldown of a cast skill in seconds (before haste), shortened by mana flow.
 skillCooldown(id){return BASE_CD*SKILL_CD[id]*(1-.06*(this.skills.manaflow||0));}
 // Counts each slotted skill down on its own; a fresh slot starts staggered so skills do not all fire at once.
+// Turning AUTO on spreads the skills that are already ready one SKILL_STAGGER apart, in slot order,
+// instead of casting every one of them on the same frame.
 tickSkills(dt,area,autoCombat=true){
   for(const id in this.castGlow){this.castGlow[id]-=dt;if(this.castGlow[id]<=0)delete this.castGlow[id];}
+  if(autoCombat&&!this.autoSkillsOn){let k=0;for(const id of this.slots)if(SKILL_CD[id]&&this.skills[id]&&!(this.cooldowns[id]>SKILL_STAGGER*k))this.cooldowns[id]=SKILL_STAGGER*k++;}
+  this.autoSkillsOn=autoCombat;
   this.slots.forEach((id,i)=>{
     if((!SKILL_CD[id]&&!['fire','drone'].includes(id))||!this.skills[id])return;
-    if(this.cooldowns[id]===undefined)this.cooldowns[id]=.35*i;
+    if(this.cooldowns[id]===undefined)this.cooldowns[id]=SKILL_STAGGER*i;
     this.cooldowns[id]=Math.max(0,this.cooldowns[id]-dt);
     if(autoCombat)this.castEquipped(id,area);
   });
