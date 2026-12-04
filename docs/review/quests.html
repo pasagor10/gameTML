@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>TILMO · แบบแผงเควส</title>
+<style>
+:root {
+  color-scheme: dark;
+  --cream: #fff0cc; --ink: #412c22; --muted: #654c3b; --gold: #f5ce73;
+  font-family: "Noto Sans Thai", Thonburi, system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #202929; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible { outline: 3px solid #fbd06e; outline-offset: 3px; }
+button:disabled { opacity: .55; cursor: default; }
+.scene {
+  position: relative; isolation: isolate; margin: auto; width: min(100%, 1440px);
+  min-height: 700px; height: min(100dvh, 900px); overflow: hidden;
+  background: #3f684e url("quest-scene-desktop.jpg") center / cover no-repeat;
+  color: var(--cream);
+}
+.scene::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(#192a2c65 0%, transparent 29%, transparent 68%, #17251d75 100%);
+}
+.wood {
+  border: 1px solid #a78055; border-radius: 8px; background: linear-gradient(150deg,#443021f5,#302219f2);
+  color: var(--cream); box-shadow: 0 3px 0 #271b16a6, 0 5px 16px #17261f55;
+}
+.hero {
+  position: absolute; top: 20px; left: 22px; width: 230px; height: 56px;
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px;
+}
+.avatar {
+  width: 37px; height: 37px; display: grid; place-items: center; flex: none;
+  border: 1px solid #d3ad72; border-radius: 50%; background: #785a43; font-size: 23px;
+}
+.vitals { flex: 1; }
+.vitals b { display: block; font-size: 13px; line-height: 1.1; }
+.hp { display: block; height: 6px; margin-top: 6px; border-radius: 4px; background: #9bba71; border: 1px solid #cad68c; }
+.map-title {
+  position: absolute; top: 20px; left: 50%; transform: translateX(-50%); min-width: 200px;
+  padding: 5px 21px; text-align: center;
+}
+.map-title b { display: block; font-size: 19px; }
+.map-title small { color: #ebcf9f; font-size: 11px; }
+.activity {
+  position: absolute; top: 89px; left: 50%; transform: translateX(-50%);
+  padding: 5px 12px; background: #273d33ed; border-color: #8eae86; font-size: 12px;
+  white-space: nowrap;
+}
+.shortcuts { position: absolute; top: 20px; right: 22px; display: flex; gap: 7px; }
+.shortcuts span { display: grid; place-items: center; min-width: 61px; height: 40px; font-size: 13px; }
+.minimap {
+  position: absolute; top: 90px; left: 22px; width: 134px; height: 103px;
+  padding: 5px; transform: none;
+}
+.minimap svg { display: block; height: 100%; width: 100%; border-radius: 4px; }
+.world-pin {
+  position: absolute; top: 32%; left: 70%; display: grid; gap: 4px; justify-items: center;
+  transform: translate(-50%, -50%); font-size: 12px; font-weight: 700;
+}
+.diamond { width: 18px; height: 18px; transform: rotate(45deg); background: #f6c969; border: 2px solid #fff1a8; border-radius: 4px; box-shadow: 2px 3px 0 #654331, 0 0 18px #ffdf83; }
+.world-pin span { padding: 3px 7px; white-space: nowrap; }
+.quest {
+  position: absolute; top: 91px; right: 22px; width: 325px;
+  border: 1px solid #ab8557; border-radius: 10px; color: var(--ink);
+  background: linear-gradient(115deg,#fff0d1 5%,#efd3a5 100%);
+  box-shadow: inset 0 0 0 3px #fff3d05e, 0 6px 0 #35231980, 0 10px 25px #1f271e59;
+}
+.quest header { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 12px 15px 10px; border-bottom: 1px solid #ab855768; }
+.quest header h1 { margin: 0; font-size: 20px; line-height: 1.2; }
+.state { color: var(--muted); font-size: 12px; text-align: right; }
+.state.done { color: #355823; font-weight: 800; animation: stamp .35s ease-out both; }
+@keyframes stamp { from { transform: scale(.75); } to { transform: scale(1); } }
+.quest-list { padding-inline: 14px; }
+.quest-row { padding: 10px 0; }
+.quest-row + .quest-row { border-top: 1px solid #9c775556; }
+.quest-row h2 { margin: 0 0 5px; font-size: 15px; line-height: 1.25; }
+.quest-row h2 span { font-size: 11px; margin-right: 5px; color: var(--muted); }
+.goal { margin: 0; font-size: 13px; line-height: 1.45; }
+.goal strong { white-space: nowrap; }
+.row-action { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; }
+.bearing { color: var(--muted); font-size: 12px; display: flex; align-items: center; gap: 5px; }
+.bearing b { font-size: 16px; line-height: 1; }
+.go {
+  min-height: 35px; min-width: 64px; padding: 3px 10px;
+  border: 1px solid #aa8255; border-radius: 5px; background: #fff1d6; color: #523725; font-size: 13px; font-weight: 750;
+}
+.actions { padding: 9px 14px 5px; border-bottom: 1px solid #ab855768; }
+.auto {
+  width: 100%; min-height: 44px; padding: 5px 9px; border: 1px solid #a58133; border-radius: 6px;
+  background: linear-gradient(#ffe092,#e9b755); color: #422b16; box-shadow: 0 2px 0 #a47b3b;
+  font-weight: 800; font-size: 14px;
+}
+.actions label { display: flex; align-items: center; gap: 5px; min-height: 31px; font-size: 12px; }
+.actions input { accent-color: #80501e; }
+.demo { display: none; align-items: center; gap: 8px; }
+.quest.previewing .demo { display: flex; }
+.demo button { min-height: 34px; flex: 1; color: #523725; border: 1px solid #b59065; border-radius: 5px; background: transparent; font-size: 12px; }
+.compact { display: none; }
+.compact-go { margin-right: 8px; flex: none; }
+.dock {
+  position: absolute; bottom: 17px; left: 50%; transform: translateX(-50%);
+  display: flex; justify-content: space-evenly; gap: 15px; min-width: 255px; padding: 7px 12px; font-size: 12px;
+}
+.dock span { display: grid; gap: 3px; place-items: center; min-width: 44px; }
+.dock b { font-size: 16px; line-height: 1; }
+.joystick { display: none; }
+.skills { position: absolute; right: 22px; bottom: 22px; display: flex; align-items: end; gap: 9px; }
+.skills span { display: grid; place-items: center; width: 46px; aspect-ratio: 1; border-radius: 50%; font-size: 20px; }
+.skills span:last-child { width: 60px; }
+.mobile { width: min(100%, 375px); height: min(100dvh, 812px); min-height: 640px; background-image: url("quest-scene-mobile.jpg"); }
+.mobile .hero { top: 12px; left: 12px; width: 150px; height: 46px; }
+.mobile .avatar { width: 31px; height: 31px; font-size: 19px; }
+.mobile .shortcuts { top: 12px; right: 12px; }
+.mobile .shortcuts span { height: 44px; min-width: 51px; font-size: 12px; }
+.mobile .map-title { top: 70px; left: 12px; transform: none; min-width: 164px; padding: 4px 10px; text-align: left; }
+.mobile .map-title b { font-size: 16px; }
+.mobile .map-title small { font-size: 11px; }
+.mobile .activity { top: 75px; left: auto; right: 12px; transform: none; max-width: 157px; overflow: hidden; text-overflow: ellipsis; }
+.mobile .quest { top: 126px; left: 12px; right: 12px; width: auto; z-index: 2; }
+.mobile-toggle { width: 100%; min-height: 56px; padding: 5px 12px; align-items: center; gap: 8px; border: 0; border-radius: 10px; background: none; color: var(--ink); text-align: left; }
+.mobile .compact { display: flex; align-items: center; }
+.mobile .expanded .compact-go { display: none; }
+.mobile .mobile-toggle { display: flex; flex: 1; min-width: 0; padding-right: 7px; }
+.mobile-toggle .badge { display: inline-grid; place-items: center; width: 25px; height: 29px; flex: none; color: #803c18; font-size: 21px; }
+.mobile-toggle .toggle-text { flex: 1; min-width: 0; }
+.mobile-toggle b, .mobile-toggle small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mobile-toggle b { font-size: 14px; }
+.mobile-toggle small { color: var(--muted); font-size: 12px; }
+.mobile-toggle .chevron { font-size: 18px; }
+.mobile .quest-body { display: none; }
+.mobile .quest.expanded .quest-body { display: flex; flex-direction: column; border-top: 1px solid #ab855768; max-height: min(384px, calc(100dvh - 342px)); overflow: auto; }
+.mobile .quest-body > * { flex-shrink: 0; }
+.mobile .quest header { padding: 7px 12px; }
+.mobile .quest header h1 { font-size: 15px; }
+.mobile .actions { padding-block: 7px 3px; }
+.mobile .quest-row { display: grid; grid-template-columns: 1fr auto; gap: 2px 6px; align-items: center; padding: 6px 0; }
+.mobile .quest-row h2 { margin: 0; }
+.mobile .row-action { display: contents; }
+.mobile .quest-row .go { grid-column: 2; grid-row: 1 / span 3; }
+.mobile .go, .mobile .demo button, .mobile .actions label { min-height: 44px; }
+.mobile .minimap { top: auto; bottom: 172px; right: 12px; left: auto; width: 84px; height: 68px; }
+.mobile .world-pin { top: 32%; left: 66%; }
+.chat { position: absolute; bottom: 17px; left: 22px; padding: 6px 12px; font-size: 12px; }
+.mobile .chat { left: 12px; bottom: 188px; }
+.mobile .dock { bottom: 13px; width: calc(100% - 24px); min-height: 50px; }
+.mobile .joystick { position: absolute; display: grid; place-items: center; bottom: 91px; left: 19px; width: 84px; height: 84px; border: 1px solid #fff2d0a8; border-radius: 50%; background: #4939286b; box-shadow: 0 3px 8px #25231e70; font-size: 29px; }
+.mobile .skills { right: 12px; bottom: 88px; gap: 7px; }
+@media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<main class="scene" aria-label="แบบแผงเควสของ TILMO">
+  <div class="hero wood" aria-label="สถานะตัวละคร"><span class="avatar" aria-hidden="true">♙</span><div class="vitals"><b>อารี · Lv. 2</b><span class="hp" aria-label="พลังชีวิตเต็ม"></span></div></div>
+  <div class="shortcuts" aria-label="เมนูด้านบน"><span class="wood">ปาร์ตี้</span><span class="wood">อันดับ</span></div>
+  <div class="map-title wood"><b>ทุ่งหญ้าเขียว</b><small>ภูมิภาคลูมินา · Lv. 1–10</small></div>
+  <div class="activity wood">คาราวานออกใน 04:12</div>
+
+  <div class="minimap wood" aria-label="แผนที่ย่อ หมุดเควสสีทอง">
+    <svg aria-hidden="true" viewBox="0 0 122 90" preserveAspectRatio="none">
+      <path fill="#304f47" d="M0 0h122v90H0z"/>
+      <path fill="#879965" stroke="#b5bd79" d="M13 50 20 32 46 12l45 5 20 17-4 32-26 12-45 1-16-11Z"/>
+      <path fill="none" stroke="#dae098" stroke-width="3" d="m25 62 23-13 12-16 30-6m-42 22 23 12 32-13"/>
+      <circle cx="49" cy="49" r="4" fill="#f6f6df" stroke="#293d41" stroke-width="1.5"/>
+      <path d="m89 25 5 5-5 5-5-5Z" fill="#ffd577" stroke="#fff1aa" stroke-width="1.5"/>
+    </svg>
+  </div>
+  <div class="world-pin" aria-label="หมุดปลายทางเควส"><i class="diamond" aria-hidden="true"></i><span class="wood" id="pin-name">สระสไลม์เบอร์รี</span></div>
+
+  <section class="quest" aria-label="เควสที่ติดตาม">
+    <div class="compact">
+    <button class="mobile-toggle" id="toggle-tracker" type="button" aria-expanded="false" aria-controls="quest-body">
+      <span class="badge" aria-hidden="true">◆</span>
+      <span class="toggle-text"><b id="compact-title">เคลียร์ทางเข้าทุ่ง</b><small id="compact-goal">ล่าสไลม์ที่สระสไลม์เบอร์รี 2/5</small></span>
+      <span class="chevron" aria-hidden="true">⌄</span>
+    </button>
+    <button type="button" class="go compact-go" data-target="main">ไปเลย</button>
+    </div>
+    <div class="quest-body" id="quest-body">
+      <header><h1>เควสที่ติดตาม</h1><span class="state" aria-live="polite">เลือก «ไปเลย» เพื่อเริ่ม</span></header>
+      <div class="actions">
+        <button class="auto" type="button">ทำเควสอัตโนมัติ</button>
+        <label><input type="checkbox" checked> ทำเควสหลักต่ออัตโนมัติ</label>
+        <div class="demo">
+          <button type="button" id="advance">ดูขั้นถัดไป</button>
+          <button type="button" id="pause">จำลองขยับจอย</button>
+        </div>
+      </div>
+      <div class="quest-list">
+        <article class="quest-row">
+          <h2><span>หลัก</span>เคลียร์ทางเข้าทุ่ง</h2>
+          <p class="goal" id="main-goal">ล่าสไลม์ที่สระสไลม์เบอร์รี <strong>2/5</strong></p>
+          <div class="row-action"><span class="bearing"><b aria-hidden="true">↗</b><span id="main-distance">ตะวันออกเฉียงเหนือ · 84 ม.</span></span><button type="button" class="go" data-target="main">ไปเลย</button></div>
+        </article>
+        <article class="quest-row">
+          <h2><span>รอง</span>สมุนไพรริมผา</h2>
+          <p class="goal">เก็บสมุนไพรที่สวนริมผา <strong>1/3</strong></p>
+          <div class="row-action"><span class="bearing"><b aria-hidden="true">↖</b>ตะวันตกเฉียงเหนือ · 210 ม.</span><button type="button" class="go" data-target="garden">ไปเลย</button></div>
+        </article>
+        <article class="quest-row">
+          <h2><span>รอง</span>ข่าวจากหอเฝ้าลม</h2>
+          <p class="goal">อ่านบันทึกที่หอเฝ้าลม <strong>0/1</strong></p>
+          <div class="row-action"><span class="bearing"><b aria-hidden="true">↑</b>เหนือ · 370 ม.</span><button type="button" class="go" data-target="tower">ไปเลย</button></div>
+        </article>
+      </div>
+
+    </div>
+  </section>
+
+  <div class="chat wood">แชต</div>
+  <div class="joystick" aria-label="จอยเดิน">⊙</div>
+  <div class="skills" aria-label="ปุ่มสกิล"><span class="wood" aria-label="ยา">✚</span><span class="wood" aria-label="สกิล">✧</span><span class="wood" aria-label="โจมตี">⚔</span></div>
+  <nav class="dock wood" aria-label="เมนูด้านล่าง"><span><b aria-hidden="true">◇</b>ตัวละคร</span><span><b aria-hidden="true">▤</b>สมุดเควส</span><span><b aria-hidden="true">▣</b>กระเป๋า</span><span><b aria-hidden="true">⋯</b>เมนู</span></nav>
+</main>
+<script>
+  // The controls change sample states for the design review.
+  const params = new URLSearchParams(location.search);
+  const scene = document.querySelector(".scene");
+  const quest = document.querySelector(".quest");
+  const toggle = document.querySelector(".mobile-toggle");
+  const chevron = document.querySelector(".chevron");
+  const status = document.querySelector(".state");
+  const auto = document.querySelector(".auto");
+  const next = document.querySelector("#advance");
+  const pause = document.querySelector("#pause");
+  const pin = document.querySelector("#pin-name");
+  const mainGoal = document.querySelector("#main-goal");
+  const compactGoal = document.querySelector("#compact-goal");
+  const distance = document.querySelector("#main-distance");
+  const mainArrow = distance.previousElementSibling;
+  const smallScreen = matchMedia("(max-width: 600px)");
+  const targets = { main: "สระสไลม์เบอร์รี", garden: "สวนริมผา", tower: "หอเฝ้าลม" };
+  let state = "ready";
+  let target = "main";
+  let returnReady = false;
+  let lastActiveState = "walking";
+
+  function sizeScene() {
+    scene.classList.toggle("mobile", params.get("view") === "mobile" || smallScreen.matches);
+  }
+  sizeScene();
+  smallScreen.addEventListener("change", sizeScene);
+
+  function setExpanded(expanded) {
+    toggle.setAttribute("aria-expanded", String(expanded));
+    quest.classList.toggle("expanded", expanded);
+    chevron.textContent = expanded ? "⌃" : "⌄";
+  }
+  setExpanded(params.get("expanded") === "1");
+  toggle.addEventListener("click", () => setExpanded(!quest.classList.contains("expanded")));
+
+  function destination() {
+    return target === "main" && returnReady ? "นายเฝ้าประตู" : targets[target];
+  }
+
+  function show(stateName) {
+    state = stateName;
+    const messages = {
+      ready: "เลือก «ไปเลย» เพื่อเริ่ม",
+      walking: "กำลังเดินไป" + destination(),
+      hunting: "กำลังล่าในพื้นที่เควส",
+      returning: "✓ ล่าครบแล้ว · กำลังไปส่ง",
+      paused: "พักแล้ว · ผู้เล่นขยับจอย",
+      finished: "✓ ส่งเควสแล้ว",
+    };
+    status.textContent = messages[state];
+    status.classList.toggle("done", state === "returning" || state === "finished");
+    quest.classList.toggle("previewing", state !== "ready");
+    pause.disabled = state === "paused" || state === "finished";
+    next.disabled = pause.disabled;
+    auto.textContent = state === "paused" ? "ทำต่อ" : "ทำเควสอัตโนมัติ";
+    pin.textContent = destination();
+  }
+
+  function walk(key) {
+    target = key;
+    if (scene.classList.contains("mobile")) setExpanded(true);
+    show(returnReady && key === "main" ? "returning" : "walking");
+  }
+  document.querySelectorAll(".go").forEach((button) => {
+    button.addEventListener("click", () => walk(button.dataset.target));
+  });
+  auto.addEventListener("click", () => state === "paused" ? show(lastActiveState) : walk("main"));
+  pause.addEventListener("click", () => {
+    lastActiveState = state;
+    show("paused");
+  });
+  next.addEventListener("click", () => {
+    if (state === "walking" && target === "main") {
+      show("hunting");
+    } else if (state === "hunting") {
+      returnReady = true;
+      mainGoal.textContent = "กลับไปหานายเฝ้าประตูที่เมืองลูมินา";
+      compactGoal.textContent = mainGoal.textContent;
+      distance.textContent = "ตะวันตก · 620 ม.";
+      mainArrow.textContent = "←";
+      show("returning");
+    } else if (state === "returning" || state === "walking") {
+      show("finished");
+    }
+  });
+</script>
+</body>
+</html>
