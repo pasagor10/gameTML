@@ -17,7 +17,7 @@ import {FRONTIER_VENDOR} from './frontier.js';
 import {drawValleyTrial} from './bone-valley-art.js';
 import {drawLuminaField,luminaFieldProps,drawLuminaFieldProp} from './lumina-field-art.js';
 import {WORLD_MAPS,luminaField} from './world.js';
-import {fieldWaypoints} from './lumina-field-scenes.js';
+import {fieldRoadDestinations,fieldWaypoints} from './lumina-field-scenes.js';
 import {luminaFieldCamera} from './lumina-field-camera.js';
 import {placeFieldSigns} from './field-sign-layout.js';
 import {onLuminaWater} from './lumina-terrain.js';
@@ -1112,6 +1112,9 @@ function drawOutdoorLandmarks({left,right,top,bottom},localField){
    const lock=run.outdoorGateLock(gate);
    sign(gate.x,gate.y-248,gate.label,gateDetail(gate,lock),4);
   }
+  for(const destination of fieldRoadDestinations(localField)){
+   if(destination.kind==='lookout')sign(destination.position.x,destination.position.y-38,destination.name,'ชานไม้เหนือทะเลเมฆ',2);
+  }
   const waypoints=fieldWaypoints(localField);
   const arrowDistance=waypoint=>Math.hypot(waypoint.position.x-run.p.x,waypoint.position.y-run.p.y);
   const route=waypoints.slice(1).sort((a,b)=>arrowDistance(a)-arrowDistance(b))[0];
@@ -1297,7 +1300,7 @@ const propsTo=y=>{while(pi<props.length&&props[pi].y<=y){const p=props[pi++];if(
   const lock=run.outdoorGateLock(p);
   drawOutdoorGate(ctx,p,run.t,lock==='locked'?true:lock?gateDetail(p,lock):false,!localField);ctx.restore();continue;
  }if(frontier){drawFrontierProp(ctx,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);continue;}
- if(localField)drawLuminaFieldProp(ctx,localField,p,run.t,p.y>run.p.y&&run.p.y>p.y-p.h*.9&&Math.abs(p.x-run.p.x)<p.w*.4);}};
+ if(localField)drawLuminaFieldProp(ctx,localField,p,run.t,run.p);}};
 const companions=[{y:run.p.y,draw:()=>hero(run.p.x,run.p.y)}];
 const pet=run.petPos;
 if(pet&&run.pet()&&pet.x>=left&&pet.x<=right&&pet.y>=top&&pet.y<=bottom){

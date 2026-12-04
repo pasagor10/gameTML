@@ -26,8 +26,8 @@ const sites={
   ],
   moon:[
     ['pool',0,0,1],['fir-tall',-138,-36,1.09],['fir-wide',129,-38,1.19],['fir-young',182,26,.78],
-    ['bench',2,73,.96],['fern',-79,62,.93],['mushrooms',83,67,1.06],['lantern',-109,23,1.10],
-    ['lantern',104,31,.83],['stump',-155,96,.73],['reeds',20,33,1],
+    ['fallen',-2,69,.86],['fern',-79,62,.93],['mushrooms',83,67,1.06],['lantern',-109,23,1.10],
+    ['lantern',104,31,.83],['rock-slate',-128,76,.51],['reeds',20,33,1],
   ],
   grove:[
     ['fir-wide',-64,-88,1.24],['fir-tall',77,-86,1.24],['fir-young',147,-41,.92],['green',-154,-13,1.14],
@@ -145,12 +145,82 @@ export function fieldScenes(map){
     }
   }
   for(const [kind,x,y] of clearings[map.id])add(kind,x,y,true);
-  return result;
+  return result.map((scene,index)=>({...scene,biome:map.id,
+    variant:scene.kind==='valleyCamp'
+      ?(result.findIndex(other=>other.kind===scene.kind)===index?'original':index%2?'dig':'wreck')
+      :result.slice(0,index).some(other=>other.kind===scene.kind&&Math.hypot(scene.x-other.x,scene.y-other.y)<3000)
+        ?'remix':'original'}));
+}
+
+const variants={
+  meadow:{
+    tall:['blossom','green','pine'],
+    structure:['ruin','fence','lookout','waypost'],
+    small:['flowers','thicket','garden','barrel','bench','reeds','rock-slate'],
+  },
+  forest:{
+    tall:['fir-tall','fir-wide','fir-young','green'],
+    structure:['ruin','temple','fallen','waypost'],
+    small:['fir-young','fern','mushrooms','stump','fallen','rock-slate','lantern','reeds'],
+  },
+  valley:{
+    tall:['rock-shale','rock-pillar','rock-boulder','bone'],
+    structure:['skull','rock-boulder','crystal','mine-props','wreck','waypost'],
+    small:['crystal','rock-slate','rock-shale','ore','barrel','reeds','thicket','skull'],
+  },
+};
+const tallKinds=new Set(['green','blossom','pine','fir-tall','fir-wide','fir-young','rock-pillar','rock-boulder','bone']);
+const structureKinds=new Set(['windmill','ruin','temple','fence','wagon','skull','camp']);
+
+export function fieldSeed(x,y){
+  let state=(Math.imul(Math.round(x),374761393)^Math.imul(Math.round(y),668265263))>>>0;
+  return ()=>{
+    state=(Math.imul(state,1664525)+1013904223)>>>0;
+    return state/4294967296;
+  };
 }
 
 export function scenePieces(scene){
-  const scale=scene.compact?.80:1;
-  return sites[scene.kind].map(([kind,dx,dy,k])=>({kind,x:scene.x+dx*scale,y:scene.y+dy*scale,k:k*scale}));
+  const scale=scene.compact ? .80 : 1;
+  const random=fieldSeed(scene.x,scene.y);
+  const layout=sites[scene.kind];
+  const pick=options=>options[Math.floor(random()*options.length)];
+  // Rank the slots using this site's seed. A repeat changes at least two thirds
+  // of the slots, keeping the pool as a geographic anchor where there is one.
+  const remix=scene.variant!=='original';
+  const ranks=layout.map(([kind],index)=>({index,order:kind==='pool'?2:random()}));
+  ranks.sort((a,b)=>a.order-b.order);
+  const changed=new Set(ranks.slice(0,Math.ceil(layout.length*2/3)).map(rank=>rank.index));
+  return layout.map(([initial,dx,dy,k],index)=>{
+    let kind=initial,flip=false;
+    if(remix&&changed.has(index)){
+      const group=tallKinds.has(kind)?'tall':structureKinds.has(kind)?'structure':'small';
+      kind=pick(variants[scene.biome][group].filter(option=>option!==kind));
+      dx+=(random()-.5)*129;
+      dy+=(random()-.5)*103;
+      k*=.71+random()*.68;
+      flip=random()<.50;
+    }
+    if(scene.variant==='dig'||scene.variant==='wreck'){
+      // Only the rest area has an intact travelling camp. These replacements
+      // are tied to its large and small fixture positions, not decoration RNG.
+      if(index===0)kind=scene.variant==='dig'?'mine-props':'wreck';
+      if(index===1)kind=scene.variant==='dig'?'ore':'fallen';
+      if(index===3)kind=scene.variant==='dig'?'shovel':'rock-slate';
+    }
+    return {kind,x:scene.x+dx*scale,y:scene.y+dy*scale,k:k*scale,flip};
+  });
+}
+
+export function fieldRoadDestinations(map){
+  const destinations=[
+    {id:map.safeZone.id,position:map.spawn,kind:'rest',name:map.safeZone.name},
+    ...map.spots.map(spot=>({...spot,kind:'farm'})),
+    ...map.landmarks.map(mark=>({...mark,kind:'landmark'})),
+    ...map.portals.map(portal=>({...portal,kind:portal.unlock==='open'?'gate':'lookout',name:'จุดชมวิวริมหน้าผา'})),
+  ];
+  if(map.boss)destinations.push({...map.boss,kind:'boss'});
+  return destinations;
 }
 
 export function fieldWaypoints(map){
