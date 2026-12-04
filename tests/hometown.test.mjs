@@ -69,14 +69,14 @@ test('meadow residents hold habitat positions, respawn, and restore at the saved
   run.enterMeadow();
   const group = run.enemies.filter(enemy => enemy.habitat==='slime');
   const population = MEADOW_HABITATS.reduce((total,habitat) => total+habitat.count,0);
-  assert.equal(group.length, 8);
+  assert.equal(group.length, 5);
   assert.equal(run.enemies.length, population);
   assert.ok(run.enemies.every(enemy=>Math.hypot(enemy.x-run.p.x,enemy.y-run.p.y)>enemy.aggro));
   run.hit(group[0], group[0].hp + 1);
   run.update(.05);
-  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 7);
+  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 4);
   for(let elapsed=0;elapsed<MEADOW_RESPAWN_SECONDS+1.2;elapsed+=.05) run.update(.05);
-  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 8);
+  assert.equal(run.enemies.filter(enemy => enemy.habitat==='slime'&&enemy.hp>0).length, 5);
   // Count spot residents only: a gold-goblin field event may also be out by now.
   assert.equal(run.enemies.filter(enemy=>enemy.hp>0&&enemy.meadowSlot).length,population);
   Object.assign(run.p, {x:20,y:100});

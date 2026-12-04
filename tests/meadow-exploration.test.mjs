@@ -40,7 +40,7 @@ test('each expanded meadow habitat has a local equipment drop matching its sign'
  const canvas=new Proxy({},{get:()=>()=>{}});
  for(const habitat of habitats){
   const residents=run.enemies.filter(enemy=>enemy.habitat===habitat.id);
-  assert.equal(residents.length,5);
+  assert.equal(residents.length,habitat.count);
   assert.ok(residents.every(enemy=>isInArena(enemy,enemy.r,luminaField('meadow').polygon)));
   const [first,second]=residents;
   assert.equal(drawMeadowMonster(canvas,first,1),true);
