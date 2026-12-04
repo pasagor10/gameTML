@@ -1,4 +1,4 @@
-import {paintWeapon,PAINT_BOUNDS} from './weapon-paint.js';
+import {paintWeapon,PAINT_BOUNDS,paintRelic,RELIC_ANCHOR} from './weapon-paint.js';
 // Class weapons: data shared by the simulation and the canvas renderer.
 // Six rarity tiers follow the TILMO class-weapon sheet: Common → Rare → Epic → Unique → Legendary → Mythic.
 
@@ -42,6 +42,12 @@ export const TIER_PERKS = {
   gunner: ['ยิงรัวเป้าใกล้สุด', 'กระสุนทะลุ 1 ตัว', 'ยิงคู่ 2 นัด', 'ยิง 3 นัด ทะลุ 2 ตัว', 'กระสุนระเบิด', 'ยิงเร็วขึ้น 30%', 'พลังยิง ×3.6', 'พลังยิง ×4.3', 'พลังยิง ×5.1', 'พลังยิง ×6.2', 'พลังยิง ×7.5', 'พลังยิง ×9', 'พลังยิง ×10.8', 'พลังยิง ×13', 'พลังยิง ×15.6', 'พลังยิง ×18.7']
 };
 
+for(const [job,prefix] of Object.entries({archer:'ธนู',assassin:'มีดคู่',cleric:'คทาพร',drunkard:'แก้วเบียร์'})){
+ WEAPON_NAMES[job]=TIERS.map(t=>prefix+t.name);
+ const base={drunkard:['จับรัดศัตรู 1 ตัว','แรงรัด +15%','จับรัดพร้อมกัน 2 ตัว','รัดซ้ำสองจังหวะ','จับรัดพร้อมกัน 3 ตัว','รัดเร็วขึ้น 20%'],archer:['ศรทะลุ 1 ตัว','ศรทะลุ 2 ตัว','พลังศรตามระดับอาวุธ','ยิงศร 3 สาย','ยิงศร 3 สายทะลุฝูง','ยิงเร็วขึ้น 20%'],assassin:['มีดคู่ฟันรวดเร็ว','ฟันศัตรูรอบตัว','พลังมีดตามระดับอาวุธ','ฟันศัตรูรอบตัว','ฟันศัตรูรอบตัว','ฟันเร็วขึ้น 20%'],cleric:['แสงระเบิดใส่เป้าหมาย','แสงระเบิดใส่เป้าหมาย','พลังแสงตามระดับอาวุธ','แสงระเบิดใส่เป้าหมาย','แสงระเบิดใส่เป้าหมาย','ร่ายเร็วขึ้น 20%']}[job];
+ TIER_PERKS[job]=TIERS.map((t,i)=>i<6?base[i]:`พลังอาวุธ ×${t.power}`);
+}
+
 export function weaponName(job, tier) {
   const names = WEAPON_NAMES[job] || WEAPON_NAMES.novice;
   return names[Math.min(names.length - 1, tier)];
@@ -79,6 +85,7 @@ function bitmap(job, tier) {
   const c = canvas.getContext('2d');c.scale(CACHE_SCALE, CACHE_SCALE);c.translate(-x, -y);paintWeapon(c, job, artTier(tier));
   // Late tiers: recolour the Mythic weapon in the tier's hue, keeping its shading.
   if (tier > 5) {c.globalCompositeOperation = 'color';c.fillStyle = TIERS[tier].color;c.fillRect(x, y, w, h);c.globalCompositeOperation = 'destination-in';c.drawImage(paintOnly(job, x, y, w, h), x, y, w, h);c.globalCompositeOperation = 'source-over';}
+  paintRelic(c, job, tier, TIERS[tier]);
   const entry = {canvas, x, y, w, h};cache.set(key, entry);return entry;
 }
 function paintOnly(job, x, y, w, h) {
@@ -86,7 +93,7 @@ function paintOnly(job, x, y, w, h) {
   const c = m.getContext('2d');c.scale(CACHE_SCALE, CACHE_SCALE);c.translate(-x, -y);paintWeapon(c, job, 5);return m;
 }
 export function loadWeaponArt() {
-  for (const job of ['knight', 'mage', 'gunner']) for (let t = 0; t < TIERS.length; t++) bitmap(job, t);
+  for (const job of ['knight', 'mage', 'gunner', 'archer', 'assassin', 'cleric', 'drunkard']) for (let t = 0; t < TIERS.length; t++) bitmap(job, t);
   bitmap('novice', 0);return Promise.resolve();
 }
 
@@ -99,8 +106,25 @@ export function drawWeapon(c, job, tier = 0, time = 0, {attacking = false, plus 
   if (art && plus > 0) plusAura(c, art, job === 'novice' ? 'novice' : job, tier, plus, time);
   if (art) c.drawImage(art.canvas, art.x, art.y, art.w, art.h);
   if (art && plus >= 7) plusSparks(c, art, plus, time);
+  if (tier >= 4 && RELIC_ANCHOR[job]) relicOrbit(c, job, tier, time, attacking);
   if (gun && attacking) glowDot(c, GUN_TIP[artTier(tier)] + 4, -5, 10 + Math.min(tier, 7) * 2, '#fff4b0');
   if (job !== 'novice') {c.save();if (gun) c.translate(20, 14);else if (job === 'mage') c.translate(0, -36);sparkle(c, tier, time, gun ? 22 : 26);c.restore();}
+  c.restore();
+}
+
+// The animated arcs follow the hand, with a brief brighter sweep during attacks.
+function relicOrbit(c, job, tier, time, attacking) {
+  const [x,y]=RELIC_ANCHOR[job], t=TIERS[tier], radius=tier>=10?17:tier>=6?14:11;
+  c.save();c.translate(x,y);
+  c.globalAlpha*=attacking?.95:.55;
+  c.strokeStyle=tier===5?rainbow(time):t.glow;c.lineWidth=attacking?1.9:1.2;
+  const spin=time*(attacking?3.4:1.25);
+  for(let i=0;i<(tier>=6?3:2);i++){
+    const angle=spin+i*2.1;
+    c.beginPath();c.ellipse(0,0,radius,radius*.62,job==='gunner'?0:-.28,angle,angle+.85);c.stroke();
+    const sx=Math.cos(angle)*radius,sy=Math.sin(angle)*radius*.62,r=i===0?2.15:1.4;
+    shape(c,[[sx-r,sy],[sx,sy-r*1.5],[sx+r,sy],[sx,sy+r*1.5]],i===0?'#fff6d8':t.color);
+  }
   c.restore();
 }
 

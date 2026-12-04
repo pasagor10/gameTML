@@ -1,0 +1,34 @@
+/* Refuge: forest green, warm parchment, and quiet brass details. */
+#safe-town-ui { --refuge-ink:#243e35; --refuge-gold:#d8b87a; }
+#safe-town-ui .refuge-banner { top:22px; gap:24px; padding:15px 18px 15px 24px; min-width:360px; border:1px solid #d8b87a80; border-radius:4px 4px 22px 22px; background:linear-gradient(130deg,#172e29f5,#29473df5); box-shadow:0 12px 32px #0d252844,inset 0 1px #fff2c229; }
+#safe-town-ui .refuge-banner h2 { font-size:25px; letter-spacing:.04em; margin:3px 0; color:#ffedc5; }
+#safe-town-ui .refuge-tag { display:flex; align-items:center; gap:6px; color:#b9d1b6; font-size:9px; letter-spacing:.13em; }
+.refuge-tag i { width:5px; height:5px; border-radius:50%; background:#b4daa3; box-shadow:0 0 8px #b4daa344; }
+#safe-town-ui .refuge-banner p { font-size:10px; color:#bac6b6; }
+#safe-town-ui [data-town-leave] { display:flex; flex-direction:column; gap:3px; padding:10px 16px; text-align:left; border:1px solid #e8c584; border-radius:3px 3px 12px 3px; background:linear-gradient(145deg,#e6c88f,#b78d4e); color:#302b1c; box-shadow:0 3px 0 #0e211f; }
+#safe-town-ui [data-town-leave] span { font:500 9px 'Chakra Petch',sans-serif; opacity:.75; }
+#safe-town-ui [data-town-leave] b { font:700 14px 'Chakra Petch',sans-serif; }
+#safe-town-ui .refuge-dock { bottom:24px; gap:0; padding:8px; border:1px solid #d8b87a99; border-radius:16px; background:linear-gradient(135deg,#203b33f5,#142d27f5); box-shadow:0 10px 36px #10272280,inset 0 1px #fff1c01a; }
+#safe-town-ui .refuge-dock button { display:flex; align-items:center; gap:12px; min-width:132px; padding:12px 16px; border:1px solid transparent; border-right-color:#c6b58325; border-radius:8px; background:transparent; color:#e9dbb9; text-align:left; transition:background .18s,transform .18s; }
+#safe-town-ui .refuge-dock button:last-child { border-right-color:transparent; }
+#safe-town-ui .refuge-dock b { display:grid; place-items:center; width:34px; height:38px; margin:0; color:#e3c58d; font:28px Georgia,serif; }
+#safe-town-ui .refuge-dock button span { font-size:13px; font-weight:700; }
+#safe-town-ui .refuge-dock small { display:block; margin-top:3px; font-size:9px; font-weight:400; color:#aabcaa; white-space:nowrap; }
+#safe-town-ui .refuge-dock button span { white-space:nowrap; }
+#safe-town-ui .refuge-dock button:hover, #safe-town-ui .refuge-dock button.is-near { background:#e3ce9920; border-color:#d8b87a88; }
+#safe-town-ui .refuge-dock button:hover { transform:translateY(-3px); }
+#safe-town-ui .refuge-interact { bottom:127px; }
+#safe-town-ui .refuge-interact span { font-size:11px; color:#fff1ce; }
+#safe-town-ui .refuge-interact button { padding:9px 24px; border-radius:6px; background:linear-gradient(#ead39f,#d2af6d); color:#302e20; box-shadow:0 4px 0 #344632,0 6px 18px #102c3540; font-size:14px; }
+#safe-town-ui button:focus-visible { outline:3px solid #fff0bc; outline-offset:4px; }
+body[data-town=true] .hero-card { background:linear-gradient(135deg,#203b37f5,#142e2bf5); border-color:#c9b47e; box-shadow:0 5px 0 #122722,0 10px 24px #10272240; }
+body[data-town=true] .play-actions .act { background:linear-gradient(145deg,#355449,#18392f); border-color:#ccb983; box-shadow:0 4px 0 #102c26; }
+body[data-town=true] #townBtn { background:linear-gradient(145deg,#e8d19a,#b7995c); color:#24392c; }
+body[data-town=true] #atmosphere { opacity:.3; }
+@media(min-width:1000px) { body[data-town=true] .play-actions { gap:6px; } body[data-town=true] .play-actions .act { width:60px; height:66px; border-width:2px; border-radius:14px; } body[data-town=true] .play-actions .bi { width:32px; height:32px; } body[data-town=true] .play-actions .bl { font-size:10px; } }
+@media(max-width:1100px) and (min-width:701px) { #safe-town-ui .refuge-banner { top:110px; min-width:0; padding:10px 16px; } #safe-town-ui .refuge-dock { bottom:100px; } #safe-town-ui .refuge-dock button { min-width:112px; padding:10px; gap:6px; } #safe-town-ui .refuge-dock small { display:none; } #safe-town-ui .refuge-interact { bottom:192px; } }
+@media(max-width:700px) { #safe-town-ui .refuge-banner { top:102px; min-width:0; width:calc(100% - 24px); gap:10px; padding:10px 14px; border-radius:12px; } #safe-town-ui .refuge-banner h2 { font-size:20px; } #safe-town-ui .refuge-tag { font-size:8px; } #safe-town-ui .refuge-banner p { font-size:9px; } #safe-town-ui [data-town-leave] { padding:8px 10px; } #safe-town-ui [data-town-leave] b { font-size:12px; } #safe-town-ui .refuge-dock { bottom:90px; width:calc(100% - 20px); box-sizing:border-box; padding:5px; } #safe-town-ui .refuge-dock button { flex:1; width:20%; min-width:0; padding:8px 1px; flex-direction:column; gap:3px; text-align:center; } #safe-town-ui .refuge-dock b { width:28px; height:24px; font-size:23px; } #safe-town-ui .refuge-dock button span { font-size:10px; } #safe-town-ui .refuge-dock small { display:none; } #safe-town-ui .refuge-interact { bottom:172px; } }
+@media(max-height:500px) and (min-width:701px) { #safe-town-ui .refuge-banner { top:12px; padding:8px 14px; left:48%; } #safe-town-ui .refuge-banner h2 { font-size:18px; } #safe-town-ui .refuge-banner p { display:none; } #safe-town-ui .refuge-dock { bottom:12px; } #safe-town-ui .refuge-dock button { padding:6px 10px; min-width:100px; } #safe-town-ui .refuge-dock small { display:none; } #safe-town-ui .refuge-interact { bottom:85px; } }
+/* Phones: the party and ranking chips sit on the right, so the banner takes the column beside them. */
+@media(max-width:700px) { #safe-town-ui .refuge-banner { left:12px; transform:none; width:calc(100% - 140px); flex-direction:column; align-items:stretch; gap:8px; } #safe-town-ui .refuge-tag { display:none; } #safe-town-ui [data-town-leave] { flex-direction:row; justify-content:space-between; align-items:center; } #safe-town-ui .refuge-interact { left:84px; right:12px; transform:none; width:auto; } }
+@media(prefers-reduced-motion:reduce) { #safe-town-ui .refuge-dock button { transition:none; } }

@@ -11,6 +11,7 @@ export const SKILL_SHEETS = {
  gunner:['scatter','grenade','drone','rocket','mine','barrage','orbital','annihilation','railgun','deadeye','quickdraw'],
  archer:['piercingarrow','volleyfan','thorntrap','arrowrain','galearrow','snarefield','dragonarrow','arrowstorm','celestialbow','eagleeye','bowmastery'],
  assassin:['fanofknives','shadowcut','toxicmist','phantomstrike','blooddance','deathmark','eclipseblades','serpentmist','thousandcuts','killerinstinct','soulsteal'],
+ drunkard:['beerspray','foamfan','beerpuddle','bottlerain','bellybump','bearhug','beertsunami','kegdrop','happyhour','ironliver','liquidcourage'],
  cleric:['smite','holywave','sanctuary','purify','lightlance','dawncircle','seraphstorm','solarsanctum','judgementcross','resolve','blessedmind']
 };
 // Add a sheet's name here once its image is in assets/ui/skills/v2/; until then the v1 art or a symbol is shown.

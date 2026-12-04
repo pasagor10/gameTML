@@ -1,0 +1,15 @@
+.admin header{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.fb-stats{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:16px}
+.fb-stat{display:grid;min-width:110px;padding:10px 14px;border-radius:12px;background:#fffdf4;border:1px solid #e2dcc4}
+.fb-stat b{font-size:24px}
+.fb-stat span{font-size:12px;opacity:.7}
+.fb-item.new{border-left:4px solid #d9a441}
+.fb-message{white-space:pre-wrap;font-size:16px;line-height:1.6;margin:10px 0}
+.fb-contact{font-weight:700}
+.fb-item input{width:100%;max-width:520px;margin:6px 0 10px}
+.badge.fb-new{background:#fff0c6;color:#98763c}
+.badge.fb-seen{background:#e7ead8}
+.badge.fb-planned{background:#dbe9f7;color:#3d6790}
+.badge.fb-done{background:#dcf1d2;color:#4b814b}
+.fb-item .actions button{width:auto}
+.fb-item .actions button.is-current{background:#244d3e;color:#fff;border-color:#244d3e;opacity:1}

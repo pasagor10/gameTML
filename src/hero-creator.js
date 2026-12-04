@@ -20,9 +20,10 @@ const FRAMES = {head: [-90, 1.55], face: [-76, 2.4], body: [-66, .98]};
 const GROUPS = {
   hair: [['hair', 'tiles', 'head', 'ทรงผม'], ['hairColour', 'swatches', null, 'สีผม']],
   face: [['eyes', 'tiles', 'face', 'ดวงตา'], ['eyeColour', 'swatches', null, 'สีตา'], ['mouth', 'tiles', 'face', 'ปาก'], ['skin', 'swatches', null, 'สีผิว']],
-  outfit: [['outfit', 'tiles', 'body', 'ชุด'], ['outfitColour', 'swatches', null, 'สีชุด']]
+  outfit: [['outfit', 'tiles', 'body', 'ชุด'], ['outfitColour', 'swatches', null, 'สีชุด']],
+  hat: [['hat', 'tiles', 'head', 'หมวกสัตว์'], ['headSize', 'labels', null, 'ขนาดหัว']]
 };
-const TABS = [['hair', 'ผม'], ['face', 'หน้าตา'], ['outfit', 'ชุด']];
+const TABS = [['hair', 'ผม'], ['face', 'หน้าตา'], ['outfit', 'ชุด'], ['hat', 'หมวกและหัว']];
 
 // root: the element to fill. opts: {title, confirmLabel, cancelLabel, appearance, look, name, randomName(),
 // onConfirm({appearance, look, name}) -> error text or nothing, onCancel()}.
@@ -32,7 +33,8 @@ export function openHeroCreator(root, opts) {
   const group = key => {
     const [k, kind, frame, label] = Object.values(GROUPS).flat().find(g => g[0] === key);
     const items = LOOK[k].map((v, i) => kind === 'tiles' ?
-      `<button class="hc-tile" data-key="${k}" data-i="${i}" aria-label="${esc(v.name)}" title="${esc(v.name)}"><canvas width="144" height="144" data-frame="${frame}"></canvas></button>` :
+      `<button class="hc-tile" data-key="${k}" data-i="${i}" aria-label="${esc(v.name)}" title="${esc(v.name)}"><canvas width="144" height="144" data-frame="${frame}"></canvas>${k==='hat'?`<span>${esc(v.name)}</span>`:''}</button>` :
+      kind === 'labels' ? `<button class="hc-label" data-key="${k}" data-i="${i}">${esc(v.name)}</button>` :
       `<button class="hc-swatch" data-key="${k}" data-i="${i}" aria-label="${label} ${i + 1}" style="--c:${v}"></button>`).join('');
     return `<h3>${label}<small>${LOOK[k].length} แบบ</small></h3><div class="hc-${kind}">${items}</div>`;
   };
@@ -43,14 +45,17 @@ export function openHeroCreator(root, opts) {
       <nav class="hc-tabs">${TABS.map(([id, name]) => `<button data-tab="${id}">${name}</button>`).join('')}</nav>
       <div class="hc-side">${panel('hair')}${panel('outfit')}</div>
       <section class="hc-stage">
-        <div class="hc-scene"><div class="hc-sex"><button data-sex="a">ชาย</button><button data-sex="b">หญิง</button></div>
+        <div class="hc-scene"><div class="hc-sex" role="group" aria-label="รูปลักษณ์ตัวละคร">
+          <button type="button" data-sex="a"><span aria-hidden="true" class="hc-sex-icon">♂</span>ชาย<span aria-hidden="true" class="hc-sex-check">✓</span></button>
+          <button type="button" data-sex="b"><span aria-hidden="true" class="hc-sex-icon">♀</span>หญิง<span aria-hidden="true" class="hc-sex-check">✓</span></button>
+        </div>
         <canvas id="hcStage" width="440" height="460" aria-label="ตัวอย่างตัวละคร"></canvas></div>
         <div class="hc-controls"><button id="hcLeft" aria-label="หันซ้าย">◀</button><button id="hcPose"></button><button id="hcRight" aria-label="หันขวา">▶</button></div>
         <div class="hc-name"><input id="hcName" maxlength="12" placeholder="ตั้งชื่อตัวละคร..." aria-label="ชื่อตัวละคร" value="${esc(opts.name)}"><button id="hcRollName" title="สุ่มชื่อ" aria-label="สุ่มชื่อ">🎲</button></div>
         <p id="hcError" role="alert"></p>
         <div class="hc-actions"><button id="hcRandom" class="secondary">🎲 สุ่มหน้าตา</button><button id="hcCancel" class="secondary">${esc(opts.cancelLabel || 'กลับ')}</button><button id="hcConfirm" class="primary">${esc(opts.confirmLabel || 'ยืนยัน')}</button></div>
       </section>
-      <div class="hc-side">${panel('face')}</div>
+      <div class="hc-side">${panel('face')}${panel('hat')}</div>
     </div></div>`;
   const $ = s => root.querySelector(s), all = s => root.querySelectorAll(s);
   const code = () => encodeLook(state.sel);
@@ -59,6 +64,8 @@ export function openHeroCreator(root, opts) {
     all('.hc-tile').forEach(b => {
       const c = b.querySelector('canvas').getContext('2d'), [cy, z] = FRAMES[b.querySelector('canvas').dataset.frame];
       const sel = {...state.sel, [b.dataset.key]: +b.dataset.i};
+      if (b.dataset.key === 'hair') sel.hat = 0;
+      sel.headSize = 2;
       c.setTransform(1, 0, 0, 1, 0, 0);c.clearRect(0, 0, 144, 144);
       c.translate(72, 72 - cy * z);c.scale(z, z);
       drawToonHero(c, 0, 0, {job: 'novice', appearance: state.app, look: encodeLook(sel), time: 0, direction: 'se'});
@@ -72,8 +79,24 @@ export function openHeroCreator(root, opts) {
     $('#hcPose').textContent = `ท่าทาง · ${POSES[state.pose].name}`;
     paintThumbs();
   };
-  all('[data-key]').forEach(b => b.onclick = () => {state.sel[b.dataset.key] = +b.dataset.i;sync();});
-  all('[data-sex]').forEach(b => b.onclick = () => {state.app = b.dataset.sex;sync();});
+  all('[data-key]').forEach(b => b.onclick = () => {
+    const key = b.dataset.key;
+    state.sel[key] = +b.dataset.i;
+    if (key === 'outfit') state.sel.outfitOverride = 1;
+    sync();
+  });
+  const looksByAppearance = {};
+  all('[data-sex]').forEach(b => b.onclick = () => {
+    const next = b.dataset.sex;
+    if (next === state.app) return;
+    looksByAppearance[state.app] = state.sel;
+    const look = looksByAppearance[next] || lookChoices(null, next);
+    if (!looksByAppearance[next] && look.hair === state.sel.hair)
+      look.hair = (look.hair + 1) % LOOK.hair.length;
+    state.app = next;
+    state.sel = look;
+    sync();
+  });
   all('[data-tab]').forEach(b => b.onclick = () => {state.tab = b.dataset.tab;sync();});
   $('#hcPose').onclick = () => {state.pose = (state.pose + 1) % POSES.length;sync();};
   $('#hcLeft').onclick = () => {state.dir = (state.dir + DIRECTIONS.length - 1) % DIRECTIONS.length;};
@@ -82,7 +105,7 @@ export function openHeroCreator(root, opts) {
   $('#hcRollName').onclick = () => {if (opts.randomName) $('#hcName').value = opts.randomName();};
   $('#hcCancel').onclick = () => opts.onCancel?.();
   $('#hcConfirm').onclick = () => {
-    const error = opts.onConfirm?.({appearance: state.app, look: code(), name: $('#hcName').value});
+    const error = opts.onConfirm?.({appearance: state.app, look: encodeLook({...state.sel, custom: 1}), name: $('#hcName').value});
     if (error) {$('#hcError').textContent = error;$('#hcName').focus();}
   };
 
@@ -95,7 +118,7 @@ export function openHeroCreator(root, opts) {
     if (pose === 'attack') o.attacking = true;
     if (pose === 'skill') {const q = (t % 1.4) / 1.4;o.pose = {kind: 'slash', skill: SKILLS[Math.floor(t / 1.4) % SKILLS.length], life: .5 * (1 - Math.min(1, q * 1.2)), max: .5};}
     sc.setTransform(1, 0, 0, 1, 0, 0);sc.clearRect(0, 0, stage.width, stage.height);
-    sc.translate(220, 410);sc.scale(2.5, 2.5);
+    sc.translate(220, 424);sc.scale(2.12, 2.12);
     drawToonHero(sc, 0, 0, o);
     requestAnimationFrame(frame);
   };
@@ -109,6 +132,7 @@ function injectCss() {
   const s = document.createElement('style');s.id = 'heroCreatorCss';
   s.textContent = `
 .hero-creator{width:min(1180px,100%);max-width:1180px;box-sizing:border-box;background:#f6f1e4;color:#3a313c;border:3px solid #5b5148;border-radius:22px;padding:18px;box-shadow:0 6px 0 #423d37;text-align:left}
+.hero-creator{max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain}
 .hero-creator .hc-head{text-align:center}.hero-creator h2{color:#3a313c;font-size:24px;margin:4px 0 12px;text-shadow:none}
 .hc-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,1.05fr) minmax(0,1fr);gap:14px;align-items:start}
 .hc-body>*{min-width:0}
@@ -129,13 +153,29 @@ function injectCss() {
 .hc-stage canvas{width:100%;max-width:360px;height:auto;display:block}
 .hc-sex,.hc-controls,.hc-actions,.hc-name{display:flex;gap:8px;justify-content:center;width:100%}
 .hc-sex button,.hc-controls button,.hc-tabs button{background:#fffdf7;color:#4a3f4c;border:2px solid #c6b99d;border-radius:10px;padding:7px 14px;font:inherit;font-size:13px;cursor:pointer}
-.hc-sex button[aria-pressed=true],.hc-tabs button[aria-pressed=true]{background:#f2c14e;border-color:#8a6a2a;color:#3b302d}
+.hc-tabs button[aria-pressed=true]{background:#f2c14e;border-color:#8a6a2a;color:#3b302d}
+.hc-scene .hc-sex{gap:12px}
+.hc-sex button{--choice:#bde4ff;--choice-border:#739cc7;--choice-active:#22517d;display:grid;grid-template-columns:1.15em auto 1.15em;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:min(40%,106px);padding:5px 9px;background:#182b46;color:var(--choice);border-color:var(--choice-border);font-weight:700;font-size:15px}
+.hc-sex button[data-sex=b]{--choice:#ffd9cf;--choice-border:#ca9186;--choice-active:#713b48;background:#352536}
+.hc-sex button[aria-pressed=true]{background:var(--choice-active);color:#fff;border-color:var(--choice);box-shadow:0 0 0 1px var(--choice),0 3px 8px #0d162c}
+.hc-sex button:focus-visible{outline:2px solid #fff2c4;outline-offset:4px}
+.hc-sex-icon{font-size:19px;line-height:1}
+.hc-sex-check{visibility:hidden;font-size:13px}
+.hc-sex button[aria-pressed=true] .hc-sex-check{visibility:visible}
 .hc-name input{flex:1;min-width:0;background:#fffdf7;color:#302d32;border:2px solid #c8bda5;border-radius:10px;padding:10px;font:inherit}
 .hc-name button{background:#fffdf7;border:2px solid #c8bda5;border-radius:10px;padding:0 12px;cursor:pointer}
 .hc-actions{flex-wrap:wrap}.hero-creator .hc-actions button{flex:1 1 0;min-width:0;margin:0;font-size:13px;padding:10px 8px;white-space:nowrap}.hero-creator .hc-actions .primary{flex-basis:100%;order:-1;font-size:15px}
 .hero-creator .primary{background:#e9b95e;color:#3b302d;border-color:#684d34}.hero-creator .secondary{background:#fffdf7;color:#75654e;border-color:#c6b99d}
 #hcError{color:#a5433e;min-height:1em;margin:0;font-size:12px}
 .hc-tabs{display:none}
+.hc-panel[data-panel=hat] .hc-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}
+.hc-tile[data-key=hat]{aspect-ratio:auto}
+.hc-tile[data-key=hat] canvas{height:auto;aspect-ratio:1}
+.hc-tile span{display:block;font-size:11px;padding:0 3px 5px;color:#4a3f4c}
+.hc-labels{display:flex;flex-wrap:wrap;gap:6px}
+.hc-label{min-height:36px;border:1px solid #c6b99d;border-radius:8px;background:#fff9eb;color:#4a3f4c;padding:5px 9px;cursor:pointer}
+.hc-label[aria-pressed=true]{background:#dfeeff;border-color:#3d7be0;color:#193d70}
+.hc-tabs button{min-width:0;padding-inline:4px}
 @media(max-width:860px){
  .hero-creator{padding:12px}.hero-creator .eyebrow{display:none}.hero-creator h2{font-size:19px;margin:0 0 8px}
  .hc-body{grid-template-columns:minmax(0,1fr);gap:10px}.hc-stage{order:-2;gap:6px}.hc-tabs{order:1}.hc-side{order:2}.hc-stage canvas{max-width:230px}

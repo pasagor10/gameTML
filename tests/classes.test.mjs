@@ -1,12 +1,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {Run,SKILLS,CLASSES,cleanHeroName,randomHeroName,LAST_STAGE,recommendedPower} from '../src/model.js';
+import {Run,SKILLS,CLASSES,cleanHeroName,randomHeroName,LAST_STAGE,recommendedPower,xpNeed} from '../src/model.js';
 import {rollDrop,ARMOR} from '../src/loot.js';
 import {TIERS,REQ_LEVEL,weaponName} from '../src/weapons.js';
 import {directionFor,animationFrame} from '../src/sprite-layout.js';
 const advance=(r,seconds)=>{for(let i=0;i<seconds*20&&r.state==='playing';i++)r.update(.05);};
 
-test('only swordmaster, sorcerer and gunner are playable; each has nine actives and two passives of its own',()=>{
-  assert.deepEqual(CLASSES.map(c=>c.id),['knight','mage','gunner']);
+test('seven awakening classes are playable; each has nine actives and two passives of its own',()=>{
+  assert.deepEqual(CLASSES.map(c=>c.id),['knight','mage','gunner','archer','assassin','cleric','drunkard']);
   for(const c of CLASSES){const own=SKILLS.filter(s=>s.job===c.id);assert.equal(own.filter(s=>s.kind==='active').length,9);assert.equal(own.filter(s=>s.kind==='passive').length,2);}
   for(const s of SKILLS){assert.ok(s.max>=3&&s.req>=1,s.id);}
 });
@@ -32,8 +32,9 @@ test('gear drops from monsters and is only worn once the hero level allows it',(
   r.level=REQ_LEVEL[2];r.equipBest();assert.equal(r.weaponTier,2);assert.ok(r.events.some(e=>e.type==='weapon_up'));
   // Another class's weapon never fits; armour fits anyone and adds HP and damage reduction.
   r.addItem({kind:'weapon',tier:5,job:'mage'});r.addItem({kind:'armor',tier:1,job:null});r.equipBest();assert.equal(r.weaponTier,2);assert.equal(r.armorTier,1);assert.equal(r.maxHp,100+ARMOR[1].hp);
-  // Elites always drop; novices never find weapons.
-  const drop=rollDrop('elite',0,'novice',()=>.5);assert.notEqual(drop.kind,'weapon');assert.equal(drop.tier,1);assert.equal(rollDrop('slime',0,'knight',()=>.5),null);
+  // Elites drop less often; novices never find weapons.
+  assert.equal(rollDrop('elite',0,'novice',()=>.5),null);
+  const rolls=[.3,.5,.5,.5];const drop=rollDrop('elite',0,'novice',()=>rolls.shift());assert.notEqual(drop.kind,'weapon');assert.equal(drop.tier,1);assert.equal(rollDrop('slime',0,'knight',()=>.5),null);
   r.weaponTier=2;
   assert.ok(r.power()>1.5);assert.equal(weaponName('gunner',5),'ปืนเทพสายรุ้ง');
   const damage=[];for(const tier of [0,5]){const g=new Run(()=>.5,{job:'knight'});g.enemies=[];g.spawn=1000;g.weaponTier=tier;g.addEnemy('boss',60,0);g.update(.05);damage.push(g.enemies[0].max-g.enemies[0].hp);}
@@ -60,7 +61,7 @@ test('class skills cap at Lv.5 while the shared passives go to Lv.20',()=>{
   const r=new Run(()=>.5,{job:'mage'});r.level=60;r.skillPoints=200;
   for(let i=0;i<5;i++)assert.ok(r.learn('meteor'));assert.equal(r.learn('meteor'),false);
   for(let i=0;i<20;i++)assert.ok(r.learn('might'));assert.equal(r.learn('might'),false);assert.ok(Math.abs(r.power()-3)<1e-9);
-  r.autoLearn();assert.ok(r.spentPoints()>40);assert.ok(r.slots.length<=4);
+  r.autoLearn();assert.ok(r.spentPoints()>40);assert.ok(r.slots.length<=5);
 });
 test('sixty stages across six worlds, then Hard mode opens and continues the curve',()=>{
   const r=new Run(()=>.5,{job:'gunner'});
@@ -99,9 +100,9 @@ test('hero names are cleaned and can be rolled at random',()=>{
 });
 
 test('away from the screen, level-ups bank skill points and the class pick waits for return',()=>{
-  const r=new Run(()=>.5,{job:'mage'});r.enemies=[];r.spawn=1000;r.holdPicks=true;r.xp=200;r.checkLevel();
+  const r=new Run(()=>.5,{job:'mage'});r.enemies=[];r.spawn=1000;r.holdPicks=true;r.xp=xpNeed(1)+xpNeed(2)+xpNeed(3);r.checkLevel();
   assert.equal(r.state,'playing');assert.ok(r.skillPoints>=3);assert.equal(r.skillPoints,r.level-1);
-  const n=new Run(()=>.5);n.enemies=[];n.spawn=1000;n.holdPicks=true;n.xp=800;n.checkLevel();assert.ok(n.awaitingClass);assert.equal(n.state,'playing');
+  const n=new Run(()=>.5);n.enemies=[];n.spawn=1000;n.holdPicks=true;n.xp=Array.from({length:9},(_,i)=>xpNeed(i+1)).reduce((a,b)=>a+b,0);n.checkLevel();assert.ok(n.awaitingClass);assert.equal(n.state,'playing');
   n.holdPicks=false;n.openPending();assert.equal(n.state,'awakening');assert.ok(n.awaken('gunner','a','ไค'));assert.equal(n.awaitingClass,false);
 });
 test('progress survives a save and restore, including stages, stars and skills',()=>{
@@ -131,7 +132,7 @@ test('EXP crystals vary by monster and roll, with rare gold crystals',()=>{
   r.gems=[];r.dropGems({type:'archer',x:0,y:0});assert.deepEqual(r.gems.map(g=>g.value),[4]);
   r.gems=[];r.dropGems({type:'slime',x:0,y:0});assert.deepEqual(r.gems.map(g=>g.value),[1]);
   r.gems=[];r.dropGems({type:'elite',x:0,y:0});assert.equal(r.gems.length,2);assert.ok(r.gems[1].gold);assert.equal(r.gems[1].value,100);
-  r.gems=[];r.dropGems({type:'boss',x:0,y:0});assert.ok(r.gems.some(g=>g.gold&&g.value===600));
+  r.gems=[];r.dropGems({type:'boss',x:0,y:0});assert.ok(r.gems.some(g=>g.gold&&g.value===300));
 });
 
 test('town shop sells gear, potions, buffs and stones for gold',async()=>{

@@ -12,7 +12,7 @@ test('raid opens for 3 minutes every 10 and can be joined once per window',()=>{
 test('falling in a raid ends it with rewards instead of a retreat; top ranks win gear',()=>{
   const r=new Run(rng);r.state='playing';assert.ok(r.joinRaid(0));r.raid.raiders=[1,2,3,4].map(i=>({name:'P'+i,lv:9,dmg:i}));const boss=r.enemies.find(e=>e.raid);r.hit(boss,1e9);assert.ok(r.raid.dmg>=1e9);
   r.p.inv=0;r.damage(1e12,'boss');assert.equal(r.state,'raidResult');assert.equal(r.lastRaid.fell,true);assert.equal(r.lastRaid.rank,1,'huge damage tops the board');
-  assert.ok(r.lastRaid.rewards.gear&&r.lastRaid.rewards.gear.tier>=3);assert.equal(r.retreats,0);
+  assert.ok(r.lastRaid.rewards.gear&&r.level>=[1,12,20,28,36,45,50,55,60,70,80,90,100,115,130,145][r.lastRaid.rewards.gear.tier],'gear the hero can wear');assert.ok(r.lastRaid.rewards.gear.crit>0);assert.equal(r.retreats,0);
   const hatched=r.hatchEggs(10,{free:true});assert.equal(hatched.length,10);assert.equal(r.supplies.egg,0);assert.equal(r.hatchEggs(1,{free:true}),null);});
 test('there are no AI raiders anymore',()=>{assert.equal(raid.makeRaiders,undefined);});
 test('older saves without an egg counter still receive raid eggs',()=>{

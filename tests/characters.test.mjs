@@ -24,3 +24,22 @@ test('all new heroes start as novices without changing an existing awakened prof
  for(const job of ['knight','mage','gunner',undefined]){store.create({job,appearance:'a',name:'New'});assert.equal(JSON.parse(store.getItem('tilmo-profile')).job,'novice');}
  store.select(first);assert.equal(JSON.parse(store.getItem('tilmo-profile')).job,'mage');
 });
+
+test('the new roster keeps only names and starts each character independently',()=>{
+ const s=memory(),old=createCharacterStore(s),first=old.active;
+ old.setItem('tilmo-profile',JSON.stringify({name:'Old name',job:'mage',look:{hair:2}}));
+ old.setItem('tilmo-save',JSON.stringify({run:{name:'Latest name',level:90,gold:9999}}));
+ old.setItem('tilmo-stash',JSON.stringify({pets:['dragon']}));
+ old.setItem('tilmo-runs',JSON.stringify([{kills:321}]));
+ const second=old.create({name:'Second hero',appearance:'b'});
+ const fresh=createCharacterStore(s,{index:'tilmo-characters-v2'});
+ assert.equal(fresh.list().length,2);
+ assert.notEqual(fresh.active,second);
+ assert.deepEqual(JSON.parse(fresh.getItem('tilmo-profile')),{name:'Second hero'});
+ fresh.select(fresh.list()[0].id);
+ assert.deepEqual(JSON.parse(fresh.getItem('tilmo-profile')),{name:'Latest name'});
+ for(const key of ['tilmo-save','tilmo-stash','tilmo-runs'])assert.equal(fresh.getItem(key),null);
+ fresh.setItem('tilmo-save','new progress');
+ old.select(first);old.setItem('tilmo-save','old tab progress');
+ assert.equal(createCharacterStore(s,{index:'tilmo-characters-v2'}).getItem('tilmo-save'),'new progress');
+});

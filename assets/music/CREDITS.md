@@ -1,5 +1,7 @@
 # Music and sound credits
 
+Since 2026-11-23 the game plays procedural music (docs/CALM_MUSIC.md); the recordings below are no longer loaded.
+
 Downloaded 2026-11-18. The source pages list these recordings as CC0.
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 Permits copying, modification and commercial use without attribution requirements.

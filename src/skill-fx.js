@@ -36,6 +36,9 @@ function runeCircle(c, r, color, time, spin = 1) {
 // Returns true when the shot style is drawn here; otherwise the caller uses its default arrow.
 export function drawShot(c, s, time) {
   const a = Math.atan2(s.vy, s.vx), color = tierColor(s.tier ?? 0, time), lv = level(s);
+  if(s.style==='arrow'){
+    c.save();c.translate(s.x,s.y);c.rotate(a);c.strokeStyle='#d4efb0';c.lineWidth=2;c.beginPath();c.moveTo(-22,0);c.lineTo(5,0);c.stroke();c.fillStyle='#8edb99';c.beginPath();c.moveTo(10,0);c.lineTo(1,-5);c.lineTo(1,5);c.closePath();c.fill();c.strokeStyle='#678d56';c.beginPath();c.moveTo(-17,0);c.lineTo(-23,-5);c.moveTo(-17,0);c.lineTo(-23,5);c.stroke();c.restore();return true;
+  }
   if (s.style === 'bullet' || s.style === 'pellet' || s.style === 'drone') {
     c.save();c.translate(s.x, s.y);c.rotate(a);
     const pellet = s.style === 'pellet', drone = s.style === 'drone';
@@ -118,6 +121,12 @@ function drawCanvasZone(c, z, time) {
     glow(c, 0, 0, z.r * 1.1, '#bfe9ff44');ring(c, 0, 0, z.r, '#e6f7ffcc', 3);
     for (let i = 0; i < 10 + lv * 2; i++) {const t = (time * (1.4 + (i % 3) * .3) + i * .37) % 1, a = i * 2.4, r = z.r * ((i * 37 % 100) / 100);
       const x = Math.cos(a) * r - 30 + t * 60, y = Math.sin(a) * r * .62 - 60 + t * 70;c.globalAlpha = .48 * Math.min(1, q * 3) * (1 - t);star(c, x, y, 3 + (i % 3), lv >= 5 ? prism(time, i * 25) : '#ffffff');}
+  } else if (z.kind === 'beer') { // spilled beer: amber puddle, foam ring and rising bubbles
+    c.translate(z.x, z.y);c.save();c.scale(1, .62);
+    glow(c, 0, 0, z.r * 1.05, '#ffb52e55');c.fillStyle = '#f0a42a88';c.beginPath();c.arc(0, 0, z.r * .92, 0, Math.PI * 2);c.fill();
+    ring(c, 0, 0, z.r * .92, '#fffdf2dd', 4);c.restore();
+    for (let i = 0; i < 8 + lv * 2; i++) {const t = (time * (1.1 + (i % 3) * .25) + i * .29) % 1, a = i * 2.4, r = z.r * .85 * ((i * 37 % 100) / 100);
+      c.globalAlpha = .6 * Math.min(1, q * 3) * (1 - t);c.fillStyle = i % 3 ? '#fff6d0' : '#ffd56a';c.beginPath();c.arc(Math.cos(a) * r, Math.sin(a) * r * .6 - t * 40, 2 + (i % 3), 0, Math.PI * 2);c.fill();}
   } else if (z.kind === 'mine') { // blinking disc
     c.translate(z.x, z.y);c.fillStyle = '#00000040';c.beginPath();c.ellipse(0, 4, 14, 5, 0, 0, Math.PI * 2);c.fill();
     c.fillStyle = '#4b5a3a';c.strokeStyle = '#1c2616';c.lineWidth = 1.6;c.beginPath();c.ellipse(0, 0, 12, 7, 0, 0, Math.PI * 2);c.fill();c.stroke();
@@ -145,20 +154,55 @@ export function drawDrone(c, d, time, tier) {
 // Returns true when handled; the caller falls back to the original effect renderer.
 export function drawSkillEffect(c,f,time){
   c.save();c.globalAlpha*=.65;
-  const handled=drawCanvasSkillEffect(c,{...f,r:f.r?Math.min(f.r,160):f.r,width:f.width?Math.min(f.width,26):f.width},time);
-  c.restore();return handled;
+  const visual={...f,r:f.r?Math.min(f.r,160):f.r,width:f.width?Math.min(f.width,26):f.width};
+  const handled=drawCanvasSkillEffect(c,visual,time);
+  c.restore();
+  if (handled && !f.hostile) skillAccent(c,visual,time);
+  return handled;
+}
+// Small secondary layers add a sense of impact without covering the arena or player.
+const IMPACT_COLOURS={nova:'#ead0ff',arcane:'#c4b5ff',lightning:'#dcd6ff',dashline:'#cef8ff'};
+const BLAST_COLOURS={holy:'#ffeab2',earth:'#eac390',fire:'#ffd29d'};
+function skillAccent(c,f,time) {
+  const q=Math.max(0,Math.min(1,1-f.life/f.max));
+  if(f.kind==='blade'||f.kind==='meteor'){
+    const colour=f.kind==='blade'?'#ffe5ab':'#ffcc9b', r=f.kind==='blade'?34+level(f)*3:Math.min(98,f.r*.8);
+    c.save();c.translate(f.x,f.y);c.globalAlpha*=.45*(1-q*.5);
+    for(let i=0;i<4;i++){
+      const a=time*.9+i*Math.PI/2;
+      star(c,Math.cos(a)*r,Math.sin(a)*r*.6,3.3,colour);
+    }
+    ring(c,0,0,r*(.82+q*.18),colour,1.5);
+    c.restore();
+    return;
+  }
+  const colour=f.skill==='frostchain'?'#a2f7ff':f.kind==='explosion'?(BLAST_COLOURS[f.style]||BLAST_COLOURS.fire):IMPACT_COLOURS[f.kind];
+  if(!colour)return;
+  const endpoint=f.kind==='lightning'||f.kind==='dashline';
+  const r=endpoint?44:Math.min(138,Math.max(22,f.r||44));
+  c.save();c.translate(endpoint?f.tx:f.x,endpoint?f.ty:f.y);c.globalAlpha*=.68*(1-q);
+  const spread=r*(.22+.83*q), count=4+Math.min(4,level(f));
+  ring(c,0,0,spread,colour,2.5*(1-q)+.8);
+  if(q<.46) ring(c,0,0,spread*.65,'#fff7e5',1.15);
+  for(let i=0;i<count;i++){
+    const a=i*Math.PI*2/count+f.x*.017;
+    const distance=spread*(.78+(i%3)*.11);
+    const x=Math.cos(a)*distance,y=Math.sin(a)*distance*.62-Math.sin(q*Math.PI)*(13+(i%3)*7);
+    star(c,x,y,(i%2?3.4:4.8)*(1-q*.55),i%3?colour:'#fff9e8');
+  }
+  c.restore();
 }
 function drawCanvasSkillEffect(c, f, time) {
   const q = 1 - f.life / f.max, lv = level(f);
   if (f.kind === 'lightning') {
     // Compact forked bolt and a small contact spark, with no screen-wide flash.
-    const dx=f.tx-f.x,dy=f.ty-f.y;c.strokeStyle='#c8baff';c.lineWidth=3;c.lineJoin='round';c.beginPath();c.moveTo(f.x,f.y);
+    const dx=f.tx-f.x,dy=f.ty-f.y;c.strokeStyle=f.skill==='frostchain'?'#86eafa':'#c8baff';c.lineWidth=3;c.lineJoin='round';c.beginPath();c.moveTo(f.x,f.y);
     for(let i=1;i<6;i++){const t=i/6,bend=Math.sin(i*9+f.x)*9;c.lineTo(f.x+dx*t+bend,f.y+dy*t-bend*.4);}c.lineTo(f.tx,f.ty);c.stroke();
     c.strokeStyle='#f4f4ff';c.lineWidth=1;c.beginPath();c.moveTo(f.x+dx*.55,f.y+dy*.55);c.lineTo(f.x+dx*.55+16,f.y+dy*.55-12);c.stroke();
     star(c,f.tx,f.ty,7*(1-q)+2,'#e9e2ff');return true;
   }
   if (f.kind === 'arcane') {
-    const color = tierColor(f.tier ?? 0, time, '#c46bff');
+    const color = f.skill==='frostchain'?'#8eefff':tierColor(f.tier ?? 0, time, '#c46bff');
     c.translate(f.x, f.y);glow(c, 0, 0, f.r, '#b06bff33');
     ring(c, 0, 0, f.r * (.4 + q * .6), color, 8 * (1 - q) + 2);ring(c, 0, 0, f.r * (.25 + q * .5), '#ffffff', 2);
     for (let i = 0; i < 6; i++) {const a = i * 1.047 + q * 3;glow(c, Math.cos(a) * f.r * q, Math.sin(a) * f.r * q * .62, 7, '#f0d9ffcc');}
