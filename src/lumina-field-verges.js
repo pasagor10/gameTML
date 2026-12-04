@@ -28,10 +28,10 @@ export function plantFieldVerges(map,props,{nearRoad,wet}){
       const p={x:gx+(i-1)*51*direction+(random()-.5)*41,y:gy+(i-1)*(meadow?27:17)+(random()-.5)*34};
       const major=kind==='scree-ledge'||kind==='slate-fan'||kind==='broken-fence';
       if(kind==='cactus'){
-        // Cacti grow in stands of 1-4 of mixed size, and about a third of the spots stay bare,
-        // so they never read as one sprite stamped on a grid.
-        if(random()<.34)continue;
-        const count=1+Math.floor(random()*4);
+        // Cacti grow in stands of 1-4 of mixed size, and half the spots stay bare, so they never
+        // read as one sprite stamped on a grid and the valley keeps about one cactus per spot.
+        if(random()<.5)continue;
+        const roll=random(),count=roll<.3?1:roll<.6?2:roll<.85?3:4;
         for(let j=0;j<count;j++){
           const angle=random()*TAU,reach=j?34+random()*40:0;
           const q={x:p.x+Math.cos(angle)*reach,y:p.y+Math.sin(angle)*reach*.6};
