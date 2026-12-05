@@ -18,12 +18,14 @@ export const MEADOW_FOREST_GATE = luminaPortal('meadow','forest').position;
 export const MEADOW_FOREST_RETURN = luminaPortal('meadow','forest').landing;
 export const FOREST_MEADOW_GATE = luminaPortal('forest','meadow').position;
 
+// Spitters and golems have no ordinary drop chance, so their spots drop gear of their own:
+// a leather helmet (Lv12) from the spitters, steel armour (Lv20) from the golems at the exit.
 const forestHabitats=[
   {id:'forest-bats',name:'ฝูงค้างคาวสนธยา',levels:'11–13',type:'emberbat',x:-490,y:515,count:4,spread:91,aggro:200},
   {id:'forest-thorns',name:'ดงหนามเงา',levels:'12–15',type:'bramble',x:-820,y:65,count:5,spread:105,aggro:218},
   {id:'forest-runners',name:'ฝูงเขี้ยวราตรี',levels:'14–16',type:'runner',x:120,y:290,count:5,spread:102,aggro:240},
-  {id:'forest-spitters',name:'ฝูงเห็ดสปอร์ม่วง',levels:'16–18',type:'spitter',x:580,y:-45,count:4,spread:108,aggro:265},
-  {id:'forest-guards',name:'โกเลมหินรูน',levels:'18–20',type:'brute',x:540,y:-555,count:4,spread:122,aggro:255},
+  {id:'forest-spitters',name:'ฝูงเห็ดสปอร์ม่วง',levels:'16–18',type:'spitter',x:580,y:-45,count:4,spread:108,aggro:265,drop:{kind:'helmet',tier:1,chance:.12}},
+  {id:'forest-guards',name:'โกเลมหินรูน',levels:'18–20',type:'brute',x:540,y:-555,count:4,spread:122,aggro:255,drop:{kind:'armor',tier:2,chance:.1}},
 ];
 
 function placedHabitats(id,existing){
