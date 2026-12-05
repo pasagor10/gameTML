@@ -1,3 +1,4 @@
+import {elementColor} from './elements.js';
 import {paintWeapon,PAINT_BOUNDS,paintRelic,RELIC_ANCHOR} from './weapon-paint.js';
 // Class weapons: data shared by the simulation and the canvas renderer.
 // Six rarity tiers follow the TILMO class-weapon sheet: Common → Rare → Epic → Unique → Legendary → Mythic.
@@ -98,12 +99,17 @@ export function loadWeaponArt() {
 }
 
 // Origin = the hand grip; the weapon points up (negative y). Sized for the in-game hero (~150px tall).
-export function drawWeapon(c, job, tier = 0, time = 0, {attacking = false, plus = 0} = {}) {
+export function drawWeapon(c, job, tier = 0, time = 0, {attacking = false, plus = 0, element} = {}) {
   tier = Math.max(0, Math.min(TIERS.length - 1, tier));const t = TIERS[tier], gun = job === 'gunner';
   const art = bitmap(job === 'novice' || !PAINT_BOUNDS[job] ? 'novice' : job, job === 'novice' ? 0 : tier);
   c.save();
   if (tier >= 1 && job !== 'novice') glowDot(c, gun ? 18 : 0, gun ? -6 : job === 'mage' ? -64 : -30, 16 + Math.min(tier, 8) * 4, `${tier === 5 ? '#ffffff' : t.glow}${tier >= 4 ? '88' : '50'}`);
   if (art && plus > 0) plusAura(c, art, job === 'novice' ? 'novice' : job, tier, plus, time);
+  const color=elementColor(element);
+  if(art&&color){
+    c.save();c.shadowColor=color;c.shadowBlur=attacking?14:8;
+    c.drawImage(art.canvas,art.x,art.y,art.w,art.h);c.restore();
+  }
   if (art) c.drawImage(art.canvas, art.x, art.y, art.w, art.h);
   if (art && plus >= 7) plusSparks(c, art, plus, time);
   if (tier >= 4 && RELIC_ANCHOR[job]) relicOrbit(c, job, tier, time, attacking);
@@ -170,7 +176,7 @@ function plusSparks(c, art, plus, time) {
 }
 
 // Small framed icon for HUD/collection cards.
-export function drawWeaponIcon(c, job, tier, time = 0, size = 72) {
+export function drawWeaponIcon(c, job, tier, time = 0, size = 72, element) {
   const t = TIERS[tier];
   c.save();c.clearRect(0, 0, size, size);
   const g = c.createLinearGradient(0, 0, size, size);g.addColorStop(0, '#0c1a3a');g.addColorStop(1, `${t.dark}`);
@@ -180,6 +186,6 @@ export function drawWeaponIcon(c, job, tier, time = 0, size = 72) {
   const [bx, by, bw, bh] = PAINT_BOUNDS[job] || PAINT_BOUNDS.novice, gun = job === 'gunner';
   const span = gun ? Math.max(bw, bh) : (bw + bh) * Math.SQRT1_2, s = size * .84 / span;
   c.translate(size / 2, size / 2);c.scale(s, s);if (!gun) c.rotate(Math.PI / 4);c.translate(-(bx + bw / 2), -(by + bh / 2));
-  drawWeapon(c, job, tier, time);
+  drawWeapon(c, job, tier, time, {element});
   c.restore();
 }

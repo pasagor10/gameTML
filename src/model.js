@@ -1,4 +1,4 @@
-import {elementMultiplier,monsterElement,normalizeElement,stageElement} from './elements.js';
+import {elementMultiplier,monsterElement,normalizeElement,rollWeaponElement,stageElement} from './elements.js';
 import {SKILL_TARGETING} from './skill-targeting.js';
 import {FIELD_CONTENT} from './field-content.js';
 import {FIELD_POINTS} from './field-points.js';
@@ -904,8 +904,9 @@ applyGear(){
   const hp=(100+25*(this.skills.ascension||0)+15*(this.skills.vigor||0)+(a?itemStats(a).hp:0)+(h?itemStats(h).hp:0))*(1+.06*(this.skills.titanbody||0))*(1+.06*(this.skills.resolve||0))*(1+.06*(this.skills.ironliver||0))*(this.job==='drunkard'?1.2:1),gain=hp-this.maxHp;
   this.maxHp=hp;this.p.hp=Math.max(1,Math.min(hp,this.p.hp+Math.max(0,gain)));
 }
-addItem({kind,tier,job,crit=0,raid=false}){
+addItem({kind,tier,job,crit=0,raid=false,element}){
   const item={id:this.nextItemId++,kind,tier,job:job||null,plus:0};const bonus=itemCrit({crit});if(bonus)item.crit=bonus;if(raid===true)item.raid=true;
+  const affinity=normalizeElement(element);if(kind==='weapon'&&affinity!=='neutral')item.element=affinity;
   if(this.bag.length>=BAG_MAX){ // full bag: sell the weakest unworn piece (possibly the new one)
     const worn=new Set(Object.values(this.equipped));let worst=item;for(const i of this.bag)if(!worn.has(i.id)&&i.tier*100+i.plus<worst.tier*100+worst.plus)worst=i;
     this.gold+=sellPrice(worst);this.emit('auto_sold',{name:itemName(worst)});if(worst===item)return null;this.bag=this.bag.filter(i=>i!==worst);
@@ -928,7 +929,7 @@ sellItems(ids){
 }
 // Pieces that can never help this hero: other classes' weapons and anything no better than what is worn.
 junkIds(){const worn=new Set(Object.values(this.equipped)),score=i=>i.tier*100+i.plus;
-  return this.bag.filter(i=>!worn.has(i.id)&&((i.kind==='weapon'&&this.job!=='novice'&&i.job!==this.job)||(this.gearItem(i.kind)&&score(i)<=score(this.gearItem(i.kind))&&itemCrit(i)<=itemCrit(this.gearItem(i.kind))))).map(i=>i.id);}
+  return this.bag.filter(i=>!worn.has(i.id)&&((i.kind==='weapon'&&this.job!=='novice'&&i.job!==this.job)||(this.gearItem(i.kind)&&score(i)<=score(this.gearItem(i.kind))&&itemCrit(i)<=itemCrit(this.gearItem(i.kind))&&(i.kind!=='weapon'||normalizeElement(i.element)===this.attackElement())))).map(i=>i.id);}
 // Enhancing costs gold and can fail from +3 up; a luck stone adds 25% and a guard stone keeps a
 // +6-or-higher piece from dropping a level on failure. Returns 'success', 'fail', 'drop' or false.
 enhanceChance(slot,luck=false){const item=this.gearItem(slot);if(!item||item.plus>=MAX_PLUS)return 0;return Math.min(1,ENHANCE_RATE[item.plus]+(luck&&this.supplies.luck>0?.25:0));}
@@ -1100,11 +1101,12 @@ hit(e,damage,continuous=false,element=this.attackElement()){
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
     if(this.mode==='rift')return;
     if(this.mode==='meadow')fieldCombatKill(this,e);
+    const region=this.mode==='meadow'?outdoorRegion(this.outdoorRegion):null;
     if(e.outdoorBoss){
       this.fieldClaims[e.outdoorBoss]=true;
       this.questEvent({type:'boss',region:this.outdoorRegion});
       if(!e.bossReplay){
-       const reward=rollOutdoorBossGear(e.bossLevel,this.job,this.rng);
+       const reward=rollOutdoorBossGear(e.bossLevel,this.job,this.rng,region?.element);
        const stored=this.addItem(reward);
        this.emit('outdoor_boss_won',{region:this.outdoorRegion,name:e.bossName,reward:itemName(reward),stored:!!stored});
       }else this.emit('outdoor_boss_replay_won',{name:e.bossName});
@@ -1123,9 +1125,12 @@ hit(e,damage,continuous=false,element=this.attackElement()){
     this.dropGems(e);
     const gold=Math.round((GOLD_DROP[e.type]||1)*(e.mini?.5:1)*(e.meadowSlot?1:mobReward(e.tough))*stageScale(STAGE_GOLD,LATE_GOLD,this.eff()));this.coins.push({x:e.x+8,y:e.y+4,value:gold});
     const localDrop=e.habitatDrop;
-    const drop=e.outdoorBoss?null:localDrop&&this.rng()<localDrop.chance
-      ?{kind:localDrop.kind,tier:localDrop.tier,job:null}
-      :rollDrop(e.type,this.lootBase(),this.job,this.rng,e.meadowSlot?outdoorRegion(this.outdoorRegion).dropScale??1:1);if(drop){this.loot.push({...drop,x:e.x,y:e.y,id:this.nextId++});this.emit('loot_drop',{kind:drop.kind,tier:drop.tier});}
+    const fixedDrop=localDrop&&(localDrop.kind!=='weapon'||this.job!=='novice')&&this.rng()<localDrop.chance;
+    const drop=e.outdoorBoss?null:fixedDrop
+      ?{kind:localDrop.kind,tier:localDrop.tier,job:localDrop.kind==='weapon'?this.job:null}
+      :rollDrop(e.type,this.lootBase(),this.job,this.rng,e.meadowSlot?region?.dropScale??1:1,region?.element??stageElement(stageInfo(this.stage).world));
+    if(fixedDrop&&drop?.kind==='weapon')drop.element=normalizeElement(localDrop.element??rollWeaponElement(this.rng,region?.element));
+    if(drop){this.loot.push({...drop,x:e.x,y:e.y,id:this.nextId++});this.emit('loot_drop',{kind:drop.kind,tier:drop.tier});}
     if(this.skills.bloodlust||this.skills.soulsteal)this.p.hp=Math.min(this.maxHp,this.p.hp+this.maxHp*.004*((this.skills.bloodlust||0)+(this.skills.soulsteal||0)));
     if(e.mod==='burst'){this.effects.push({kind:'explosion',x:e.x,y:e.y,r:60,lv:1,style:'fire',hostile:true,life:.4,max:.4});if(Math.hypot(this.p.x-e.x,this.p.y-e.y)<60+16)this.damage(10,'burst');}
     if(e.valleyTrial&&!this.enemies.some(peer=>peer.valleyTrial===e.valleyTrial&&peer.hp>0)){
@@ -1215,8 +1220,8 @@ nearest(range,from=this.p){let best=null,bestD=range;for(const e of this.enemies
 within(r,from=this.p){return this.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-from.x,e.y-from.y)<r+e.r*.5);}
 closestList(r,count){return this.within(r).sort((a,b)=>Math.hypot(a.x-this.p.x,a.y-this.p.y)-Math.hypot(b.x-this.p.x,b.y-this.p.y)).slice(0,count);}
 later(t,fn){this.delayed.push({t,fn});}
-blast(x,y,r,damage,lv=1,style='fire',skill=null){this.cue(style==='holy'?'smite':'slam',{volume:.7});this.effects.push({kind:'explosion',x,y,r,lv,style,skill,life:.4+.04*lv,max:.4+.04*lv});for(const e of this.within(r,{x,y}))this.hit(e,damage);}
-fire(x,y,angle,speed,props){this.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,friendly:true,hit:new Set(),...props});}
+blast(x,y,r,damage,lv=1,style='fire',skill=null,element=this.attackElement()){this.cue(style==='holy'?'smite':'slam',{volume:.7});this.effects.push({kind:'explosion',x,y,r,lv,style,skill,life:.4+.04*lv,max:.4+.04*lv});for(const e of this.within(r,{x,y}))this.hit(e,damage,false,element);}
+fire(x,y,angle,speed,props){this.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,friendly:true,hit:new Set(),element:this.attackElement(),...props});}
 
 fireAt(target,y,speed,props,spread=0){
   const x=this.p.x,angle=Math.atan2(target.y-y,target.x-x);
@@ -1231,6 +1236,33 @@ advanceShot(shot,dt){
     shot.vx=dx/d*speed;shot.vy=dy/d*speed;
   }
   shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
+}
+impactShot(shot,target){
+  const {damage,element,tier,splash}=shot;
+  if(!shot.impactArea)this.hit(target,damage,false,element);
+  if(shot.slows)target.slow=1.6;
+  if(shot.style==='ice')target.frostUntil=this.t+1.6;
+  if(shot.blast){
+    const origin=shot.impactArea?target:shot;
+    this.blast(origin.x,origin.y,shot.blast,damage*(shot.impactArea?1:.5),1,shot.style==='orb'?'holy':'fire',null,element);
+  }
+  if(!splash)return;
+  const center={x:target.x,y:target.y};
+  this.effects.push({kind:'arcane',...center,r:splash,tier,element,life:.35,max:.35});
+  for(const enemy of this.within(splash,center))if(enemy!==target)this.hit(enemy,damage,false,element);
+  if(tier>=2)this.later(.35,()=>{
+    const r=splash*.8;
+    this.effects.push({kind:'arcane',...center,r,tier,element,life:.3,max:.3});
+    for(const enemy of this.within(r,center))this.hit(enemy,damage*.5,false,element);
+  });
+  if(tier>=3){
+    const nearby=this.within(splash,center).sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y));
+    let from=center;
+    for(const enemy of nearby.slice(0,3)){
+      this.effects.push({kind:'lightning',x:from.x,y:from.y,tx:enemy.x,ty:enemy.y,element,life:.25,max:.25});
+      this.hit(enemy,damage*.6,false,element);from=enemy;
+    }
+  }
 }
 dodgeLeft(){return Math.max(0,this.dodgeReadyAt-this.t);}
 canDodge(){return this.state==='playing'&&!this.inTown&&this.p.hp>0&&this.dodgeLeft()<=0;}
@@ -1270,29 +1302,30 @@ basicAttack(dt,speed,area,enabled=true){
   if(this.attack>0||!this.inRange(target,ATTACK_RANGE[this.job]))return;
   if(extraBasic(this,speed,area,target))return;
   const p=this.p,tier=this.weaponTier,job=this.job,power=this.power();
-  const a=Math.atan2(target.y-p.y,target.x-p.x);this.aim=a;
+  const a=Math.atan2(target.y-p.y,target.x-p.x),element=this.attackElement();this.aim=a;
   if(job==='gunner'){
     this.attack=(tier>=5?.21:.3)/speed;this.swing=.12;this.cue('shot',{heavy:tier>=4,volume:.6});
     const count=tier>=3?3:tier>=2?2:1;
     for(let i=0;i<count;i++)this.fireAt(target,p.y-30,620,{physical:true,style:'bullet',tier,damage:(9+this.level*.8)*power,blast:tier>=4?55:0},(i-(count-1)/2)*.12);
-    this.effects.push({kind:'muzzle',x:p.x+Math.cos(a)*30,y:p.y-30+Math.sin(a)*30,a,tier,life:.08,max:.08});return;
+    this.effects.push({kind:'muzzle',element,x:p.x+Math.cos(a)*30,y:p.y-30+Math.sin(a)*30,a,tier,life:.08,max:.08});return;
   }
   if(job==='mage'){
     this.attack=(tier>=5?.56:.75)/speed;this.swing=.2;this.cue('spell',{volume:.6});
-    this.fireAt(target,p.y-36,570,{style:'orb',tier,damage:(16+this.level*1.4)*power});
+    const splash=150*area*(tier>=1?1.1:1)*(tier>=4?1.15:1);
+    this.fireAt(target,p.y-36,570,{style:'orb',tier,damage:(16+this.level*1.4)*power,splash});
     return;
   }
   const knight=job==='knight',r=(knight?120:110)*area*(knight&&tier>=1?1.1:1);
   this.attack=(knight?(tier>=5?.45:.6):.65)/speed;this.swing=.2;this.cue(knight&&tier>=2?'slash':'swing');
   const damage=(18+this.level*1.5)*(knight?1.3:1)*power;
-  this.effects.push({kind:'slash',x:p.x,y:p.y,r,tier:knight?tier:-1,life:.3,max:.3});
+  this.effects.push({kind:'slash',element,x:p.x,y:p.y,r,tier:knight?tier:-1,life:.3,max:.3});
   this.hit(target,damage);
   if(!knight)return;
   const origin={x:target.x,y:target.y};
   for(const enemy of this.within(r,origin))if(enemy!==target)this.hit(enemy,damage);
   if(tier>=4)this.later(.15,()=>{
-    this.effects.push({kind:'slash',...origin,r,tier,life:.25,max:.25});
-    for(const enemy of this.within(r,origin))this.hit(enemy,damage*.6);
+    this.effects.push({kind:'slash',element,...origin,r,tier,life:.25,max:.25});
+    for(const enemy of this.within(r,origin))this.hit(enemy,damage*.6,false,element);
   });
   if(tier>=2){
     const n=tier>=3?3:1,angle=Math.atan2(target.y-(p.y-20),target.x-p.x);
@@ -1652,7 +1685,7 @@ update(dt,input={x:0,y:0},autoCombat=true){
   }
   e.x=w.x;e.y=w.y;this.cue('slam');this.effects.push({kind:'gust',x:e.x,y:e.y,r:65,life:.4,max:.4});}else{const R=w.r||95;this.cue('slam');this.effects.push({kind:'slam',x:w.x,y:w.y,r:R,life:.4,max:.4});if(Math.hypot(p.x-w.x,p.y-w.y)<R)this.damage(w.dmg||(e.rage?32:25),e.type);}e.warn=null;}}
   }
-  for(const s of this.shots){this.advanceShot(s,dt);if(s.friendly){for(const e of this.enemies){if(s.life<=0)break;if(e.hp>0&&(s.targetId===undefined||s.targetId===e.id)&&!s.hit.has(e.id)&&Math.hypot(s.x-e.x,s.y-e.y)<e.r+(s.radius||10)){s.hit.add(e.id);this.hit(e,s.damage);if(s.slows)e.slow=1.6;if(s.style==='ice')e.frostUntil=this.t+1.6;if(s.blast)this.blast(s.x,s.y,s.blast,s.damage*.5);if(s.targetId!==undefined||(s.pierce!==undefined&&s.pierce--<=0))s.life=0;}}}else if(Math.hypot(s.x-p.x,s.y-p.y)<22){this.damage(12,s.boss?'boss_projectile':'arrow');s.life=0;}}
+  for(const s of this.shots){this.advanceShot(s,dt);if(s.friendly){for(const e of this.enemies){if(s.life<=0)break;if(e.hp>0&&(s.targetId===undefined||s.targetId===e.id)&&!s.hit.has(e.id)&&Math.hypot(s.x-e.x,s.y-e.y)<e.r+(s.radius||10)){s.hit.add(e.id);this.impactShot(s,e);if(s.targetId!==undefined||(s.pierce!==undefined&&s.pierce--<=0))s.life=0;}}}else if(Math.hypot(s.x-p.x,s.y-p.y)<22){this.damage(12,s.boss?'boss_projectile':'arrow');s.life=0;}}
   this.petStep(dt,autoCombat);this.magnetClock=Math.max(0,this.magnetClock-dt);this.shopClock=Math.max(0,this.shopClock-dt);this.buffs.xp=Math.max(0,this.buffs.xp-dt);this.buffs.gold=Math.max(0,this.buffs.gold-dt);
   this.potionClock=Math.max(0,this.potionClock-dt);if(autoCombat&&this.p.hp>0&&this.p.hp<this.maxHp*this.potionAt)this.usePotion();
   for(const g of this.gems){const d=Math.hypot(p.x-g.x,p.y-g.y);if(g.pull&&d>=120){const step=Math.min(d,900*dt);g.x+=(p.x-g.x)/(d||1)*step;g.y+=(p.y-g.y)/(d||1)*step;}else if(d<120){const step=Math.min(d,Math.max(90,280-d)*dt);g.x+=(p.x-g.x)/(d||1)*step;g.y+=(p.y-g.y)/(d||1)*step;}if(d<20){const xp=g.value*(this.buffs.xp>0?2:1)*(1+.005*this.mapBadgeCount());this.xp+=xp;this.xpEarned+=xp;g.collected=true;this.cue('coin',{volume:g.gold?.8:.35});if(g.gold)this.effects.push({kind:'xpText',x:g.x,y:g.y-20,life:.9,max:.9,value:xp});}}

@@ -1,11 +1,12 @@
+import {elementColor} from './elements.js';
 import {drawSpriteHero} from './sprites.js';
 import {drawToonHero} from './toon.js';
 // 'toon' (default) draws everything in code; 'painted' uses the generated sprite sheets.
 export let artStyle='toon';
 export function setArtStyle(style){artStyle=style==='painted'?'painted':'toon';}
 // Code-native cartoon art: independent of collision sizes and combat timing.
-export function drawHero(c,x,y,{time=0,moving=false,job='novice',appearance='a',inv=0,facing=1,attacking=false,direction='se',distance,tier=0,plus=0,pose=null,armor=-1,helmet=-1,swing=null,look='',hideWeapon=false,blinkSeed}={}){
-if(artStyle==='toon'||hideWeapon||armor>=0||helmet>=0||['archer','assassin','cleric','drunkard'].includes(job)){drawToonHero(c,x,y,{time,moving,job,appearance,inv,attacking,swing,direction,distance,tier,plus,pose,armor,helmet,look,hideWeapon,blinkSeed});return;}
+export function drawHero(c,x,y,{time=0,moving=false,job='novice',appearance='a',inv=0,facing=1,attacking=false,direction='se',distance,tier=0,plus=0,pose=null,armor=-1,helmet=-1,swing=null,look='',hideWeapon=false,blinkSeed,element}={}){
+if(artStyle==='toon'||elementColor(element)||hideWeapon||armor>=0||helmet>=0||['archer','assassin','cleric','drunkard'].includes(job)){drawToonHero(c,x,y,{time,moving,job,appearance,inv,attacking,swing,direction,distance,tier,plus,pose,armor,helmet,look,hideWeapon,blinkSeed,element});return;}
 if(drawSpriteHero(c,x,y,{time,moving,job,appearance,inv,facing,attacking,direction,distance,tier}))return;
 c.save();c.translate(x,y);const bob=moving?Math.sin(time*13)*2:Math.sin(time*3)*1.2;
 const metal=job==='mage'?'#c5b6ff':job==='gunner'?'#a6e3c6':'#d8eafa',trim='#ffe09a',dark='#23364f',cape=job==='mage'?'#7555b8':job==='gunner'?'#248b83':'#ce4e62';
@@ -42,7 +43,7 @@ if(!sprite){sprite=document.createElement('canvas');sprite.width=sprite.height=9
 c.drawImage(sprite,x-r,y-r,r*2,r*2);
 }
 export function drawFire(c,x,y,a,time,evolved){c.save();c.translate(x,y);c.rotate(a+Math.PI/2);glow(c,0,0,30,evolved?'#ffce5a70':'#ff9a4455');for(let i=5;i>=0;i--){c.fillStyle=i%2?'#ff8b42':'#ffd271';c.globalAlpha=1-i*.13;c.beginPath();c.ellipse(Math.sin(time*15+i)*3,i*6,Math.max(2,11-i*1.4),15-i,0,0,Math.PI*2);c.fill();}c.globalAlpha=1;c.fillStyle='#fff8c7';c.beginPath();c.ellipse(0,-3,5,9,0,0,Math.PI*2);c.fill();c.restore();}
-export function drawEffect(c,f,time){const q=1-f.life/f.max;c.save();c.globalAlpha=Math.min(1,f.life/f.max*2);if(f.kind==='slash'){c.translate(f.x,f.y);c.scale(1,.72);for(let i=0;i<5;i++){c.strokeStyle=['#45bffb33','#57cfff66','#73ddff','#d4fbff','#ffffff'][i];c.lineWidth=22-i*4;c.beginPath();c.arc(0,0,f.r-i*2,.1+q*4,4.8+q*4);c.stroke();}for(let i=0;i<7;i++){const a=q*4+i*.7,r=f.r*(.8+i%2*.2);glow(c,Math.cos(a)*r,Math.sin(a)*r,7,'#efffffaa');}}
+export function drawEffect(c,f,time){const q=1-f.life/f.max;c.save();c.globalAlpha=Math.min(1,f.life/f.max*2);if(f.kind==='slash'){c.translate(f.x,f.y);c.scale(1,.72);for(let i=0;i<5;i++){const color=elementColor(f.element);c.strokeStyle=color&&i<4?color+['33','66','bb','ff'][i]:['#45bffb33','#57cfff66','#73ddff','#d4fbff','#ffffff'][i];c.lineWidth=22-i*4;c.beginPath();c.arc(0,0,f.r-i*2,.1+q*4,4.8+q*4);c.stroke();}for(let i=0;i<7;i++){const a=q*4+i*.7,r=f.r*(.8+i%2*.2);glow(c,Math.cos(a)*r,Math.sin(a)*r,7,'#efffffaa');}}
 else if(f.kind==='flash'){c.translate(f.x,f.y);const R=f.r*(.6+q*.6);glow(c,0,0,R*1.4,'#fffbe0cc');c.strokeStyle='#ffffff';c.lineWidth=3;for(let i=0;i<8;i++){const a=i*Math.PI/4+.2;c.beginPath();c.moveTo(Math.cos(a)*R*.35,Math.sin(a)*R*.35);c.lineTo(Math.cos(a)*R,Math.sin(a)*R);c.stroke();}}
 else if(f.kind==='squeeze'){const k=1-q*.45,r=f.r*k;c.translate(f.x,f.y);c.scale(1,.7);for(const [w,col] of [[9,'#5a2a0a66'],[5,'#ffb52e'],[2,'#fff3c4']]){c.strokeStyle=col;c.lineWidth=w;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();}for(let i=0;i<6;i++){const a=i*Math.PI/3+q;c.fillStyle=i%2?'#fffdf2':'#ffd56a';c.beginPath();c.arc(Math.cos(a)*(r+6+q*10),Math.sin(a)*(r+6+q*10),2.6-q*1.5,0,Math.PI*2);c.fill();}}
 else if(f.kind==='lightning'){glow(c,f.tx,f.ty,50,'#b1b6ff88');for(let layer=0;layer<3;layer++){c.strokeStyle=['#887fff66','#9edaff','#ffffff'][layer];c.lineWidth=[13,5,1.8][layer];c.beginPath();for(let i=0;i<=8;i++){const t=i/8,j=i===0||i===8?0:Math.sin(i*13+Math.floor(time*25))*17;const x=f.x+(f.tx-f.x)*t+j,y=f.y+(f.ty-f.y)*t;i?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();}}

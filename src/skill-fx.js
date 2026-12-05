@@ -1,3 +1,4 @@
+import {elementColor} from './elements.js';
 // Canvas visuals for class attacks, class skills, drones and tiered projectiles.
 // Every class-skill visual reads `lv` (1–5): bigger, more layers and particles each level,
 // Lightweight Canvas effects: clear silhouettes, restrained glow and bounded screen coverage.
@@ -35,16 +36,16 @@ function runeCircle(c, r, color, time, spin = 1) {
 
 // Returns true when the shot style is drawn here; otherwise the caller uses its default arrow.
 export function drawShot(c, s, time) {
-  const a = Math.atan2(s.vy, s.vx), color = tierColor(s.tier ?? 0, time), lv = level(s);
+  const element=elementColor(s.element),a = Math.atan2(s.vy, s.vx), color = element??tierColor(s.tier ?? 0, time), lv = level(s);
   if(s.style==='arrow'){
-    c.save();c.translate(s.x,s.y);c.rotate(a);c.strokeStyle='#d4efb0';c.lineWidth=2;c.beginPath();c.moveTo(-22,0);c.lineTo(5,0);c.stroke();c.fillStyle='#8edb99';c.beginPath();c.moveTo(10,0);c.lineTo(1,-5);c.lineTo(1,5);c.closePath();c.fill();c.strokeStyle='#678d56';c.beginPath();c.moveTo(-17,0);c.lineTo(-23,-5);c.moveTo(-17,0);c.lineTo(-23,5);c.stroke();c.restore();return true;
+    c.save();c.translate(s.x,s.y);c.rotate(a);c.strokeStyle=element??'#d4efb0';c.lineWidth=2;c.beginPath();c.moveTo(-22,0);c.lineTo(5,0);c.stroke();c.fillStyle=element??'#8edb99';c.beginPath();c.moveTo(10,0);c.lineTo(1,-5);c.lineTo(1,5);c.closePath();c.fill();c.strokeStyle=element??'#678d56';c.beginPath();c.moveTo(-17,0);c.lineTo(-23,-5);c.moveTo(-17,0);c.lineTo(-23,5);c.stroke();c.restore();return true;
   }
   if (s.style === 'bullet' || s.style === 'pellet' || s.style === 'drone') {
     c.save();c.translate(s.x, s.y);c.rotate(a);
     const pellet = s.style === 'pellet', drone = s.style === 'drone';
     const len = pellet ? 9 + lv * 2 : drone ? 14 + lv * 5 : 18 + (s.tier || 0) * 2;
     const core = drone ? accent(lv, '#7ef3ff', time) : pellet ? accent(lv, '#ffe08a', time) : color;
-    glow(c, 0, 0, (pellet ? 7 : 11) + (pellet || drone ? lv * 2 : 0), `${TIERS[s.tier || 0].glow}aa`);
+    glow(c, 0, 0, (pellet ? 7 : 11) + (pellet || drone ? lv * 2 : 0), `${element??TIERS[s.tier || 0].glow}aa`);
     c.strokeStyle = core;c.lineWidth = (pellet ? 2.5 : 4) + (drone ? lv * .6 : 0);c.lineCap = 'round';
     c.beginPath();c.moveTo(-len, 0);c.lineTo(2, 0);c.stroke();
     c.strokeStyle = '#fffbe6';c.lineWidth = 1.6;c.beginPath();c.moveTo(-len * .5, 0);c.lineTo(3, 0);c.stroke();
@@ -209,8 +210,9 @@ function drawCanvasSkillEffect(c, f, time) {
     return true;
   }
   if (f.kind === 'muzzle') {
-    c.translate(f.x, f.y);c.rotate(f.a);const s = 1 + (lv - 1) * .25;c.scale(s, s);glow(c, 6, 0, 18, lv >= 3 ? '#ffd36add' : '#fff1a0dd');
-    c.fillStyle = '#fffbe0';c.beginPath();c.moveTo(0, -5);c.lineTo(22, 0);c.lineTo(0, 5);c.closePath();c.fill();
+    const element=elementColor(f.element);
+    c.translate(f.x, f.y);c.rotate(f.a);const s = 1 + (lv - 1) * .25;c.scale(s, s);glow(c,6,0,18,element?element+'dd':lv>=3?'#ffd36add':'#fff1a0dd');
+    c.fillStyle = element??'#fffbe0';c.beginPath();c.moveTo(0, -5);c.lineTo(22, 0);c.lineTo(0, 5);c.closePath();c.fill();
     if (lv >= 4) {c.fillStyle = accent(lv, '#ffd36a', time);c.beginPath();c.moveTo(4, -9);c.lineTo(16, -3);c.lineTo(4, 0);c.closePath();c.fill();c.beginPath();c.moveTo(4, 9);c.lineTo(16, 3);c.lineTo(4, 0);c.closePath();c.fill();}
     return true;
   }

@@ -417,7 +417,7 @@ export function drawCutoutHero(c, o) {
     c.save();c.translate(b.x, b.y);c.rotate((P.aim !== undefined ? P.aim : b.r + 70 + (GRIP[job] || 0)) * D);c.scale(1 / size, 1 / size);
     // The bow is painted bending left; mirror it so its limbs bend toward the target, string at the chest.
     if (job === 'archer') c.scale(-1, 1);
-    drawWeapon(c, job, tier, time, {attacking, plus});c.restore();
+    drawWeapon(c, job, tier, time, {attacking, plus,element:o.element});c.restore();
   };
   if (P.fx) for (const e of P.fx) effect(c, e, world, colours.scarf, true);
   // Equipped helmets replace decorative hoods; bands and crowns still show hair.

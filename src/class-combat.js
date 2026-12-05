@@ -10,10 +10,10 @@ export function extraBasic(r,speed,area,e){
   r.cue('swing',{volume:.4});
  }else if(job==='assassin'){
   r.hit(e,(11+.85*r.level)*power);
-  r.effects.push({kind:'slash',x:p.x,y:p.y,r:90,tier:t,life:.18,max:.18});r.cue('slash',{volume:.4});
+  r.effects.push({kind:'slash',element:r.attackElement(),x:p.x,y:p.y,r:90,tier:t,life:.18,max:.18});r.cue('slash',{volume:.4});
  }else if(job==='drunkard')squeeze(r,e,t,power);
  else{
-  r.fireAt(e,p.y-32,575,{style:'orb',tier:t,damage:(24+1.8*r.level)*power,blast:65*area});
+  r.fireAt(e,p.y-32,575,{style:'orb',tier:t,damage:(24+1.8*r.level)*power,blast:65*area,impactArea:true});
   r.cue('holy',{volume:.35});
  }
  return true;

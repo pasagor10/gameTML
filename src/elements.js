@@ -25,3 +25,13 @@ export function elementMultiplier(attack,defence){
   if(STRONG[d]===a)return .7;
   return a===d?.75:1;
 }
+
+const ELEMENTAL=Object.keys(ELEMENTS).filter(id=>id!=='neutral');
+const COUNTER=Object.fromEntries(Object.entries(STRONG).map(([attack,defence])=>[defence,attack]));
+export function rollWeaponElement(rng,fieldElement){
+  if(rng()>=.4)return 'neutral';
+  const counter=COUNTER[normalizeElement(fieldElement)];
+  if(counter&&rng()<.5)return counter;
+  return ELEMENTAL[Math.floor(rng()*ELEMENTAL.length)];
+}
+export const elementColor=id=>id&&id!=='neutral'?ELEMENTS[id]?.color:undefined;

@@ -111,7 +111,7 @@ export function drawToonHero(c, x, y, o = {}) {
     // The knight is drawn by the chibi rig like every other class (the painted V8 knight is retired).
     const draw = drawCutoutHero;
     draw(c, {time, moving, phase, attacking, swing, pose, left, back, tier, plus, job, size: CUTOUT_SIZE,
-      look, appearance, armor, helmet, hideWeapon: o.hideWeapon, blinkSeed: o.blinkSeed,
+      look, appearance, armor, helmet, hideWeapon: o.hideWeapon, blinkSeed: o.blinkSeed, element:o.element,
       armorColour: ARMOR_TOON[armor]?.[0],
       drawArmor: armor >= 0 && armor < ARMOR_TOON.length ? wornArmor : null,
       drawHelmet: helmet >= 0 && helmet < TIERS.length ? wornHelmet : null,
@@ -145,7 +145,7 @@ export function drawToonHero(c, x, y, o = {}) {
     if (wr !== null) c.rotate(wr);
     else if (job === 'gunner') c.rotate(attacking ? -.18 : .05);
     else c.rotate(attacking ? (['mage','cleric','archer'].includes(job) ? -.25 : -1.1) : (['mage','cleric','archer'].includes(job) ? .08 : .35));
-    drawWeapon(c, job, tier, time, {attacking, plus});c.restore();
+    drawWeapon(c, job, tier, time, {attacking, plus,element:o.element});c.restore();
   };
   if (back && !o.hideWeapon) weapon();
   // Cape / coat tails / long hair behind the body (in front of it when seen from behind).

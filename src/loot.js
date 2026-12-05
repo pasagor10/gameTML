@@ -1,3 +1,4 @@
+import {ELEMENTS,normalizeElement,rollWeaponElement} from './elements.js';
 // Gear that drops from monsters: class weapons, armour, helmets and rings in sixteen rarity tiers
 // (Common → Mythic, the Lv.50-80 tiers Ancient → Eternal, then the Lv.90-145 tiers Divine → Infinity).
 // Drops land on the ground; picked-up pieces go in the bag, where they can be worn, swapped,
@@ -70,26 +71,30 @@ export function rollRaidCrit(kind,tier,rng){
 }
 // Highest tier a hero of this level can wear.
 export function levelTier(level){let t=0;for(let i=0;i<REQ_LEVEL.length;i++)if(level>=REQ_LEVEL[i])t=i;return t;}
-export function rollOutdoorBossGear(level,job,rng){
+export function rollOutdoorBossGear(level,job,rng,fieldElement){
   const base=levelTier(level);
   const tier=Math.min(REQ_LEVEL.length-1,base+(rng()<.2?1:0));
   const kinds=job==='novice'?['armor','helmet','ring']:SLOTS;
   const kind=kinds[Math.floor(rng()*kinds.length)];
   const crit=rollCritBonus(kind,tier,rng);
-  return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{})};
+  const element=kind==='weapon'?rollWeaponElement(rng,fieldElement):'neutral';
+  return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{}),...(element!=='neutral'?{element}:{})};
 }
 // Before awakening no weapons drop: there is no class weapon to find yet.
 // `scale` lets a region raise its ordinary drop rate (Green Meadow: x2 after it was thinned).
-export function rollDrop(type, level, job, rng, scale = 1) {
+export function rollDrop(type, level, job, rng, scale = 1, fieldElement) {
   if (rng() >= (DROP_CHANCE[type] ?? 0) / (type === 'boss' ? 1 : 3) * scale) return null;
   const tier = rollTier(type, level, rng), v = rng();
   const kind = job !== 'novice' && v < .35 ? 'weapon' : v < .6 ? 'armor' : v < .8 ? 'helmet' : 'ring';
   const crit=rollCritBonus(kind,tier,rng);
-  return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{})};
+  const element=kind==='weapon'?rollWeaponElement(rng,fieldElement):'neutral';
+  return {kind,tier,job:kind==='weapon'?job:null,...(crit?{crit}:{}),...(element!=='neutral'?{element}:{})};
 }
 export function itemName(item) {
+  const weaponElement=item.kind==='weapon'?normalizeElement(item.element):'neutral';
   const base = item.kind === 'weapon' ? weaponName(item.job, item.tier) : (item.kind === 'armor' ? ARMOR : item.kind === 'helmet' ? HELMET : RING)[item.tier].name;
-  return item.plus ? `${base} +${item.plus}` : base;
+  const name=weaponElement==='neutral'?base:`${base} [${ELEMENTS[weaponElement].name}]`;
+  return item.plus ? `${name} +${item.plus}` : name;
 }
 export function canEquip(item, level, job) {return level >= REQ_LEVEL[item.tier] && (item.kind !== 'weapon' || item.job === job);}
 export function sellPrice(item) {return Math.round(SELL[item.tier] * (1 + .5 * (item.plus || 0)));}

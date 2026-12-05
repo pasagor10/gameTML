@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ELEMENTS,elementMultiplier} from '../src/elements.js';
+import {itemName,itemStats,rollDrop} from '../src/loot.js';
 import {Run} from '../src/model.js';
 import {OUTDOOR_REGIONS} from '../src/twilight.js';
 
@@ -44,4 +45,30 @@ test('every hunting field spawns residents with its configured mix of two or thr
   }));
   assert.ok(elements.size===2||elements.size===3,region.id);
  }
+});
+
+test('old saves and old weapon stats stay neutral, while new gear retains its element',()=>{
+ const run=new Run(()=>.9,{job:'mage'});
+ const plain=run.addItem({kind:'weapon',tier:0,job:'mage'});
+ assert.ok(run.equipItem(plain.id));
+ const legacy=run.serialize();
+ assert.equal(Run.restore(legacy).attackElement(),'neutral');
+ const fire=run.addItem({kind:'weapon',tier:0,job:'mage',element:'fire'});
+ assert.ok(run.equipItem(fire.id));
+ assert.equal(Run.restore(run.serialize()).attackElement(),'fire');
+ assert.equal(itemName(fire),itemName(plain)+' [ไฟ]');
+ assert.deepEqual(itemStats(fire),itemStats(plain));
+});
+
+test('weapon drops are about 40 percent elemental and favour the field counter',()=>{
+ let seed=2108,weapons=0,elemental=0,counters=0;
+ const rng=()=>((seed=seed*16807%2147483647)/2147483647);
+ for(let i=0;i<20000;i++){
+  const item=rollDrop('boss',2,'knight',rng,1,'wind');
+  if(item.kind!=='weapon'){assert.equal(item.element,undefined);continue;}
+  weapons++;
+  if(item.element){elemental++;if(item.element==='fire')counters++;}
+ }
+ assert.ok(elemental/weapons>.35&&elemental/weapons<.45);
+ assert.ok(counters/elemental>.53&&counters/elemental<.64);
 });

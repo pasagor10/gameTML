@@ -1,5 +1,6 @@
 // Item icons drawn in code: every armour, helmet and ring tier has its own shape, coloured by
 // rarity, on a rarity-framed tile. Weapons reuse the painted class weapons.
+import {ELEMENTS,normalizeElement} from './elements.js';
 import {TIERS, drawWeaponIcon} from './weapons.js';
 
 const OUT = '#1e1a2e';
@@ -66,7 +67,14 @@ function L(c, x, y, x2, y2, color, w) {c.beginPath();c.moveTo(x, y);c.lineTo(x2,
 // Draws a framed item tile filling the canvas. An enhanced item gets a +N badge.
 export function drawItemIcon(c, item, size) {
   const t = TIERS[item.tier];
-  if (item.kind === 'weapon') {drawWeaponIcon(c, item.job, item.tier, 0, size);}
+  if (item.kind === 'weapon') {
+    const element=normalizeElement(item.element),info=ELEMENTS[element],r=size*.15;
+    drawWeaponIcon(c,item.job,item.tier,0,size,element);
+    c.save();c.fillStyle='#142633';c.strokeStyle=info.color;c.lineWidth=Math.max(1,size*.025);
+    c.beginPath();c.arc(size*.21,size*.79,r,0,Math.PI*2);c.fill();c.stroke();
+    c.font=`${Math.round(size*.22)}px sans-serif`;c.textAlign='center';c.textBaseline='middle';
+    c.fillStyle=info.color;c.fillText(info.icon,size*.21,size*.81);c.restore();
+  }
   else {
     c.save();c.clearRect(0, 0, size, size);
     const g = c.createLinearGradient(0, 0, size, size);g.addColorStop(0, '#132544');g.addColorStop(1, t.dark);c.fillStyle = g;c.fillRect(0, 0, size, size);

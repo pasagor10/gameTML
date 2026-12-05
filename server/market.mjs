@@ -1,3 +1,4 @@
+import {ELEMENTS,normalizeElement} from '../src/elements.js';
 import {randomUUID} from 'node:crypto';
 import {CRIT_CAP, MAX_PLUS, SLOTS, itemName} from '../src/loot.js';
 import {REQ_LEVEL, WEAPON_NAMES} from '../src/weapons.js';
@@ -20,7 +21,9 @@ function normalizeItem(item,level,stage){
   requireRule(item.kind!=='weapon'||(typeof job==='string'&&job!=='novice'&&Object.hasOwn(WEAPON_NAMES,job)),'อาชีพของอาวุธไม่ถูกต้อง');
   // A hero may find gear before reaching its equip level, including at the shop and world boss.
   requireRule(REQ_LEVEL[item.tier]<=Math.max(level+15,10+stage), 'ระดับอุปกรณ์สูงเกินความคืบหน้าของตัวละคร');
-  return {kind:item.kind,tier:item.tier,job,plus:item.plus??0,crit:item.crit??0,...(item.raid?{raid:true}:{})};
+  requireRule(item.element===undefined||(item.kind==='weapon'&&typeof item.element==='string'&&Object.hasOwn(ELEMENTS,item.element)),'ธาตุอาวุธไม่ถูกต้อง');
+  const element=normalizeElement(item.element);
+  return {kind:item.kind,tier:item.tier,job,plus:item.plus??0,crit:item.crit??0,...(item.raid?{raid:true}:{}),...(element!=='neutral'?{element}:{})};
 }
 function unpack(row){
   if(!row)return null;
@@ -193,6 +196,10 @@ export class MarketStore {
     if(SLOTS.includes(filters.slot)){where.push("json_extract(v.payload,'$.kind')=?");args.push(filters.slot);}
     if(typeof filters.job==='string'&&Object.hasOwn(WEAPON_NAMES,filters.job)){where.push("json_extract(v.payload,'$.job')=?");args.push(filters.job);}
     if(integer(filters.tier,0,REQ_LEVEL.length-1)){where.push("json_extract(v.payload,'$.tier')=?");args.push(filters.tier);}
+    if(typeof filters.element==='string'&&Object.hasOwn(ELEMENTS,filters.element)){
+      where.push("json_extract(v.payload,'$.kind')='weapon' AND coalesce(json_extract(v.payload,'$.element'),'neutral')=?");
+      args.push(filters.element);
+    }
     if(integer(filters.max,1,PRICE_MAX)){where.push('l.price<=?');args.push(filters.max);}
     const order=filters.sort==='price'?'l.price,l.created DESC':'l.created DESC,l.id';
     const query=typeof filters.q==='string'?filters.q.trim().slice(0,40).toLowerCase():'';
@@ -331,7 +338,7 @@ export function marketRoutes(store,topups,{secure=true,isAdmin=()=>false}={}){
         requireRule(validId(character),'ตัวละครไม่ถูกต้อง');
         presence.set(account,now+35000);
         const params=url.searchParams;
-        return reply(200,store.view(account,character,{slot:params.get('slot'),job:params.get('job'),
+        return reply(200,store.view(account,character,{slot:params.get('slot'),job:params.get('job'),element:params.get('element'),
           tier:params.get('tier')?Number(params.get('tier')):undefined,max:Number(params.get('max')),sort:params.get('sort'),q:params.get('q')}));
       }
       if(req.method!=='POST'||!['/transfer','/ack','/list','/buy','/cancel','/invite','/trade'].includes(path))return reply(404,{error:'ไม่พบรายการ'});

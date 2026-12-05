@@ -137,3 +137,20 @@ test('parallel authenticated HTTP buyers purchase one listing exactly once',asyn
     assert.equal([a,b].flatMap(buyer=>view(market,buyer.id).vault).filter(i=>i.id===listed.id).length,1);
   }finally{await new Promise(resolve=>server.close(resolve));topup.close();}
 });
+
+test('elemental and legacy weapons are searchable and keep their elements through a market purchase',()=>{
+ const {topup,market,accounts:[seller,buyer]}=setup();
+ try{
+  const deposit=(id,element)=>perform(market,seller.id,'deposit-item',{item:{...gear(id,'weapon'),job:'mage',element},level:20,stage:11}).item;
+  const fire=deposit(1,'fire'),neutral=deposit(2,undefined);
+  assert.throws(()=>deposit(3,'unknown'),/ธาตุอาวุธไม่ถูกต้อง/);
+  const listing=market.list(seller.id,{item:fire.id,price:100});
+  market.list(seller.id,{item:neutral.id,price:100});
+  market.list(seller.id,{item:item(market,seller.id,4).id,price:100});
+  assert.deepEqual(view(market,buyer.id,{element:'fire'}).listings.map(row=>row.item.id),[fire.id]);
+  assert.deepEqual(view(market,buyer.id,{element:'neutral'}).listings.map(row=>row.item.id),[neutral.id]);
+  gold(market,buyer.id,300);
+  market.buy(buyer.id,listing);
+  assert.equal(perform(market,buyer.id,'withdraw-item',{item:fire.id}).item.element,'fire');
+ }finally{topup.close();}
+});

@@ -1,3 +1,4 @@
+import {ELEMENTS,elementLabel,normalizeElement} from './elements.js';
 import {BAG_MAX,SLOTS,SLOT_NAMES,itemName} from './loot.js';
 import {CLASSES} from './model.js';
 
@@ -7,7 +8,7 @@ const TIER_LABELS=['ธรรมดา','หายาก','มหากาพย
   'อเวจี','จักรวาล','นิรันดร์','ศักดิ์สิทธิ์','ปฐมกาล','ดาราศักดิ์','กำเนิดโลก','อนันต์'];
 const fmt=n=>Number(n).toLocaleString('th-TH');
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const label=item=>item.missing?'ไอเท็มไม่อยู่ในคลังแล้ว':escape(itemName(item))+(item.plus?' +' + item.plus:'');
+const label=item=>item.missing?'ไอเท็มไม่อยู่ในคลังแล้ว':(item.kind==='weapon'?ELEMENTS[normalizeElement(item.element)].icon+' ':'')+escape(itemName(item));
 const option=(value,name)=>`<option value="${escape(value)}">${escape(name)}</option>`;
 const money=(name,max,min=1)=>`<input type="number" name="${name}" min="${min}" max="${max}" step="1" required aria-label="${name==='price'?'ราคาขาย':'จำนวนทอง'}" placeholder="${name==='price'?'ราคาขาย':'จำนวนทอง'}">`;
 
@@ -28,8 +29,8 @@ function applyTransfer(run,result,save){
   if(!run.marketApplied.includes(result.id)){
     if(result.action==='withdraw-item'){
       if(run.bag.length>=BAG_MAX)return false;
-      const {kind,tier,job,plus,crit,raid}=result.item;
-      const received=run.addItem({kind,tier,job,crit,raid});
+      const {kind,tier,job,plus,crit,raid,element}=result.item;
+      const received=run.addItem({kind,tier,job,crit,raid,element});
       received.plus=plus;
       run.bag.sort((a,b)=>b.tier-a.tier||b.plus-a.plus);
     }else if(result.action==='withdraw-gold'){
@@ -70,6 +71,7 @@ export function openMarket({root,run,store,save,onClose}){
       <input name="q" placeholder="ค้นหาชื่อไอเท็ม" maxlength="40" aria-label="ค้นหาชื่อไอเท็ม" value="${escape(filters.q)}">
       <select name="slot" aria-label="ประเภท">${option('','ทุกประเภท')}${SLOTS.map(kind=>option(kind,SLOT_NAMES[kind])).join('')}</select>
       <select name="job" aria-label="อาชีพ">${option('','ทุกอาชีพ')}${CLASSES.map(job=>option(job.id,job.name)).join('')}</select>
+      <select name="element" aria-label="ธาตุอาวุธ">${option('','ทุกธาตุ')}${Object.keys(ELEMENTS).map(id=>option(id,elementLabel(id))).join('')}</select>
       <select name="tier" aria-label="ระดับ">${option('','ทุกระดับ')}${TIER_LABELS.map((tier,i)=>option(i,tier)).join('')}</select>
       <input type="number" name="max" min="1" max="10000000" placeholder="ราคาสูงสุด" aria-label="ราคาสูงสุด" value="${escape(filters.max)}">
       <select name="sort" aria-label="เรียงรายการ">${option('newest','ล่าสุด')}${option('price','ราคาต่ำสุด')}</select>
