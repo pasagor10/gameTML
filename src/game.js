@@ -149,6 +149,10 @@ function bindIntro(){
  if(!$('editLook'))$('createCharacter').insertAdjacentHTML('afterend','<button id="editLook" class="create-character">✎ แต่งหน้าตาตัวละครนี้</button>');$('editLook').onclick=renderLookEditor;
  $('selectedHero').textContent=profile?.name||save?.run?.name||'นักผจญภัย';
  if($('lobbyTopup'))$('lobbyTopup').onclick=showTopup; $('preview').onclick=()=>renderAwakening(true);if($('lobbyContact'))$('lobbyContact').onclick=contactDev;$('armory').onclick=renderArmory;
+ // First visit (no saved run on any slot): a single big "play free" button, no roster or top-up yet.
+ const newcomer=!slots.some(slot=>readCharacter('tilmo-save',slot.id)?.run),lobby=$('overlay').querySelector('.survivor-lobby');
+ lobby?.classList.toggle('lobby-new',newcomer);if(newcomer)$('start').innerHTML='เริ่มเล่นฟรี <span>↗</span>';
+ lobby?.querySelectorAll('.lobby-menu .intro-links button').forEach(b=>b.addEventListener('click',()=>b.closest('details').open=false));
  stopLobby();stopLobby=animateLobby($('lobbyArt'),save?.run||profile||{});showLobbyOnline();
  const pageSlots=()=>paginate(root,'slots',root.querySelector('[aria-pressed=true]'));pageSlots();requestAnimationFrame(pageSlots);
 }
