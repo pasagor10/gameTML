@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ELEMENTS,elementMultiplier} from '../src/elements.js';
+import {ELEMENTS,elementMultiplier,stageElement} from '../src/elements.js';
 import {itemName,itemStats,rollDrop} from '../src/loot.js';
-import {Run} from '../src/model.js';
+import {LAST_STAGE,Run,stageInfo} from '../src/model.js';
+import {RAID_BOSSES,RAID_EVERY,rollRankGear} from '../src/raid.js';
 import {OUTDOOR_REGIONS} from '../src/twilight.js';
 
 test('all attack and defence pairs follow the element chart',()=>{
@@ -99,4 +100,96 @@ test('field kills sometimes give element stones; named elites and map bosses alw
   for(let i=0;i<4000;i++){const e=run.enemies.find(x=>x.hp>0&&!x.outdoorBoss&&!x.namedElite);if(!e){run.t+=20;run.spawnMeadow();continue;}run.hit(e,e.hp+1e6);kills++;if(i%10===9){run.t+=20;run.spawnMeadow();}}
   const share=(run.materials.elementStone??0)/kills;
   assert.ok(share>.008&&share<.025,`${run.materials.elementStone} stones from ${kills} kills`);
+});
+
+test('outdoor bosses inherit the field element while entering a camp clears the target',()=>{
+ const run=new Run(()=>.9,{job:'mage'});
+ run.level=150;
+ for(const region of OUTDOOR_REGIONS){
+  assert.ok(run.enterOutdoor(region.id));
+  assert.equal(run.currentTarget(),null);
+  if(region.camp){
+   assert.equal(run.alive().length,0,region.id);
+   assert.equal(run.cycleTarget(),null);
+   continue;
+  }
+  const mark=run.outdoorBossMarker();
+  Object.assign(run.p,{x:mark.x,y:mark.y});
+  assert.ok(run.summonOutdoorBoss(mark),region.id);
+  const boss=run.enemies.find(e=>e.outdoorBoss);
+  assert.equal(boss.element,region.element,region.id);
+  assert.equal(run.selectTarget(boss.id),boss,region.id);
+ }
+});
+
+test('every Normal and Hard stage spawns selectable regular monsters and elemental guardians',()=>{
+ for(const hard of [false,true]){
+  const run=new Run(()=>.61,{job:'mage'});
+  run.cleared={normal:LAST_STAGE,hard:LAST_STAGE};
+  for(let stage=1;stage<=LAST_STAGE;stage++){
+   const label=(hard?'Hard ':'Normal ')+stage;
+   const info=stageInfo(stage);
+   assert.ok(run.startChallenge(stage,hard),label);
+   assert.equal(run.currentTarget(),null,label);
+   run.spawnWave(0,info);
+   const resident=run.enemies[0];
+   assert.ok(resident.element in ELEMENTS&&resident.element!=='neutral',label);
+   assert.equal(run.selectTarget(resident.id),resident,label);
+   assert.ok(run.summonBoss(),label);
+   run.update(.05,{x:0,y:0},false);
+   const guardian=run.enemies.find(e=>e.guardian);
+   assert.ok(guardian,label);
+   assert.equal(guardian.element,stageElement(info.world),label);
+   assert.equal(run.selectTarget(guardian.id),guardian,label);
+  }
+ }
+});
+
+test('both rift rules share targeting, clear it on exit, and award elemental weapons',()=>{
+ for(const rule of ['rush','meteors']){
+  const run=new Run(()=>.52,{job:'mage'});
+  run.cleared.normal=11;
+  assert.ok(run.farmAt(11));
+  run.riftOffer={rule,left:10};
+  assert.ok(run.enterRift());
+  for(let wave=1;wave<=4;wave++){
+   run.rift.nextWave=0;
+   run.riftStep(.05);
+   assert.equal(run.rift.wave,wave);
+   const target=run.enemies[0];
+   assert.ok(target.element in ELEMENTS&&target.element!=='neutral');
+   assert.equal(run.selectTarget(target.id),target);
+   if(wave===4)assert.equal(target.element,'fire');
+   else{run.enemies=[];assert.equal(run.currentTarget(),null);}
+  }
+  const rolls=[.9,.1,.1];
+  run.rng=()=>rolls.shift()??.9;
+  assert.ok(run.finishRift('won'));
+  assert.equal(run.targetId,null);
+  assert.equal(run.riftReward.element,'water');
+  const restored=Run.restore(run.serialize());
+  assert.ok(restored.claimRiftReward('gear'));
+  assert.ok(restored.bag.some(item=>item.kind==='weapon'&&item.element==='water'));
+ }
+});
+
+test('each shared world boss has the same matchup for heroes from different stages',()=>{
+ const expected=['dark','fire','water','holy'];
+ for(const [index,definition] of RAID_BOSSES.entries()){
+  assert.equal(definition.element,expected[index]);
+  for(const stage of [1,31,141]){
+   const run=new Run(()=>.9,{job:'mage'});
+   run.stage=stage;
+   assert.ok(run.joinRaid(index*RAID_EVERY,'shared-room'));
+   const boss=run.enemies[0];
+   assert.equal(boss.element,expected[index]);
+   assert.equal(run.selectTarget(boss.id),boss);
+   assert.ok(run.applyRaidRoom({win:index,left:60000,hp:definition.hp-150,max:definition.hp}));
+   assert.equal(run.currentTarget().hp,definition.hp-150);
+   run.hit(boss,100,false,boss.element);
+   assert.equal(run.raid.dmg,75);
+  }
+ }
+ const rolls=[0,.1,.5,.1,.1];
+ assert.equal(rollRankGear(()=>rolls.shift(),1,'mage',30,'fire').element,'water');
 });
