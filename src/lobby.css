@@ -1,0 +1,65 @@
+/* Lobby pitch: a living scene, a one-line promise, the online count and what the game has. */
+.survivor-lobby .lobby-scene { isolation: isolate; }
+.survivor-lobby .lobby-scene canvas { z-index: 0; }
+.survivor-lobby .lobby-scene::before {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  background: linear-gradient(180deg, #08161fd9 0, #08161f66 30%, transparent 48%, transparent 72%, #08161fcc 100%);
+}
+.survivor-lobby .scene-caption { position: relative; z-index: 1; }
+.survivor-lobby .lobby-kicker {
+  display: inline-block; margin-bottom: 10px; padding: 5px 11px; border-radius: 999px;
+  background: #0d2c34cc; border: 1px solid #7fe7c9aa; color: #a9f6dc;
+  font: 700 12px/1.3 'Chakra Petch', sans-serif; letter-spacing: .04em;
+}
+.survivor-lobby .scene-caption h1 {
+  max-width: none;
+  background: linear-gradient(180deg, #fffbe6 30%, #ffd77a);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 4px 14px #061923);
+}
+.survivor-lobby .lobby-tagline {
+  margin: 10px 0 0; max-width: 30ch; color: #e3f4ef; font-size: 16px; line-height: 1.5;
+  text-shadow: 0 2px 8px #061923;
+}
+.survivor-lobby .lobby-online {
+  position: absolute; z-index: 2; top: 22px; right: 22px;
+  display: flex; align-items: center; gap: 7px; padding: 6px 12px; border-radius: 999px;
+  background: #0b2129d9; border: 1px solid #5ce0a466; color: #dffbea; font-size: 13px;
+}
+.survivor-lobby .lobby-online[hidden] { display: none; }
+.survivor-lobby .lobby-online i {
+  width: 9px; height: 9px; border-radius: 50%; background: #5cf08d;
+  box-shadow: 0 0 0 0 #5cf08d99; animation: lobby-live 1.8s infinite;
+}
+.survivor-lobby .lobby-features {
+  display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0; list-style: none; max-width: 560px;
+}
+@media (min-width: 761px) { .survivor-lobby .lobby-scene canvas { top: 34px; } }
+.survivor-lobby .lobby-features li {
+  display: flex; align-items: baseline; gap: 4px; padding: 4px 9px; border-radius: 10px;
+  background: #0b1f28d9; border: 1px solid #a1ecd355; color: #cfe9e3; font-size: 12px;
+  backdrop-filter: blur(3px);
+}
+.survivor-lobby .lobby-features b { color: #ffd77a; font: 800 15px/1 'Chakra Petch', sans-serif; }
+/* The play button breathes so the next step is obvious. */
+.survivor-lobby .lobby-play .primary { animation: lobby-cta 2.4s ease-in-out infinite; font-size: 18px; }
+@keyframes lobby-live { 70% { box-shadow: 0 0 0 8px #5cf08d00; } 100% { box-shadow: 0 0 0 0 #5cf08d00; } }
+@keyframes lobby-cta { 50% { box-shadow: 0 3px 0 #33897a, 0 0 22px 2px #8cf2c766; } }
+@media (prefers-reduced-motion: reduce) {
+  .survivor-lobby .lobby-online i, .survivor-lobby .lobby-play .primary { animation: none; }
+}
+/* Phone: bring the scene back as a short animated banner with the pitch over it. */
+@media (max-width: 760px) {
+  .survivor-lobby .lobby-scene { display: block; flex: none; height: 210px; min-height: 0; border-radius: 14px; }
+  .survivor-lobby .lobby-scene canvas { inset: auto 0 -6% auto; width: 62%; height: 112%; object-fit: contain; object-position: center bottom; }
+  .survivor-lobby .lobby-scene::before { background: linear-gradient(90deg, #08161fe6 0, #08161fa6 46%, transparent 70%); }
+  .survivor-lobby .scene-caption { display: block; position: static; width: 62%; padding: 14px 12px 0; }
+  .survivor-lobby .scene-caption > * { position: relative; z-index: 1; }
+  .survivor-lobby .lobby-kicker { font-size: 10px; padding: 3px 8px; margin-bottom: 6px; }
+  .survivor-lobby .scene-caption h1 { font-size: clamp(22px, 7vw, 30px); }
+  .survivor-lobby .lobby-tagline { font-size: 12px; margin-top: 5px; }
+  .survivor-lobby .lobby-online { top: 10px; right: 10px; font-size: 11px; padding: 4px 9px; }
+  .survivor-lobby .scene-caption > .lobby-features { position: absolute; z-index: 2; left: 10px; right: 10px; bottom: 9px; margin: 0; max-width: none; gap: 5px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .survivor-lobby .lobby-features li { flex: none; padding: 4px 8px; font-size: 11px; border-radius: 9px; }
+  .survivor-lobby .lobby-features b { font-size: 14px; }
+}

@@ -43,7 +43,7 @@ import {mountSocial} from './social-ui.js';
 import {PartyLink} from './party.js';
 import {leaderboard} from './rivals.js';
 import {createCharacterStore,CHARACTER_LIMIT,CURRENT_ROSTER} from './characters.js?v=novice1';
-import {paintHeroPortrait,paintLobby} from './lobby-art.js';
+import {paintHeroPortrait,animateLobby} from './lobby-art.js';
 import {openHeroCreator} from './hero-creator.js?v=ranger-preview2';
 import {starterLook} from './hero-look.js';
 import {whenCutoutReady} from './cutout.js';
@@ -149,9 +149,12 @@ function bindIntro(){
  if(!$('editLook'))$('createCharacter').insertAdjacentHTML('afterend','<button id="editLook" class="create-character">✎ แต่งหน้าตาตัวละครนี้</button>');$('editLook').onclick=renderLookEditor;
  $('selectedHero').textContent=profile?.name||save?.run?.name||'นักผจญภัย';
  if($('lobbyTopup'))$('lobbyTopup').onclick=showTopup; $('preview').onclick=()=>renderAwakening(true);if($('lobbyContact'))$('lobbyContact').onclick=contactDev;$('armory').onclick=renderArmory;
- paintLobby($('lobbyArt'),save?.run||profile||{});
+ stopLobby();stopLobby=animateLobby($('lobbyArt'),save?.run||profile||{});showLobbyOnline();
  const pageSlots=()=>paginate(root,'slots',root.querySelector('[aria-pressed=true]'));pageSlots();requestAnimationFrame(pageSlots);
 }
+let stopLobby=()=>{};
+// Live player count on the lobby scene; hidden when the server cannot be reached or nobody is on.
+async function showLobbyOnline(){const pill=$('lobbyOnline');if(!pill)return;try{const r=await fetch('/api/ranking',{cache:'no-store'});if(!r.ok)throw 0;const d=await r.json(),n=Array.isArray(d.online)?d.online.length:0;if(!pill.isConnected||n<1)return;pill.querySelector('b').textContent=`ออนไลน์ตอนนี้ ${n.toLocaleString()} คน`;pill.hidden=false;}catch{}}
 // Message to the dev team, with coarse context so reports can be checked (no save contents).
 function contactDev(){clearInput();openFeedback(()=>{const r=started?run:null;return {name:r?.name||profile?.name||'',job:r?.job||'',level:r?.level||0,stage:r?.stage||0,hard:!!r?.hard,area:!started?'lobby':r.inTown?'town':r.state==='paused'?'menu':'battle',version:[...document.scripts].map(x=>x.src).find(x=>x.includes('game.js'))?.split('v=')[1]||'dev'};});}
 function loadCharacterProfile(){profile=readCharacter('tilmo-profile',characterStore.active);history=readCharacter('tilmo-runs',characterStore.active,[]);appearanceDraft=profile?.appearance||'a';nameDraft='';}
