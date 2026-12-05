@@ -501,7 +501,7 @@ joinRaid(now=this.clock(),key=null){
   const townPosition=this.inTown?{x:this.p.x,y:this.p.y}:null;if(this.inTown)this.leaveTown();
   const back={mode:this.mode,stage:this.stage,hard:this.hard,outdoorRegion:this.outdoorRegion,townPosition,position:{x:this.p.x,y:this.p.y},hp:this.p.hp,previousRaid:this.raidJoined};this.raidJoined=raidWindow(now);this.mode='raid';this.resetField();this.bossSpawned=true;
   const boss=raidBossFor(this.raidJoined);
-  this.addEnemy('boss',240,-Math.PI/2,{guardian:true});const b=this.enemies[0];Object.assign(b,{bossName:boss.name,element:boss.element,artStage:boss.artStage,bossMoves:boss.moves,raid:true,hp:1e15,max:1e15,r:60,rage:true,born:Infinity,speed:b.speed*.8});
+  this.addEnemy('boss',240,-Math.PI/2,{guardian:true});const b=this.enemies[0];Object.assign(b,{bossName:boss.name,artStage:boss.artStage,bossMoves:boss.moves,raid:true,hp:1e15,max:1e15,r:60,rage:true,born:Infinity,speed:b.speed*.8});
   this.raid={t:RAID_TIME,dmg:0,back,pace:this.raidPace(),raiders:[],key,waiting:0,bossName:boss.name};
   if(key){
     Object.assign(b,{x:0,y:-145,hp:boss.hp,max:boss.hp,speed:0});
@@ -629,7 +629,7 @@ finishRaid(fell,room=null){
   const rewards={eggs:RAID_EGGS,stones:{...RAID_STONES},gear:null};this.supplies.egg=(this.supplies.egg||0)+RAID_EGGS;for(const [k,v] of Object.entries(RAID_STONES))this.supplies[k]=(this.supplies[k]||0)+v;
   const chance=raidGearChance(board.length),enough=room?board[rank-1].dmg>=RAID_ROOM_MIN_DAMAGE:R.dmg>=R.pace*RAID_TIME*RAID_MIN_SHARE;rewards.chance=chance;
   rewards.miss=rank>5?'rank':!enough?'damage':null;
-  if(!rewards.miss){if(this.rng()<chance){const g=rollRankGear(this.rng,rank,this.job==='novice'?'knight':this.job,this.level,raidBossFor(this.raidJoined).element);rewards.gear=this.addItem(g);}else rewards.miss='luck';}
+  if(!rewards.miss){if(this.rng()<chance){const g=rollRankGear(this.rng,rank,this.job==='novice'?'knight':this.job,this.level);rewards.gear=this.addItem(g);}else rewards.miss='luck';}
   this.raid=null;this.lastRaid={rank,board,rewards,fell,total:board.length,result:room?.result,bossName:R.bossName};
   this.restoreRaidField(R.back);
   this.state='raidResult';this.cue('portal');this.emit('raid_end',{rank,total:board.length});
@@ -875,7 +875,6 @@ finishRift(result='left'){
   if(!this.rift)return false;
   const {back}=this.rift;
   const {x,y,hp,inv,...field}=back;
-  this.clearTarget();
   Object.assign(this,field);this.mode='farm';this.rift=null;
   Object.assign(this.p,{x,y,hp:Math.min(this.maxHp,hp),inv:Math.max(inv,.75)});
   this.vel={x:0,y:0};this.petPos=null;
@@ -883,8 +882,7 @@ finishRift(result='left'){
     const kinds=this.job==='novice'?['armor','helmet','ring']:['armor','helmet','ring','weapon'];
     const kind=kinds[Math.floor(this.rng()*kinds.length)];
     const tier=Math.min(this.lootBase()+1,TIERS.length-1);
-    const element=kind==='weapon'?rollWeaponElement(this.rng,stageElement(stageInfo(this.stage).world)):'neutral';
-    this.riftReward={kind,tier,job:kind==='weapon'?this.job:null,...(element!=='neutral'?{element}:{})};
+    this.riftReward={kind,tier,job:kind==='weapon'?this.job:null};
     this.state='riftResult';this.cue('clear');
   }else this.cue('portal');
   this.emit('rift_end',{result});

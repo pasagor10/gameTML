@@ -674,7 +674,6 @@ function syncRaid(){
   const closed=party.raidRoom?.win===raidWindow(now)&&(party.raidRoom.why==='closed'||party.raidRoom.result);
   const boss=raidBossFor(raidWindow(now)),nextBoss=raidBossFor(raidWindow(now)+1);
   const joined=run.raidJoined===raidWindow(now),available=open&&!joined&&!closed;
-  const listedBoss=available?boss:nextBoss;btn.title=listedBoss.name+' · '+elementLabel(listedBoss.element);
   btn.classList.toggle('open',available);btn.disabled=!available||party.status!=='online'||!run.canJoinRaid(now);
   if(available){if(raidToastWin!==raidWindow(now)){raidToastWin=raidWindow(now);toast(`👹 บอสโลก ${boss.name} ปรากฏ! เข้าร่วมตีพร้อมผู้เล่นคนอื่นได้เลย`);beep('portal');}
     $('raidTitle').textContent=boss.name;$('raidTime').textContent=`ปิดใน ${mmss(raidClosesIn(now))}`;}
@@ -934,13 +933,13 @@ function targetHud(){
  const frame=$('targetFrame');frame.hidden=!target;
  if(!target)return;
  const habitat=target.habitat&&outdoorRegion(run.outdoorRegion).habitats.find(spot=>spot.id===target.habitat);
- $('targetName').textContent=target.bossName||(target.type==='boss'&&!target.mini?themeFor(target.stage).bossName:null)||habitat?.monster||habitat?.name||TARGET_NAMES[target.type]||'มอนสเตอร์';
+ $('targetName').textContent=target.bossName||habitat?.monster||habitat?.name||TARGET_NAMES[target.type]||'มอนสเตอร์';
  $('targetElement').textContent=elementLabel(target.element);
  const matchup=elementMultiplier(run.attackElement(),target.element);
  const advantage=$('targetAdvantage');
  advantage.textContent=matchup===1.5?'ได้เปรียบ ×1.5':matchup===.7?'เสียเปรียบ ×0.7':matchup===.75?'ธาตุเดียวกัน ×0.75':'';
  advantage.dataset.matchup=matchup>1?'strong':matchup<1?'weak':'';
- $('targetLevel').textContent='Lv.'+(target.bossLevel??target.level??(parseInt(habitat?.levels,10)||target.stage||run.stage));
+ $('targetLevel').textContent='Lv.'+(target.level??(parseInt(habitat?.levels,10)||target.stage||run.stage));
  $('targetHp').value=Math.max(0,Math.min(1,target.hp/(target.max||target.hp)));
  frame.classList.toggle('target-boss',target.type==='boss');
  // Portrait phones: the top of the screen is full, so the frame docks bottom-right above the
