@@ -55,7 +55,7 @@ import {cameraZoom} from './sprite-layout.js';
 import {loadSprites,spriteStatus,prewarmJob} from './sprites.js';
 import {ELEMENTS,elementColor,elementLabel,elementMultiplier,normalizeElement} from './elements.js';
 import {SKILL_TARGETING} from './skill-targeting.js';
-import {Run,ATTACK_RANGE,SKILLS,CLASSES,RIFT_TIME,RIFT_RULES,FIELD_MARKS,AUTO_BUILDS,maxLevel,activeSlots,respecCost,SKILL_CD,randomHeroName,cleanHeroName,MAGNET_COOLDOWN,stageInfo,WORLD_NAMES,STAGES_PER_WORLD,LAST_STAGE,FARM_RETRY,BERSERK_AT,MAGNET_LIMIT_FROM,MAGNET_GRANT} from './model.js';
+import {Run,ATTACK_RANGE,SKILLS,CLASSES,RIFT_TIME,RIFT_RULES,FIELD_MARKS,AUTO_BUILDS,maxLevel,activeSlots,respecCost,SKILL_CD,randomHeroName,cleanHeroName,MAGNET_COOLDOWN,stageInfo,WORLD_NAMES,STAGES_PER_WORLD,LAST_STAGE,FARM_RETRY,BERSERK_AT,MAGNET_LIMIT_FROM,MAGNET_GRANT,PARTY_XP_BONUS,PARTY_DROP_BONUS} from './model.js';
 import {SUPPLIES,BUFFS,ENHANCE_RATE,DROP_FROM,supplyPrice,refreshPrice} from './shop.js';
 import {ARMOR,SLOTS,SLOT_NAMES,SLOT_ICONS,MAX_PLUS,itemName,itemStats,statText,canEquip,sellPrice,enhanceCost} from './loot.js';
 import {drawItemIcon} from './item-art.js';
@@ -581,7 +581,7 @@ party.oninvite=m=>{if(m){beep('open');toast(`${m.name} ชวนคุณเข�
 setInterval(drawInvite,1000);
 party.onjoin=code=>{toast(`เข้าปาร์ตี้ ${code} แล้ว · เพื่อนที่อยู่โลกเดียวกันจะมาช่วยตี`);beep();};
 function allyHere(m){return !run.inTown&&!m.s.town&&!m.stale&&!run.raid&&!m.s.raid&&m.s.hard===run.hard&&!!m.s.meadow===(run.mode==='meadow')&&(run.mode==='meadow'?m.s.stage===run.stage:stageInfo(m.s.stage).world===stageInfo(run.stage).world);}
-function syncPartyBtn(){const n=party.members.size,here=party.list().filter(allyHere).length;$('partyBtn').classList.toggle('on',!!party.code);$('partyInfo').textContent=party.code?(n?`${n+1} คน · ช่วยอยู่ ${here}`:`โค้ด ${party.code}`):party.status==='connecting'?'กำลังเชื่อม…':'เล่นกับเพื่อน';}
+function syncPartyBtn(){const n=party.members.size,here=party.list().filter(allyHere).length;$('partyBtn').classList.toggle('on',!!party.code);$('partyInfo').textContent=party.code?(n?(here&&run.mode==='meadow'&&!run.inTown?`${n+1} คน · EXP +${Math.round(PARTY_XP_BONUS*100*Math.min(3,here))}%`:`${n+1} คน · ช่วยอยู่ ${here}`):`โค้ด ${party.code}`):party.status==='connecting'?'กำลังเชื่อม…':'เล่นกับเพื่อน';}
 $('topupBtn').onclick=showTopup;
 $('goldPacksBtn').onclick=()=>{if(run.state==='goldPacks')closePanel();else if(started&&run.state==='playing'){run.state='goldPacks';uiState='';}};
 $('partyBtn').onclick=()=>{if(run.state==='party')closePanel();else openPanel('party');};
@@ -616,7 +616,8 @@ function renderParty(){
   const place=p=>p.raid?'อยู่บอสโลก':p.town?'เมืองริมน้ำลูมินา':p.meadow?outdoorRegionForStage(p.stage).name:'พื้นที่อื่น';
   const me=`<li class="party-row you"><b>${escapeText(run.name)} <span>Lv.${run.level}</span></b><small>${job(run.job)} · ${place(run.partyState())}</small><em>คุณ</em></li>`;
   const row=m=>{const s=m.s;
-    const act=m.stale?'<em class="dim">ออฟไลน์</em>':allyHere(m)?'<em class="ok">พื้นที่เดียวกัน</em>':'';
+    const region=s.meadow&&!s.raid?outdoorRegionForStage(s.stage):null,canGo=region&&run.visitedOutdoor.includes(region.id)&&!run.raid&&run.mode!=='rift';
+    const act=m.stale?'<em class="dim">ออฟไลน์</em>':allyHere(m)?'<em class="ok">พื้นที่เดียวกัน</em>':region?(canGo?`<button class="gold-btn" data-go-friend="${m.id|0}">ไปหาเพื่อน</button>`:'<em class="dim">ยังไปไม่ถึง</em>'):'';
     return `<li class="party-row"><b>${escapeText(s.name)} <span>Lv.${s.lv}</span></b><small>${job(s.job)} · ${place(s)} · พลัง ${Math.round(s.cp).toLocaleString()}</small>${act}</li>`;};
   const body=party.code?`<div class="party-code"><small>โค้ดปาร์ตี้ (ส่งให้เพื่อน)</small><b>${party.code}</b><button class="secondary" id="pCopy">คัดลอก</button></div><ul class="party-list">${me}${party.list().map(row).join('')}</ul>${party.members.size?'':'<p class="party-note">ยังไม่มีเพื่อนในปาร์ตี้ · ส่งโค้ดให้เพื่อนกดเข้าร่วม</p>'}`
     :`<div class="party-join"><button class="primary" id="pCreate">สร้างปาร์ตี้ใหม่</button><div class="party-code-in"><input id="pCode" maxlength="6" placeholder="โค้ด 6 ตัว" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="secondary" id="pJoin">เข้าร่วม</button></div></div>`;
@@ -624,10 +625,13 @@ function renderParty(){
   const who=`<div class="party-who"><h3 class="rank-h">ชวนผู้เล่นที่ออนไลน์${others?` · ${others.length} คน`:''}</h3><form class="party-search" id="pWhoForm"><input id="pWho" maxlength="16" placeholder="ค้นหาชื่อผู้เล่น…" autocomplete="off" spellcheck="false" aria-label="ค้นหาชื่อผู้เล่น" value="${escapeText(party.whoQuery)}"><button class="secondary" type="submit">ค้นหา</button></form>${party.inviteNote?`<p class="party-note" role="status">${escapeText(party.inviteNote)}</p>`:''}
   <ul class="party-list who-list">${others===null?'<li class="party-row"><small>กำลังโหลดรายชื่อ…</small></li>':others.length?others.map(p=>`<li class="party-row"><b>${escapeText(p.name)} <span>Lv.${p.lv|0}</span></b><small>${job(p.job)} · ${place(p)}</small>${p.mate||party.members.has(p.id)?'<em class="ok">ในปาร์ตี้</em>':p.full?'<em class="dim">ปาร์ตี้เต็ม</em>':`<button class="gold-btn" data-invite="${p.id|0}" ${full?'disabled':''}>เชิญ</button>`}</li>`).join(''):`<li class="party-row"><small>${party.whoQuery?'ไม่พบผู้เล่นชื่อนี้ที่ออนไลน์อยู่':'ยังไม่มีผู้เล่นคนอื่นออนไลน์ตอนนี้'}</small></li>`}</ul></div>`;
   overlay.innerHTML=`<div class="panel party-panel"><header class="char-head"><h2>ปาร์ตี้</h2><button class="close-x" id="closeParty" aria-label="ปิด">✕</button></header>
-  <p class="awakening-note">เล่นด้วยกันได้สูงสุด 4 คน · เดินเข้าพื้นที่เดียวกันเพื่อพบและช่วยกันสู้</p>
+  <p class="awakening-note">เล่นด้วยกันได้สูงสุด 4 คน · ล่าในแผนที่เดียวกันได้ EXP +${Math.round(PARTY_XP_BONUS*100)}% และดรอป +${Math.round(PARTY_DROP_BONUS*100)}% ต่อเพื่อน 1 คน · เพื่อนจะช่วยตีมอนที่คุณเลือก</p>
   ${err}${status}${body}${who}<div class="row shop-actions">${party.code?'<button class="secondary" id="pLeave">ออกจากปาร์ตี้</button>':''}<button class="primary" id="pBack">กลับเข้าสนาม ↗</button></div></div>`;
   $('closeParty').onclick=$('pBack').onclick=closePanel;
   if($('pCreate')){$('pCreate').onclick=()=>{party.create();beep();};const go=()=>{party.join($('pCode').value);};$('pJoin').onclick=go;$('pCode').onkeydown=e=>{if(e.key==='Enter')go();};$('pCode').oninput=e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'');};}
+  overlay.querySelectorAll('[data-go-friend]').forEach(b=>b.onclick=()=>{const m=party.members.get(Number(b.dataset.goFriend));if(!m?.s?.meadow)return;const region=outdoorRegionForStage(m.s.stage);
+    if(!run.joinFriendField(region.id,{x:m.s.x,y:m.s.y})){toast('ไปหาเพื่อนตอนนี้ไม่ได้');return;}
+    clearInput();walkGoal=null;lastOutdoorGate=null;uiState='';needsRender=true;saveRun();beep('portal');toast(`ไปหา ${m.s.name} ที่${region.name}แล้ว`);});
   if($('pLeave'))$('pLeave').onclick=()=>{party.leave();toast('ออกจากปาร์ตี้แล้ว');};
   $('pWhoForm').onsubmit=e=>{e.preventDefault();party.inviteNote='';party.who($('pWho').value);};
   let whoTimer=0;$('pWho').oninput=()=>{clearTimeout(whoTimer);whoTimer=setTimeout(()=>{if($('pWho'))party.who($('pWho').value);},1100);};

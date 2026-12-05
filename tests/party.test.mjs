@@ -87,3 +87,29 @@ test('the client lists online players and answers invites',()=>{
   let got=null;p.oninvite=m=>{got=m;};p.handle({t:'invite',from:3,name:'Bee',job:'gunner',lv:9,size:1,ttl:60000});assert.equal(got.name,'Bee');assert.equal(p.pendingInvites().length,1);
   t+=61000;assert.equal(p.pendingInvites().length,0,'invites expire');p.handle({t:'invite',from:3,name:'Bee',ttl:60000});
   p.answer(3,true);assert.deepEqual(sent.at(-1),{t:'inviteReply',from:3,ok:true});assert.equal(p.invites.length,0);});
+
+test('party members in the same field raise EXP and drop chance, capped at three',()=>{
+  const r=new Run(rng);r.state='playing';r.enterOutdoor('meadow');
+  assert.deepEqual(r.partyBonus(),{allies:0,xp:1,drop:1});
+  r.allies=[{id:1},{id:2}];assert.equal(r.partyBonus().xp,1.3);assert.equal(r.partyBonus().drop,1.2);
+  r.allies=[{id:1},{id:2},{id:3},{id:4}];assert.equal(r.partyBonus().allies,3);
+  const e={...r.enemies.find(x=>x.meadowSlot),xpMultiplier:20};r.gems=[];r.rng=()=>.9;r.dropGems(e);const party=r.gems[0].value;
+  r.allies=[];r.gems=[];r.dropGems(e);assert.ok(party>r.gems[0].value);
+  r.enterTown();r.allies=[{id:1}];assert.equal(r.partyBonus().xp,1);
+});
+
+test('allies hit the monster you selected when it is close enough',()=>{
+  const r=new Run(rng);r.state='playing';r.enterOutdoor('meadow');
+  const [a,b]=r.enemies.filter(e=>e.hp>0);a.hp=a.max=b.hp=b.max=1e6;
+  r.selectTarget(b.id);r.allies=[{id:9,x:a.x+5,y:a.y,job:'gunner',tier:0,hit:100}];r.allyCd={9:0};
+  if(Math.hypot(b.x-a.x,b.y-a.y)-b.r>=320*1.5){b.x=a.x+200;b.y=a.y;}
+  r.allyStep(.01);assert.ok(b.hp<1e6);assert.equal(a.hp,1e6);
+});
+
+test('you can walk into a party member\'s field only after reaching it',()=>{
+  const r=new Run(rng);r.state='party';r.enterTown();
+  assert.equal(r.joinFriendField('valley',{x:0,y:0}),false);
+  r.visitedOutdoor.push('forest');r.state='party';
+  assert.equal(r.joinFriendField('forest',{x:500,y:500}),true);
+  assert.equal(r.outdoorRegion,'forest');assert.equal(r.state,'playing');assert.equal(r.inTown,false);
+});

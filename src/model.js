@@ -161,6 +161,8 @@ export function xpNeed(level){
 // an elite, a mini-boss on stage 5 and the world boss on stage 10. Losing sends the hero back to farm
 // the last cleared stage; clearing all 60 opens Hard mode, which continues the difficulty curve.
 export const ALLY_HIT_CD=.45,ALLY_ASSIST=1.6,ALLY_REACH=320;
+// Party bonus per party member hunting the same field with you (at most 3 others).
+export const PARTY_XP_BONUS=.15,PARTY_DROP_BONUS=.1;
 const LEGACY_STAGE_LIMIT=150;
 export const WORLDS=16,STAGES_PER_WORLD=10,LAST_STAGE=WORLDS*STAGES_PER_WORLD,FARM_RETRY=120;
 // Hero level cap (v0.30).
@@ -543,7 +545,10 @@ allyStep(dt){
   for(const a of this.allies){
     const cd=(this.allyCd[a.id]??Math.random()*ALLY_HIT_CD)-dt;this.allyCd[a.id]=cd;if(cd>0)continue;
     const reach=a.job==='knight'?ALLY_REACH*.6:a.job==='mage'?ALLY_REACH*.85:ALLY_REACH;let target=null,best=reach;
-    for(const e of this.enemies){if(e.hp<=0||e.raid)continue;const d=Math.hypot(e.x-a.x,e.y-a.y)-e.r;if(d<best){best=d;target=e;}}
+    // Allies assist: they hit the monster you selected when it is within a little more than their reach.
+    const mine=this.currentTarget?.();
+    if(mine&&mine.hp>0&&!mine.raid&&Math.hypot(mine.x-a.x,mine.y-a.y)-mine.r<reach*1.5)target=mine;
+    else for(const e of this.enemies){if(e.hp<=0||e.raid)continue;const d=Math.hypot(e.x-a.x,e.y-a.y)-e.r;if(d<best){best=d;target=e;}}
     if(!target){this.allyCd[a.id]=.2;continue;}
     this.allyCd[a.id]=ALLY_HIT_CD;a.swing=.25;a.face=target.x>a.x?1:-1;
     if(a.job==='mage')this.effects.push({kind:'lightning',x:a.x,y:a.y-40,tx:target.x,ty:target.y-target.r,life:.2,max:.2});
@@ -1087,9 +1092,19 @@ static restore(snap,rng=Math.random){
 }
 // EXP crystals: size follows the monster (slime < archer < elite < boss) and a random roll
 // (x1 / x2 / x3). Rarely a gold crystal worth ~10x drops instead; elites often, bosses always add one.
+// Party members in the same field (run.allies) raise EXP and drop chance on field kills.
+partyAllies(){return this.mode==='meadow'&&!this.inTown?Math.min(3,this.allies.length):0;}
+partyBonus(){const n=this.partyAllies();return {allies:n,xp:1+PARTY_XP_BONUS*n,drop:1+PARTY_DROP_BONUS*n};}
+// Walks into a party member's field and lands beside them. Only fields you have already reached.
+joinFriendField(id,position){
+  if(this.mode==='raid'||this.mode==='rift'||this.p.hp<=0||!this.visitedOutdoor.includes(id))return false;
+  if(!['playing','party'].includes(this.state))return false;
+  this.state='playing';
+  return this.enterOutdoor(id,position&&Number.isFinite(position.x)&&Number.isFinite(position.y)?{x:position.x+40,y:position.y+20}:undefined);
+}
 dropGems(e){
-  const base=GEM_BASE[e.type]||1,r=this.rng(),mult=r<.12?3:r<.4?2:1;
-  this.gems.push({x:e.x,y:e.y,value:Math.round(base*mult*(e.xpMultiplier??1)*(e.meadowSlot?1:mobReward(e.tough)))});
+  const base=GEM_BASE[e.type]||1,r=this.rng(),mult=r<.12?3:r<.4?2:1,party=this.partyBonus().xp;
+  this.gems.push({x:e.x,y:e.y,value:Math.round(base*mult*(e.xpMultiplier??1)*(e.meadowSlot?1:mobReward(e.tough))*party)});
   const goldChance=e.type==='boss'?1:e.type==='elite'?.25:.03;
   if(this.rng()<goldChance){
     const value=e.type==='boss'?Math.min(600,300+10*(this.eff()-1)):Math.max(25,base*10);this.gems.push({x:e.x-10,y:e.y-6,value,gold:true});this.emit('gold_gem',{value});}
@@ -1141,10 +1156,10 @@ hit(e,damage,continuous=false,element=this.attackElement()){
     this.dropGems(e);
     const gold=Math.round((GOLD_DROP[e.type]||1)*(e.mini?.5:1)*(e.meadowSlot?1:mobReward(e.tough))*stageScale(STAGE_GOLD,LATE_GOLD,this.eff()));this.coins.push({x:e.x+8,y:e.y+4,value:gold});
     const localDrop=e.habitatDrop;
-    const fixedDrop=localDrop&&(localDrop.kind!=='weapon'||this.job!=='novice')&&this.rng()<localDrop.chance;
+    const fixedDrop=localDrop&&(localDrop.kind!=='weapon'||this.job!=='novice')&&this.rng()<localDrop.chance*this.partyBonus().drop;
     const drop=e.outdoorBoss?null:fixedDrop
       ?{kind:localDrop.kind,tier:localDrop.tier,job:localDrop.kind==='weapon'?this.job:null}
-      :rollDrop(e.type,this.lootBase(),this.job,this.rng,e.meadowSlot?region?.dropScale??1:1,region?.element??stageElement(stageInfo(this.stage).world));
+      :rollDrop(e.type,this.lootBase(),this.job,this.rng,(e.meadowSlot?region?.dropScale??1:1)*this.partyBonus().drop,region?.element??stageElement(stageInfo(this.stage).world));
     if(fixedDrop&&drop?.kind==='weapon')drop.element=normalizeElement(localDrop.element??rollWeaponElement(this.rng,region?.element));
     if(drop){this.loot.push({...drop,x:e.x,y:e.y,id:this.nextId++});this.emit('loot_drop',{kind:drop.kind,tier:drop.tier});}
     if(this.skills.bloodlust||this.skills.soulsteal)this.p.hp=Math.min(this.maxHp,this.p.hp+this.maxHp*.004*((this.skills.bloodlust||0)+(this.skills.soulsteal||0)));
