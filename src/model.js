@@ -240,6 +240,7 @@ constructor(rng=Math.random,profile=null){
   this.rng=rng;this.job=normalizeJob(profile?.job);this.mp=maxMana(this.job,1);this.appearance=profile?.appearance==='b'?'b':'a';this.look=cleanLook(profile?.look,this.appearance);
   this.facing=1;this.direction='se';this.moving=false;this.motionDistance=0;this.vel={x:0,y:0};this.dodgeUntil=0;this.dodgeReadyAt=0;this.dodgeVector={x:0,y:0};this.counterUntil=0;
   this.questStep=0;this.quests=restoreQuests();this.materials={};this.gatherAt={};this.fieldActivities={};this.gathering=null;this.questTitle=null;this.meadowKills=0;this.forestKills=0;this.valleyKills=0;this.forestSpringAt=0;this.outdoorRegion='meadow';this.visitedOutdoor=[];this.returnToVillageOnDefeat=false;this.inTown=false;this.townBack=null;this.townPosition=null;this.townGoal=null;this.townTime=0;this.t=0;this.maxHp=100;this.p={x:0,y:0,hp:100,inv:0};this.enemies=[];this.gems=[];this.shots=[];this.effects=[];this.events=[];this.cues=[];this.zones=[];this.delayed=[];
+  this.targetId=null;this.chase=false;
   this.skills={};this.level=1;this.xp=0;this.need=xpNeed(1);this.kills=0;this.state='playing';this.spawn=0;this.attack=0;this.swing=0;this.aim=0;this.cooldowns={};this.castGlow={};this.mp=60;this.manaShort=null;this.droneClock=0;this.nextId=0;this.slots=[];this.skillPoints=0;this.autoBuild=null;
   this.stage=1;this.hard=false;this.cleared={normal:0,hard:0};this.stars={};this.mode='challenge';this.stageKills=0;this.quota=stageQuota(1);this.farmClock=0;this.riftClock=65;this.riftOffer=null;this.rift=null;this.riftReward=null;this.fieldClaims={};this.autoChallenge=true;this.stageFailed=false;this.stageStart=0;this.bossSpawned=false;this.eliteSpawned=false;this.bossesDefeated=0;
   this.potionAt=POTION_AT;this.showEquippedHelmet=true;this.weaponTier=0;this.weaponPlus=0;this.armorTier=0;this.guard=0;this.ringBonus=0;this.gearCrit=0;this.bag=[];this.equipped={weapon:null,armor:null,helmet:null,ring:null};this.nextItemId=1;this.marketApplied=[];this.gold=0;this.paidGrants=[];this.goldEarned=0;this.coins=[];this.pose=null;this.supplies={potion:0,luck:0,guard:0,egg:0};this.buffs={xp:0,gold:0};this.potionClock=0;this.shopStock=[];this.shopClock=0;this.loot=[];this.magnetClock=0;this.magnetCharges=0;this.magnetGranted={normal:0,hard:0};this.raid=null;this.raidJoined=-1;this.allies=[];this.allyCd={};this.clock=()=>Date.now();this.pets=[];this.petLv={};this.petId=null;this.petPity=0;this.petPos=null;this.holdPicks=false;this.awaitingClass=false;this.reviveOnDefeat=false;this.retreats=0;this.xpEarned=0;this.name=cleanHeroName(profile?.name)||'TILMO';
@@ -446,7 +447,7 @@ spawnMeadow(){
     }
   }
 }
-resetField(){this.enemies=[];this.shots=this.shots.filter(s=>s.friendly);this.zones=[];this.stageStart=this.t;this.bossSpawned=false;this.eliteSpawned=false;this.spawn=1;}
+resetField(){this.clearTarget();this.enemies=[];this.shots=this.shots.filter(s=>s.friendly);this.zones=[];this.stageStart=this.t;this.bossSpawned=false;this.eliteSpawned=false;this.spawn=1;}
 startChallenge(stage=this.cleared[this.hard?'hard':'normal']+1,hard=this.hard){
   if(!this.canChallenge(stage,hard))return false;
   const fromOutdoor=this.mode==='meadow';
@@ -596,7 +597,7 @@ progressQuest(event){
 }
 enterTown(position=TOWN_SPAWN){
  if(this.state!=='playing'||this.mode==='raid'||this.mode==='rift'||this.inTown||this.p.hp<=0)return false;
- cancelGather(this);
+ cancelGather(this);this.clearTarget();
  this.townBack={x:this.p.x,y:this.p.y};this.inTown=true;Object.assign(this.p,position);this.townPosition={...position};this.townGoal=null;this.townNavigation=null;this.vel={x:0,y:0};this.moving=false;this.emit('town_enter');return true;
 }
 leaveTown(){
@@ -1088,6 +1089,7 @@ hit(e,damage,continuous=false){
   if(!continuous)this.cue(crit?'crit':'hit',{cls:this.job==='mage'?'mage':this.job==='gunner'?'archer':'blade',volume:crit?.88:.55});e.flash=.12;
   if(continuous&&e.damageText?.life>.12){e.damageText.value+=damage;}else{const text={kind:'number',targetId:e.id,x:e.x,y:e.y-e.r*2-12,life:continuous ? .4 : .75,max:continuous ? .4 : .75,value:damage,crit};this.effects.push(text);if(continuous)e.damageText=text;}
   if(e.hp<=0){
+    if(e.id===this.targetId)this.clearTarget();
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
     if(this.mode==='rift')return;
     if(this.mode==='meadow')fieldCombatKill(this,e);
@@ -1174,6 +1176,27 @@ damage(n,source){
   this.p.hp=Math.max(0,this.p.hp-n);this.p.inv=.8;this.cue('hurt');this.emit('damage_taken',{source,damage:n});this.effects.push({kind:'hurt',x:this.p.x,y:this.p.y,life:.25,max:.25});
   if(this.p.hp<=0){if(this.raid?.key){this.raid.fell=true;}else if(this.mode==='raid')this.finishRaid(true);else if(this.mode!=='rift')this.retreat();}
 }
+selectTarget(id){
+  if(this.inTown)return null;
+  const target=this.enemies.find(e=>e.id===id&&e.hp>0);
+  if(!target||Math.hypot(target.x-this.p.x,target.y-this.p.y)>900)return null;
+  if(this.targetId!==id){this.clearTarget();this.targetId=id;}
+  return target;
+}
+clearTarget(){this.targetId=null;this.chase=false;}
+currentTarget(){
+  if(this.targetId===null)return null;
+  const target=this.enemies.find(e=>e.id===this.targetId&&e.hp>0);
+  if(this.inTown||!target||Math.hypot(target.x-this.p.x,target.y-this.p.y)>900){this.clearTarget();return null;}
+  return target;
+}
+cycleTarget(){
+  const targets=this.alive().map(enemy=>({enemy,d:Math.hypot(enemy.x-this.p.x,enemy.y-this.p.y)}))
+    .filter(({d})=>d<=600).sort((a,b)=>a.d-b.d||a.enemy.id-b.enemy.id);
+  const next=targets[(targets.findIndex(({enemy})=>enemy.id===this.targetId)+1)%targets.length];
+  return next?this.selectTarget(next.enemy.id):null;
+}
+inRange(target,range){return !!target&&Math.hypot(target.x-this.p.x,target.y-this.p.y)<=range+16+target.r;}
 alive(){return this.enemies.filter(e=>e.hp>0);}
 nearest(range,from=this.p){let best=null,bestD=range;for(const e of this.enemies){if(e.hp<=0)continue;const d=Math.hypot(e.x-from.x,e.y-from.y);if(d<bestD){best=e;bestD=d;}}return best;}
 within(r,from=this.p){return this.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-from.x,e.y-from.y)<r+e.r*.5);}
