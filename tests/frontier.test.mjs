@@ -280,3 +280,37 @@ test('the camp and Mist shortcut opens after the hero has visited both destinati
  assert.equal(run.crossOutdoorGate(),'mist');
  assert.deepEqual({x:run.p.x,y:run.p.y},gate.arrival);
 });
+
+
+test('party arrivals and guardian fights use the new Frost Range and Ash Marches sites',()=>{
+ const run=new Run(()=>.5,{job:'mage'});
+ run.level=120;
+ for(const id of ['snow','glacier','thunder','cinder','magma','ruins']){
+  run.discoverOutdoor(id);
+  assert.ok(run.enterOutdoor(id),id);
+  const marker=run.outdoorBossMarker();
+  assert.ok(run.joinFriendField(id,{x:marker.x-40,y:marker.y-20}),id);
+  assert.deepEqual({x:run.p.x,y:run.p.y},{x:marker.x,y:marker.y},id);
+  assert.ok(run.summonOutdoorBoss(marker),id);
+  const boss=run.enemies.find(enemy=>enemy.outdoorBoss);
+  assert.ok(boss&&isInArena(boss,boss.r,run.fieldPolygon()),id);
+ }
+});
+
+
+test('AUTO finds and attacks a resident from the spawn in Frost Range and Ash Marches',()=>{
+ for(const id of ['snow','glacier','thunder','cinder','magma','ruins']){
+  const run=new Run(()=>.42,{job:'mage'});
+  const region=outdoorRegion(id);
+  run.level=region.stage+9;
+  const weapon=run.addItem({kind:'weapon',tier:region.spotGear.brute.tier,job:'mage'});
+  assert.ok(run.equipItem(weapon.id),id);
+  assert.ok(run.enterOutdoor(id),id);
+  run.p.inv=60;
+  run.holdPicks=true;
+  const attacked=()=>run.enemies.some(enemy=>enemy.habitat&&enemy.hp<enemy.max);
+  for(let i=0;i<1200&&!attacked();i++)run.update(.05,run.autoInput());
+  assert.ok(attacked(),id);
+  assert.ok(isInArena(run.p,15,run.fieldPolygon()),id);
+ }
+});

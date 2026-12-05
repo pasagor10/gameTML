@@ -1,5 +1,7 @@
 import {isInArena} from './arena.js';
 import {FERN_RIDGE_ART,ridgeSizes,drawRidgeProp,drawRidgeMotion} from './fern-ridge-art.js';
+import {ASH_ART} from './ash-marches-art.js';
+
 import {FROST_ART} from './frost-range-art.js';
 import {regionalDecorations} from './regional-field-art.js';
 import {createIslandRim,drawIsland} from './island-art.js';
@@ -14,7 +16,7 @@ import {glow,line,oval,poly,rnd,rr,sprite} from './town-art.js';
 import {MEADOW_BRIDGE,MEADOW_FALL,MEADOW_STREAM,fieldPools,onLuminaWater} from './lumina-terrain.js';
 
 const TAU=Math.PI*2;
-const regionalArt={...FERN_RIDGE_ART,...FROST_ART};
+const regionalArt={...FERN_RIDGE_ART,...FROST_ART,...ASH_ART};
 const palettes={
   ...regionalArt,
   meadow:{grass:['#75974a','#9eb665','#a7bd70'],road:['#8e9760','#c9ad76','#ecce95'],small:['#f8dda3','#fff8d8','#eaa8bf','#a599de'],stone:['#54685b','#8a9a71','#b1b685']},

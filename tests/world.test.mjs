@@ -11,7 +11,7 @@ import {OUTDOOR_REGIONS,outdoorRegion} from '../src/twilight.js';
 import {LUMINA_FIELDS,luminaField,outdoorLayout,WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
 
 const maps=Object.values(WORLD_MAPS);
-const newMaps=['camp-fern','fern','amber','mist','camp-snow','snow','glacier','thunder'];
+const newMaps=['camp-fern','fern','amber','mist','camp-snow','snow','glacier','thunder','camp-cinder','cinder','magma','ruins'];
 const hunts=maps.filter(map=>map.kind==='hunt');
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const key=({x,y})=>`${x},${y}`;
@@ -241,3 +241,8 @@ function checkRegionalGates(regionId){
 }
 
 test('Frost Range gates and shortcuts connect in both directions',()=>checkRegionalGates('frost-range'));
+
+test('Ash Marches gates and shortcuts connect in both directions with Camp Lotus on the old arena',()=>{
+  assert.equal(outdoorLayout('camp-lotus'),undefined);
+  checkRegionalGates('ash-marches');
+});

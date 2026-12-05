@@ -245,9 +245,9 @@ function fallStill(c,th,geometry){
  }
 }
 // A pool on the rim feeding the fall, drawn over the island top.
-function fallPool(c,th){
+function fallPool(c,th,geometry){
  if(!th.fall)return;
- const [x0,y0]=rimPoint(FALL,GROW-20);
+ const [x0,y0]=rimPoint(FALL,geometry.grow-20,0,geometry);
  c.save();c.translate(x0-10,y0-20);c.rotate(-.5);
  oval(c,0,0,96,46,th.fall==='lava'?'#3a2228':th.lip);
  oval(c,0,-3,80,36,th.fall==='lava'?'#ff7a3a':th.fall==='ice'?'#bfe8fa':'#5cc4e8');
@@ -358,7 +358,7 @@ function viewBox(c){
 export function drawIsland(c,id,time,extra,geometry=FIELD_RIM){
  if(typeof document==='undefined'||!c.getTransform)return;
  const th=islandTheme(id),box=viewBox(c),{grow}=geometry;
- const paint=(g,b)=>{sky(g,th,b,geometry);cliff(g,th,geometry);fallStill(g,th,geometry);top(g,th,b,geometry);if(!geometry.fall)fallPool(g,th);
+ const paint=(g,b)=>{sky(g,th,b,geometry);cliff(g,th,geometry);fallStill(g,th,geometry);top(g,th,b,geometry);if(!geometry.fall)fallPool(g,th,geometry);
   if(extra){g.save();rimPath(g,grow,0,geometry);g.clip();extra(g,b);g.restore();}
   if(geometry===FIELD_RIM||geometry.portals)hedge(g,th,b,geometry);};
  for(let cx=Math.floor(box.l/CHUNK);cx<=Math.floor(box.r/CHUNK);cx++)
