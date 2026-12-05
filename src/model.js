@@ -107,6 +107,7 @@ export function migrateHard(r){
 export const SKILL_CD={...EXTRA_CD,ice:1,spark:1,gust:1.4,whirl:2,wave:1,judgement:1.8,meteor:2.2,vortex:2.4,nova:1.6,scatter:1,grenade:1.6,
   charge:1.4,quake:1.8,bladerain:2,blizzard2:2.4,thunder:1.6,beam:1.4,rocket:1.2,mine:2.6,barrage:2,heavensword:5,dragonstorm:5,worldsplitter:6,starfall:5,singularity:6,divinenova:6,orbital:5,annihilation:5,railgun:6};
 export const BASE_CD=2.2;
+export const ATTACK_RANGE=Object.freeze({novice:70,knight:70,assassin:60,drunkard:75,cleric:260,mage:320,archer:400,gunner:380});
 // Mana (v0.31): every cast skill costs MP, so AUTO can no longer chain every slot forever.
 // Cost grows with the skill's cooldown weight and the hero's level; the pool and its regen grow
 // with level and class. Regen covers roughly half of what a full bar of slots would spend, so a
@@ -1176,14 +1177,15 @@ damage(n,source){
   this.p.hp=Math.max(0,this.p.hp-n);this.p.inv=.8;this.cue('hurt');this.emit('damage_taken',{source,damage:n});this.effects.push({kind:'hurt',x:this.p.x,y:this.p.y,life:.25,max:.25});
   if(this.p.hp<=0){if(this.raid?.key){this.raid.fell=true;}else if(this.mode==='raid')this.finishRaid(true);else if(this.mode!=='rift')this.retreat();}
 }
-selectTarget(id){
+selectTarget(id,automatic=false){
   if(this.inTown)return null;
   const target=this.enemies.find(e=>e.id===id&&e.hp>0);
   if(!target||Math.hypot(target.x-this.p.x,target.y-this.p.y)>900)return null;
   if(this.targetId!==id){this.clearTarget();this.targetId=id;}
+  this.targetManual=!automatic;
   return target;
 }
-clearTarget(){this.targetId=null;this.chase=false;}
+clearTarget(){this.targetId=null;this.chase=false;this.targetManual=false;}
 currentTarget(){
   if(this.targetId===null)return null;
   const target=this.enemies.find(e=>e.id===this.targetId&&e.hp>0);
@@ -1197,6 +1199,11 @@ cycleTarget(){
   return next?this.selectTarget(next.enemy.id):null;
 }
 inRange(target,range){return !!target&&Math.hypot(target.x-this.p.x,target.y-this.p.y)<=range+16+target.r;}
+targetMovement(target,range){
+  if(!target||this.inRange(target,range))return {x:0,y:0};
+  const x=target.x-this.p.x,y=target.y-this.p.y,d=Math.hypot(x,y);
+  return {x:x/d,y:y/d};
+}
 alive(){return this.enemies.filter(e=>e.hp>0);}
 nearest(range,from=this.p){let best=null,bestD=range;for(const e of this.enemies){if(e.hp<=0)continue;const d=Math.hypot(e.x-from.x,e.y-from.y);if(d<bestD){best=e;bestD=d;}}return best;}
 within(r,from=this.p){return this.enemies.filter(e=>e.hp>0&&Math.hypot(e.x-from.x,e.y-from.y)<r+e.r*.5);}
@@ -1205,6 +1212,20 @@ later(t,fn){this.delayed.push({t,fn});}
 blast(x,y,r,damage,lv=1,style='fire',skill=null){this.cue(style==='holy'?'smite':'slam',{volume:.7});this.effects.push({kind:'explosion',x,y,r,lv,style,skill,life:.4+.04*lv,max:.4+.04*lv});for(const e of this.within(r,{x,y}))this.hit(e,damage);}
 fire(x,y,angle,speed,props){this.shots.push({x,y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,friendly:true,hit:new Set(),...props});}
 
+fireAt(target,y,speed,props,spread=0){
+  const x=this.p.x,angle=Math.atan2(target.y-y,target.x-x);
+  this.fire(x,y,angle+spread,speed,{life:1.25,steerAfter:this.t+.045,...props,targetId:target.id,travelSpeed:speed});
+}
+advanceShot(shot,dt){
+  const target=shot.targetId===undefined?null:this.enemies.find(e=>e.id===shot.targetId&&e.hp>0);
+  if(shot.targetId!==undefined&&!target){shot.life=0;return;}
+  if(target&&this.t>=shot.steerAfter){
+    const dx=target.x-shot.x,dy=target.y-shot.y,d=Math.hypot(dx,dy)||1;
+    const speed=dt>0?Math.min(shot.travelSpeed,d/dt):shot.travelSpeed;
+    shot.vx=dx/d*speed;shot.vy=dy/d*speed;
+  }
+  shot.x+=shot.vx*dt;shot.y+=shot.vy*dt;shot.life-=dt;
+}
 dodgeLeft(){return Math.max(0,this.dodgeReadyAt-this.t);}
 canDodge(){return this.state==='playing'&&!this.inTown&&this.p.hp>0&&this.dodgeLeft()<=0;}
 dodge(input){
@@ -1236,32 +1257,41 @@ move(dt,input){
   this.moving=dt>0&&traveled/dt>18;
 }
 
-basicAttack(dt,speed,area){
-  this.attack-=dt;if(this.attack>0)return;
-  if(extraBasic(this,speed,area))return;
+basicAttack(dt,speed,area,enabled=true){
+  this.attack=Math.max(0,this.attack-dt);
+  if(!enabled)return;
+  const target=this.currentTarget();
+  if(this.attack>0||!this.inRange(target,ATTACK_RANGE[this.job]))return;
+  if(extraBasic(this,speed,area,target))return;
   const p=this.p,tier=this.weaponTier,job=this.job,power=this.power();
+  const a=Math.atan2(target.y-p.y,target.x-p.x);this.aim=a;
   if(job==='gunner'){
-    const target=this.nearest(300*area);if(!target)return;
     this.attack=(tier>=5?.21:.3)/speed;this.swing=.12;this.cue('shot',{heavy:tier>=4,volume:.6});
-    const a=Math.atan2(target.y-(p.y-30),target.x-p.x),count=tier>=3?3:tier>=2?2:1,pierce=tier>=3?2:tier>=1?1:0;this.aim=a;
-    for(let i=0;i<count;i++)this.fire(p.x,p.y-30,a+(i-(count-1)/2)*.12,620,{life:.6,physical:true,style:'bullet',tier,pierce,damage:(9+this.level*.8)*power,blast:tier>=4?55:0});
+    const count=tier>=3?3:tier>=2?2:1;
+    for(let i=0;i<count;i++)this.fireAt(target,p.y-30,620,{physical:true,style:'bullet',tier,damage:(9+this.level*.8)*power,blast:tier>=4?55:0},(i-(count-1)/2)*.12);
     this.effects.push({kind:'muzzle',x:p.x+Math.cos(a)*30,y:p.y-30+Math.sin(a)*30,a,tier,life:.08,max:.08});return;
   }
   if(job==='mage'){
-    const r=150*area*(tier>=1?1.1:1)*(tier>=4?1.15:1),near=this.within(r);if(!near.length)return;
-    this.attack=(tier>=5?.56:.75)/speed;this.swing=.2;this.cue('spell',{volume:.6});const dmg=(16+this.level*1.4)*power;
-    this.effects.push({kind:'arcane',x:p.x,y:p.y,r,tier,life:.35,max:.35});for(const e of near)this.hit(e,dmg);
-    if(tier>=2)this.later(.35,()=>{this.effects.push({kind:'arcane',x:this.p.x,y:this.p.y,r:r*.8,tier,life:.3,max:.3});for(const e of this.within(r*.8))this.hit(e,dmg*.5);});
-    if(tier>=3){let from=p;for(const e of this.closestList(320*area,3)){this.effects.push({kind:'lightning',x:from.x,y:from.y,tx:e.x,ty:e.y,life:.25,max:.25});this.hit(e,dmg*.6);from=e;}}
+    this.attack=(tier>=5?.56:.75)/speed;this.swing=.2;this.cue('spell',{volume:.6});
+    this.fireAt(target,p.y-36,570,{style:'orb',tier,damage:(16+this.level*1.4)*power});
     return;
   }
   const knight=job==='knight',r=(knight?120:110)*area*(knight&&tier>=1?1.1:1);
-  const target=this.nearest(knight&&tier>=2?320*area:r);if(!target)return;
   this.attack=(knight?(tier>=5?.45:.6):.65)/speed;this.swing=.2;this.cue(knight&&tier>=2?'slash':'swing');
-  const dmg=(18+this.level*1.5)*(knight?1.3:1)*power,a=Math.atan2(target.y-p.y,target.x-p.x);this.aim=a;
-  this.effects.push({kind:'slash',x:p.x,y:p.y,r,tier:knight?tier:-1,life:.3,max:.3});for(const e of this.within(r))this.hit(e,dmg);
-  if(knight&&tier>=4)this.later(.15,()=>{this.effects.push({kind:'slash',x:this.p.x,y:this.p.y,r,tier,life:.25,max:.25});for(const e of this.within(r))this.hit(e,dmg*.6);});
-  if(knight&&tier>=2){const n=tier>=3?3:1,wa=Math.atan2(target.y-(p.y-20),target.x-p.x);for(let i=0;i<n;i++)this.fire(p.x,p.y-20,wa+(i-(n-1)/2)*.28,380,{life:.8,style:'crescent',tier,damage:dmg*.7,radius:24});}
+  const damage=(18+this.level*1.5)*(knight?1.3:1)*power;
+  this.effects.push({kind:'slash',x:p.x,y:p.y,r,tier:knight?tier:-1,life:.3,max:.3});
+  this.hit(target,damage);
+  if(!knight)return;
+  const origin={x:target.x,y:target.y};
+  for(const enemy of this.within(r,origin))if(enemy!==target)this.hit(enemy,damage);
+  if(tier>=4)this.later(.15,()=>{
+    this.effects.push({kind:'slash',...origin,r,tier,life:.25,max:.25});
+    for(const enemy of this.within(r,origin))this.hit(enemy,damage*.6);
+  });
+  if(tier>=2){
+    const n=tier>=3?3:1,angle=Math.atan2(target.y-(p.y-20),target.x-p.x);
+    for(let i=0;i<n;i++)this.fire(p.x,p.y-20,angle+(i-(n-1)/2)*.28,380,{life:.8,style:'crescent',tier,damage:damage*.7,radius:24});
+  }
 }
 
 frostChainReady(){return this.skills.ice>=3&&this.skills.spark>=3&&this.slots.includes('ice')&&this.slots.includes('spark');}
@@ -1400,13 +1430,17 @@ autoInput(){
   if(this.inTown||this.gathering)return{x:0,y:0};
   const defending=this.mode==='meadow'&&this.fieldActivity?.event.phase==='active'&&FIELD_CONTENT[this.outdoorRegion].kind==='defend';
   const center=defending?FIELD_POINTS[this.outdoorRegion].find(mark=>mark.kind==='event'):null;
+  let current=this.currentTarget();
+  if(!current||(!this.targetManual&&!this.inRange(current,ATTACK_RANGE[this.job]))){
+    current=this.selectTarget(this.nearest(900)?.id,true)||current;
+  }
   const p=this.p,keep={knight:70,mage:95,gunner:190,archer:230,assassin:65,cleric:125,drunkard:55}[this.job]||75;let x=0,y=0,threat=0;
   for(const e of this.enemies){
     if(e.hp<=0)continue;const w=e.warn;
     if(w&&w.kind==='dash'){const dx=w.x-w.ox,dy=w.y-w.oy,l=dx*dx+dy*dy||1,u=Math.max(0,Math.min(1,((p.x-w.ox)*dx+(p.y-w.oy)*dy)/l)),cx=w.ox+u*dx,cy=w.oy+u*dy,d=Math.hypot(p.x-cx,p.y-cy)||1;if(d<80){x+=(p.x-cx)/d*4;y+=(p.y-cy)/d*4;threat+=4;}}
     else if(w&&w.kind==='meteor'){for(const q of w.pts){const d=Math.hypot(p.x-q.x,p.y-q.y)||1;if(d<w.r+25){x+=(p.x-q.x)/d*4;y+=(p.y-q.y)/d*4;threat+=4;}}}
     else if(w&&w.kind!=='nova'&&w.kind!=='summon'&&w.kind!=='shot3'){const r=w.kind==='shot'?45:(w.r||95)+20,d=Math.hypot(p.x-w.x,p.y-w.y)||1;if(d<r){x+=(p.x-w.x)/d*4;y+=(p.y-w.y)/d*4;threat+=4;}}
-    const d=Math.hypot(p.x-e.x,p.y-e.y)||1,danger=e.r+keep*(e.type==='boss'?1.5:1);
+    const d=Math.hypot(p.x-e.x,p.y-e.y)||1,danger=e.r+Math.min(ATTACK_RANGE[this.job]-.5,keep*(e.type==='boss'?1.5:1));
     if(d<danger){const f=(danger-d)/danger*2.2;x+=(p.x-e.x)/d*f;y+=(p.y-e.y)/d*f;threat+=f;}
   }
   if(this.rift?.hazard){
@@ -1416,7 +1450,7 @@ autoInput(){
   for(const s of this.shots){if(s.friendly)continue;const d=Math.hypot(p.x-s.x,p.y-s.y)||1;if(d<70){x+=-s.vy/150*1.5;y+=s.vx/150*1.5;}}
   if(threat<1.5){
     let goal=null,best=Infinity;for(const g of [...this.loot,...this.gems,...this.coins]){const d=Math.hypot(p.x-g.x,p.y-g.y);if(d<best&&d<500){best=d;goal=g;}}
-    if(!goal){const e=this.nearest(2000);if(e&&Math.hypot(e.x-p.x,e.y-p.y)>keep+e.r+50)goal=e;}
+    if(!goal){const e=current||this.nearest(2000);if(e&&!this.inRange(e,ATTACK_RANGE[this.job]*.9))goal=e;}
     if(goal){const d=Math.hypot(goal.x-p.x,goal.y-p.y)||1;x+=(goal.x-p.x)/d;y+=(goal.y-p.y)/d;}
   }
   const r=Math.hypot(p.x,p.y);if(this.mode!=='meadow'&&r>560){x-=p.x/r*(r-560)/200;y-=p.y/r*(r-560)/200;}
@@ -1468,7 +1502,10 @@ stepHabitatPatrol(enemy,dt,playerDistance){
 update(dt,input={x:0,y:0},autoCombat=true){
   if(this.state!=='playing')return;dt=Math.min(.05,Math.max(0,dt));if(this.inTown){stepTown(this,dt,input);this.townPosition={x:this.p.x,y:this.p.y};return;}this.t+=dt;const p=this.p;
   if(this.raid?.key&&(!this.raid.room||this.raid.fell)){this.raidStep(dt);return;}
-  this.move(dt,input);p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
+  if(autoCombat&&!this.currentTarget())this.selectTarget(this.nearest(900)?.id,true);
+  const walking=Math.hypot(input.x||0,input.y||0)>.1;
+  if(walking&&!autoCombat)this.chase=false;
+  this.move(dt,this.chase&&!walking&&!autoCombat?this.targetMovement(this.currentTarget(),ATTACK_RANGE[this.job]):input);p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
   const st=this.t-this.stageStart,info=stageInfo(this.stage),opening=this.mode==='challenge'&&!this.hard&&this.stage<=3,guardianUp=this.bossSpawned&&this.enemies.some(e=>e.guardian&&e.hp>0);
   if(this.mode==='meadow'){
     if(!this.holdPicks){
@@ -1502,8 +1539,8 @@ update(dt,input={x:0,y:0},autoCombat=true){
   if(this.t>=8&&!this.welcome){this.welcome=true;for(let i=0;i<5;i++){const point=this.constrainField({x:p.x+Math.cos(i*1.25)*40,y:p.y+Math.sin(i*1.25)*40},8);this.gems.push({...point,value:1});}this.emit('crystal_burst');}
   const speed=1+(this.skills.haste||0)*.15,area=1+(this.skills.area||0)*.2;
   const attackSpeed=speed*(1+.08*(this.skills.quickdraw||0));
-  if(autoCombat||input.attack)this.basicAttack(dt,attackSpeed,area);
-  else this.attack=Math.max(0,this.attack-dt);
+  if(!this.currentTarget()&&input.attack)this.selectTarget(this.nearest(300)?.id);
+  this.basicAttack(dt,attackSpeed,area,autoCombat||input.attack||this.chase);
   this.regenMana(dt);this.tickSkills(dt*speed,area,autoCombat);
   if(this.combatSkillActive('drone',autoCombat))this.drones(dt);
   if(autoCombat&&this.mode!=='raid'&&this.mode!=='rift')this.allyStep(dt);
@@ -1545,7 +1582,7 @@ update(dt,input={x:0,y:0},autoCombat=true){
   }
   e.x=w.x;e.y=w.y;this.cue('slam');this.effects.push({kind:'gust',x:e.x,y:e.y,r:65,life:.4,max:.4});}else{const R=w.r||95;this.cue('slam');this.effects.push({kind:'slam',x:w.x,y:w.y,r:R,life:.4,max:.4});if(Math.hypot(p.x-w.x,p.y-w.y)<R)this.damage(w.dmg||(e.rage?32:25),e.type);}e.warn=null;}}
   }
-  for(const s of this.shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(s.friendly){for(const e of this.enemies){if(s.life<=0)break;if(e.hp>0&&!s.hit.has(e.id)&&Math.hypot(s.x-e.x,s.y-e.y)<e.r+(s.radius||10)){s.hit.add(e.id);this.hit(e,s.damage);if(s.slows)e.slow=1.6;if(s.style==='ice')e.frostUntil=this.t+1.6;if(s.blast)this.blast(s.x,s.y,s.blast,s.damage*.5);if(s.pierce!==undefined&&s.pierce--<=0)s.life=0;}}}else if(Math.hypot(s.x-p.x,s.y-p.y)<22){this.damage(12,s.boss?'boss_projectile':'arrow');s.life=0;}}
+  for(const s of this.shots){this.advanceShot(s,dt);if(s.friendly){for(const e of this.enemies){if(s.life<=0)break;if(e.hp>0&&(s.targetId===undefined||s.targetId===e.id)&&!s.hit.has(e.id)&&Math.hypot(s.x-e.x,s.y-e.y)<e.r+(s.radius||10)){s.hit.add(e.id);this.hit(e,s.damage);if(s.slows)e.slow=1.6;if(s.style==='ice')e.frostUntil=this.t+1.6;if(s.blast)this.blast(s.x,s.y,s.blast,s.damage*.5);if(s.targetId!==undefined||(s.pierce!==undefined&&s.pierce--<=0))s.life=0;}}}else if(Math.hypot(s.x-p.x,s.y-p.y)<22){this.damage(12,s.boss?'boss_projectile':'arrow');s.life=0;}}
   this.petStep(dt,autoCombat);this.magnetClock=Math.max(0,this.magnetClock-dt);this.shopClock=Math.max(0,this.shopClock-dt);this.buffs.xp=Math.max(0,this.buffs.xp-dt);this.buffs.gold=Math.max(0,this.buffs.gold-dt);
   this.potionClock=Math.max(0,this.potionClock-dt);if(autoCombat&&this.p.hp>0&&this.p.hp<this.maxHp*this.potionAt)this.usePotion();
   for(const g of this.gems){const d=Math.hypot(p.x-g.x,p.y-g.y);if(g.pull&&d>=120){const step=Math.min(d,900*dt);g.x+=(p.x-g.x)/(d||1)*step;g.y+=(p.y-g.y)/(d||1)*step;}else if(d<120){const step=Math.min(d,Math.max(90,280-d)*dt);g.x+=(p.x-g.x)/(d||1)*step;g.y+=(p.y-g.y)/(d||1)*step;}if(d<20){const xp=g.value*(this.buffs.xp>0?2:1)*(1+.005*this.mapBadgeCount());this.xp+=xp;this.xpEarned+=xp;g.collected=true;this.cue('coin',{volume:g.gold?.8:.35});if(g.gold)this.effects.push({kind:'xpText',x:g.x,y:g.y-20,life:.9,max:.9,value:xp});}}

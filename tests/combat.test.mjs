@@ -1,7 +1,7 @@
 import {isInArena} from '../src/arena.js';
 import test from 'node:test';import assert from 'node:assert/strict';import {Run,evolutions,stageQuota,activeSlots} from '../src/model.js';
 const advance=(r,seconds,input={x:0,y:0})=>{for(let i=0;i<seconds*20&&r.state==='playing';i++)r.update(.05,input);};
-test('first level-up gives a skill point without pausing; a novice spends it automatically and fills a slot',()=>{const r=new Run(()=>.4);advance(r,55);assert.equal(r.state,'playing');assert.ok(r.level>=2);assert.ok(r.kills>0);assert.equal(r.skillPoints,0);assert.ok(r.spentPoints()>=1);assert.ok(r.slots.length>=1);});
+test('first level-up gives a skill point without pausing; a novice spends it automatically and fills a slot',()=>{const r=new Run(()=>.4);for(let i=0;i<65*20&&r.level<2;i++)r.update(.05,r.autoInput());assert.equal(r.state,'playing');assert.ok(r.level>=2);assert.ok(r.kills>0);assert.equal(r.skillPoints,0);assert.ok(r.spentPoints()>=1);assert.ok(r.slots.length>=1);});
 test('a classed hero keeps level-up skill points for manual learning',()=>{const r=new Run(()=>.4);r.job='knight';r.xp=r.need;r.checkLevel();assert.equal(r.skillPoints,1);assert.ok(r.learn('fire'));assert.deepEqual(r.slots,['fire']);assert.equal(r.skills.fire,1);});
 test('keyboard direction eases to normalized speed and world stays bounded',()=>{const r=new Run();r.enemies=[];r.spawn=1000;r.update(.05,{x:1,y:1});const first=Math.hypot(r.p.x,r.p.y);assert.ok(first>0&&first<7.25);for(let i=0;i<10;i++)r.update(.05,{x:1,y:1});assert.ok(Math.abs(Math.hypot(r.vel.x,r.vel.y)-145)<1);r.p.x=780;r.update(.05,{x:1,y:0});assert.ok(isInArena(r.p,16));});
 test('learning respects points, hero level, slots and max level; evolutions need both prerequisites',()=>{

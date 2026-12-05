@@ -1,13 +1,21 @@
 import {EXTRA_CLASSES,EXTRA_SKILLS} from './extra-classes.js';
-export function extraBasic(r,speed,area){
+export function extraBasic(r,speed,area,e){
  if(!EXTRA_CLASSES.some(c=>c.id===r.job))return false;
- const p=r.p,t=r.weaponTier,job=r.job,range=(job==='archer'?420:job==='assassin'?115:job==='drunkard'?125:190)*area,e=r.nearest(range);if(!e)return true;
+ const p=r.p,t=r.weaponTier,job=r.job;
  r.attack=(job==='archer'?.65:job==='assassin'?.27:job==='drunkard'?.5:.85)/(speed*(t>=5?1.2:1));r.swing=.2;
- const a=Math.atan2(e.y-p.y,e.x-p.x);r.aim=a;const power=r.power();
- if(job==='archer'){const n=t>=3?3:1;for(let i=0;i<n;i++)r.fire(p.x,p.y-15,a+(i-(n-1)/2)*.1,640,{life:.85,physical:true,style:'arrow',tier:t,pierce:t>=1?2:1,damage:(22+1.5*r.level)*power,radius:7});r.cue('swing',{volume:.4});}
- else if(job==='assassin'){for(const q of r.within(range))r.hit(q,(11+.85*r.level)*power);r.effects.push({kind:'slash',x:p.x,y:p.y,r:range,tier:t,life:.18,max:.18});r.cue('slash',{volume:.4});}
- else if(job==='drunkard')squeeze(r,range,t,power);
- else{r.blast(e.x,e.y,65*area,(24+1.8*r.level)*power,1,'holy');r.cue('holy',{volume:.35});}
+ r.aim=Math.atan2(e.y-p.y,e.x-p.x);const power=r.power();
+ if(job==='archer'){
+  const n=t>=3?3:1;
+  for(let i=0;i<n;i++)r.fireAt(e,p.y-15,640,{physical:true,style:'arrow',tier:t,damage:(22+1.5*r.level)*power,radius:7},(i-(n-1)/2)*.1);
+  r.cue('swing',{volume:.4});
+ }else if(job==='assassin'){
+  r.hit(e,(11+.85*r.level)*power);
+  r.effects.push({kind:'slash',x:p.x,y:p.y,r:90,tier:t,life:.18,max:.18});r.cue('slash',{volume:.4});
+ }else if(job==='drunkard')squeeze(r,e,t,power);
+ else{
+  r.fireAt(e,p.y-32,575,{style:'orb',tier:t,damage:(24+1.8*r.level)*power,blast:65*area});
+  r.cue('holy',{volume:.35});
+ }
  return true;
 }
 export function castExtra(r,area,ids,mult){
@@ -30,14 +38,12 @@ export function castExtra(r,area,ids,mult){
 }
 // Drunkard basic attack: grab the nearest monsters, drag them in and squeeze.
 // A grabbed monster that is nearly dead is crushed outright (bosses excepted).
-function squeeze(r,range,t,power){
- const p=r.p,n=t>=4?3:t>=2?2:1,dmg=(15+1.2*r.level)*power*(t>=1?1.15:1);
- for(const q of r.closestList(range,n)){
-  if(q.type!=='boss'){const a=Math.atan2(q.y-p.y,q.x-p.x),d=Math.max(28,q.r+22);q.x=p.x+Math.cos(a)*d;q.y=p.y+Math.sin(a)*d;}
-  r.hit(q,dmg);if(t>=3)r.later(.15,()=>r.hit(q,dmg*.5));
-  if(q.hp>0&&q.type!=='boss'&&q.hp<q.max*.12)r.hit(q,q.hp+1);
-  r.effects.push({kind:'squeeze',x:q.x,y:q.y,r:(q.r||16)+12,life:.32,max:.32});
- }
+function squeeze(r,q,t,power){
+ const p=r.p,dmg=(15+1.2*r.level)*power*(t>=1?1.15:1);
+ if(q.type!=='boss'){const a=Math.atan2(q.y-p.y,q.x-p.x),d=Math.max(28,q.r+22);q.x=p.x+Math.cos(a)*d;q.y=p.y+Math.sin(a)*d;}
+ r.hit(q,dmg);if(t>=3)r.later(.15,()=>r.hit(q,dmg*.5));
+ if(q.hp>0&&q.type!=='boss'&&q.hp<q.max*.12)r.hit(q,q.hp+1);
+ r.effects.push({kind:'squeeze',x:q.x,y:q.y,r:(q.r||16)+12,life:.32,max:.32});
  r.pose={kind:'hug',life:.32,max:.32};r.cue('slash',{volume:.4});
 }
 // Drunkard camera flash: a blinding burst on several monsters that leaves them dazed (slowed).

@@ -874,7 +874,11 @@ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now(),mouse:e.poi
  if((p?.mouse||tap)&&run.state==='playing'){
   const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
   const target=!p.dragged&&!run.inTown&&targetAt(screenToWorld(sx,sy),p.mouse?14:22);
-  if(target){walkGoal=null;run.selectTarget(target.id);}else walkTo(sx,sy);
+  if(target){
+   const engage=run.targetId===target.id||(p.mouse&&clickAttacks);
+   walkGoal=null;
+   if(run.selectTarget(target.id))run.chase=engage;
+  }else walkTo(sx,sy);
  }});canvas.addEventListener('pointercancel',clearInput);
 function targetAt(point,padding){
  let target=null,distance=Infinity;
@@ -885,6 +889,9 @@ function targetAt(point,padding){
  }
  return target;
 }
+const CLICK_ATTACK_KEY='tilmo-click-attacks';
+let clickAttacks=true;
+try{clickAttacks=localStorage.getItem(CLICK_ATTACK_KEY)!=='false';}catch{}
 const TARGET_NAMES={slime:'สไลม์',runner:'หมาป่า',bramble:'อสูรหนาม',emberbat:'ค้างคาวเพลิง',spitter:'เห็ดพ่นพิษ',brute:'โกเลม',archer:'นักธนู',frostmite:'ไรน้ำแข็ง',elite:'มอนสเตอร์ชั้นยอด',boss:'ผู้พิทักษ์',bomber:'ตัวระเบิด',imp:'อิมพ์'};
 function targetHud(){
  const target=run.state==='playing'?run.currentTarget():null;
@@ -1037,7 +1044,9 @@ if(run.state==='market'){
  onClose:()=>{marketPanel=null;run.state='playing';uiState='';}});
  return;
 }if(run.state==='skills'){clearInput();renderSkills();return;}if(run.state==='regionMap'){clearInput();renderRegionMap();return;}if(run.state==='guardDialogue'){renderGuardDialogue();return;}if(run.state==='questLog'){renderQuestLog();return;}if(run.state==='pets'){clearInput();renderPets();return;}if(run.state==='topup'){clearInput();renderTopupInGame();return;}if(run.state==='goldPacks'){clearInput();openGoldPacks({root:overlay,getRun:()=>run,getCharacter:()=>characterStore.active,save:saveRun,onClose:closePanel,onTopup:showTopup});return;}if(run.state==='party'){clearInput();renderParty();return;}if(run.state==='ranking'){clearInput();renderRanking();return;}if(run.state==='riftResult'){clearInput();renderRiftResult();return;}if(run.state==='raidResult'){clearInput();renderRaidResult();return;}
-if(run.state==='paused'){overlay.innerHTML='<div class="panel"><h2>พักการผจญภัย</h2><button class="primary" id="resume">กลับเข้าสนาม ↗</button><button class="secondary" id="questLogPause">บันทึกภารกิจ</button><button class="secondary" id="editLookPause">✎ แต่งหน้าตา</button><button class="secondary" id="switchCharacter">เลือกตัวละครอื่น</button><button class="secondary" id="contactDev">✉ ติดต่อทีมพัฒนา</button></div>';$('resume').onclick=pause;$('questLogPause').onclick=()=>openJournal('main',null,'paused');$('editLookPause').onclick=renderLookInGame;$('switchCharacter').onclick=showCharacterLobby;$('contactDev').onclick=contactDev;$('resume').focus();}
+if(run.state==='paused'){overlay.innerHTML='<div class="panel"><h2>พักการผจญภัย</h2><label class="click-attack-setting"><input type="checkbox" id="clickAttackSetting"> คลิกมอนสเตอร์เพื่อวิ่งเข้าโจมตีทันที</label><button class="primary" id="resume">กลับเข้าสนาม ↗</button><button class="secondary" id="questLogPause">บันทึกภารกิจ</button><button class="secondary" id="editLookPause">✎ แต่งหน้าตา</button><button class="secondary" id="switchCharacter">เลือกตัวละครอื่น</button><button class="secondary" id="contactDev">✉ ติดต่อทีมพัฒนา</button></div>';const clickSetting=$('clickAttackSetting');clickSetting.checked=clickAttacks;
+clickSetting.onchange=()=>{clickAttacks=clickSetting.checked;try{localStorage.setItem(CLICK_ATTACK_KEY,String(clickAttacks));}catch{}};
+$('resume').onclick=pause;$('questLogPause').onclick=()=>openJournal('main',null,'paused');$('editLookPause').onclick=renderLookInGame;$('switchCharacter').onclick=showCharacterLobby;$('contactDev').onclick=contactDev;$('resume').focus();}
 if(run.state==='ended'){if(!saved){saved=true;try{characterStore.removeItem(SAVE_KEY);characterStore.setItem('tilmo-stash',JSON.stringify(run.stash()));}catch{}history.push({at:new Date().toISOString(),reason:run.result,kills:run.kills,level:run.level,stage:run.stage,weaponTier:run.weaponTier,job:run.job,events:run.events});history=history.slice(-20);try{characterStore.setItem('tilmo-runs',JSON.stringify(history));}catch{}}const cleared=run.bossesDefeated;overlay.innerHTML=`<div class="panel intro"><div class="eyebrow">${cleared?`${cleared} GUARDIAN${cleared>1?'S':''} DOWN`:'ANOTHER BUILD. ANOTHER CHANCE.'}</div><h2>${cleared?`ไปได้ถึงด่าน ${run.stage}!`:'การผจญภัยยังไม่จบ'}</h2><p>${run.result==='boss'?'ผู้พิทักษ์โจมตีคุณล้ม ลองหลบวงเตือนสีแดง':'ฝูงศัตรูล้อมคุณได้ ลองเก็บระยะและอัปเกรดอาวุธ'}<br>ด่าน ${run.stage} · Lv.${run.level} · กำจัด ${run.kills} ตัว · ${Math.floor(run.t/60)}:${String(Math.floor(run.t%60)).padStart(2,'0')}</p><p style="font-size:12px">${run.job==='novice'?'ดาบฝึกหัด':`${weaponName(run.job,run.weaponTier)} · ${TIERS[run.weaponTier].label}`}<br>${SKILLS.filter(s=>run.skills[s.id]).map(s=>`${s.name} ${run.skills[s.id]}`).join(' · ')||'ยังไม่มีสกิล'}</p><button class="primary" id="again">ลอง Build ใหม่ ↗</button><button class="secondary" id="switchCharacter">เลือกตัวละครอื่น</button><button class="secondary" id="export">ดาวน์โหลดผลทดสอบ</button><small>สถิติ ${history.length} รอบเก็บเฉพาะเครื่องนี้</small></div>`;$('again').onclick=start;$('switchCharacter').onclick=showCharacterLobby;$('again').focus();$('export').onclick=()=>{const blob=new Blob([JSON.stringify(history,null,2)],{type:'application/json'}),a=document.createElement('a'),u=URL.createObjectURL(blob);a.href=u;a.download='tilmo-playtest.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);};}}
 function ellipse(x,y,rx,ry,color){ctx.fillStyle=color;ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);ctx.fill();}
 function line(x,y,tx,ty,color,width=2){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(tx,ty);ctx.stroke();}
@@ -1402,7 +1411,11 @@ for(const m of party.list()){if(!allyHere(m))continue;const s=m.s,a=m.ally||{},s
 for(const d of run.combatSkillActive('drone',autoPlay)?run.dronePositions():[])drawDrone(ctx,d,run.t,run.weaponTier);
 if(artStyle==='painted'&&!sceneStatus.ground)for(let i=0;i<20;i++){const a=i*2.399;tree(Math.cos(a)*(720+(i%3)*110),Math.sin(a)*(720+(i%3)*110),1+(i%3)*.2);}
 if(run.skills.fire){const n=run.evolved.inferno?6:1+run.skills.fire,r=85*(1+(run.skills.area||0)*.2);for(let i=0;i<n;i++){const a=run.t*2.4+i*Math.PI*2/n,x=run.p.x+Math.cos(a)*r,y=run.p.y+Math.sin(a)*r;drawFire(ctx,x,y,a,run.t,run.evolved.inferno);}}
-for(const s of run.shots){if(s.friendly&&drawShot(ctx,s,run.t))continue;if(s.friendly){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(Math.atan2(s.vy,s.vx));glow(ctx,0,0,22,'#8feaff50');line(-30,0,2,0,s.physical?'#c2ffd8':'#8eeaff',5);poly([[12,0],[-3,-7],[-9,0],[-3,7]],'#efffff','#8cd8f5');ctx.restore();}else{ellipse(s.x,s.y,7,7,'#ffad7c');line(s.x-s.vx*.08,s.y-s.vy*.08,s.x,s.y,'#ffe1a3',3);}}
+for(const s of run.shots){if(s.friendly&&s.style==='orb'){
+ ctx.save();ctx.translate(s.x,s.y-10);ctx.rotate(Math.atan2(s.vy,s.vx));
+ glow(ctx,0,0,22,'#8feaff80');line(-28,0,0,0,'#96b9ff',6);
+ ellipse(0,0,10,9,'#a7e7ff');ellipse(3,-2,4,4,'#fff7dd');ctx.restore();continue;
+ }if(s.friendly&&drawShot(ctx,s,run.t))continue;if(s.friendly){ctx.save();ctx.translate(s.x,s.y);ctx.rotate(Math.atan2(s.vy,s.vx));glow(ctx,0,0,22,'#8feaff50');line(-30,0,2,0,s.physical?'#c2ffd8':'#8eeaff',5);poly([[12,0],[-3,-7],[-9,0],[-3,7]],'#efffff','#8cd8f5');ctx.restore();}else{ellipse(s.x,s.y,7,7,'#ffad7c');line(s.x-s.vx*.08,s.y-s.vy*.08,s.x,s.y,'#ffe1a3',3);}}
 for(const f of run.effects){if(f.kind==='number')continue;ctx.save();ctx.globalAlpha=Math.min(1,f.life/f.max*2);const progress=1-f.life/f.max;if(f.kind==='xpText'){ctx.font='bold 18px "Chakra Petch",sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffd84a';ctx.strokeStyle='#5a3d08';ctx.lineWidth=3;const label=`+${f.value} EXP`;ctx.strokeText(label,f.x,f.y-progress*40);ctx.fillText(label,f.x,f.y-progress*40);}else if(!drawSkillEffect(ctx,f,run.t)){drawEffect(ctx,f,run.t);}ctx.restore();}drawDamageNumbers(ctx,run.effects,z);ctx.restore();
 }
 function frame(now){try{tick(now);}catch(error){console.error('frame error',error);reportClientIssue();}requestAnimationFrame(frame);}

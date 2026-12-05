@@ -44,3 +44,5 @@
   #game #targetFrame { top: max(5px, env(safe-area-inset-top)); width: min(235px, 32vw); }
   #game #fieldQuestHud:not([hidden]) ~ #targetFrame { top: max(45px, calc(env(safe-area-inset-top) + 40px)); }
 }
+.click-attack-setting { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem; }
+@media (pointer: coarse) { .click-attack-setting { display: none; } }
