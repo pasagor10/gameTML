@@ -1,10 +1,10 @@
-import {elementMultiplier,monsterElement,normalizeElement,rollWeaponElement,stageElement} from './elements.js';
+import {ELEMENTS,elementMultiplier,monsterElement,normalizeElement,rollWeaponElement,stageElement} from './elements.js';
 import {SKILL_TARGETING} from './skill-targeting.js';
 import {FIELD_CONTENT} from './field-content.js';
 import {FIELD_POINTS} from './field-points.js';
 import {ACTION_RADIUS,EVENT_RADIUS,enterFieldActivities,fieldMarks,interactActivity,stepFieldActivities,fieldCombatKill} from './field-events.js';
 import {startGather,stepGather,cancelGather} from './gather.js';
-import {FORGE_MATERIALS,MATERIALS,RECIPES} from './materials.js';
+import {ELEMENT_STONE_CHANCE,ELEMENT_STONES_FROM,FORGE_MATERIALS,MATERIALS,RECIPES,elementChangeCost} from './materials.js';
 import {outdoorBossFor,outdoorBossClaim,CROWN_BOSS_MARK} from './outdoor-bosses.js';
 import {advanceCaravan,caravanMark,caravanAmbush,resetCaravanEscort,moveCaravanEscort} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
@@ -933,6 +933,18 @@ junkIds(){const worn=new Set(Object.values(this.equipped)),score=i=>i.tier*100+i
 // Enhancing costs gold and can fail from +3 up; a luck stone adds 25% and a guard stone keeps a
 // +6-or-higher piece from dropping a level on failure. Returns 'success', 'fail', 'drop' or false.
 enhanceChance(slot,luck=false){const item=this.gearItem(slot);if(!item||item.plus>=MAX_PLUS)return 0;return Math.min(1,ENHANCE_RATE[item.plus]+(luck&&this.supplies.luck>0?.25:0));}
+// The forge changes a weapon's element (none back to neutral too) for gold and one element stone.
+// Plus, crit and tier stay; only the element and its look change.
+changeElement(itemId,element){
+  const item=this.bag.find(i=>i.id===itemId),target=normalizeElement(element);
+  if(!this.inTown||!item||item.kind!=='weapon'||!Object.hasOwn(ELEMENTS,element)||normalizeElement(item.element)===target)return false;
+  const cost=elementChangeCost(item);
+  if(this.gold<cost||(this.materials.elementStone??0)<1)return false;
+  this.gold-=cost;this.materials.elementStone--;
+  if(target==='neutral')delete item.element;else item.element=target;
+  this.cue('forgeOk');this.emit('element_changed',{name:itemName(item),element:target});
+  return true;
+}
 forgeMaterial(){return FORGE_MATERIALS.find(id=>(this.materials[id]??0)>=3);}
 enhance(slot,{luck=false,guard=false,material=false}={}){
 
@@ -1101,6 +1113,10 @@ hit(e,damage,continuous=false,element=this.attackElement()){
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
     if(this.mode==='rift')return;
     if(this.mode==='meadow')fieldCombatKill(this,e);
+    if(this.mode==='meadow'){
+      const stones=e.outdoorBoss?ELEMENT_STONES_FROM.boss:e.namedElite?ELEMENT_STONES_FROM.elite:this.rng()<ELEMENT_STONE_CHANCE?1:0;
+      if(stones){this.materials.elementStone=(this.materials.elementStone??0)+stones;this.emit('element_stone',{count:stones});}
+    }
     const region=this.mode==='meadow'?outdoorRegion(this.outdoorRegion):null;
     if(e.outdoorBoss){
       this.fieldClaims[e.outdoorBoss]=true;

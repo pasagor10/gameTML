@@ -72,3 +72,31 @@ test('weapon drops are about 40 percent elemental and favour the field counter',
  assert.ok(elemental/weapons>.35&&elemental/weapons<.45);
  assert.ok(counters/elemental>.53&&counters/elemental<.64);
 });
+
+test('the forge changes a weapon element for gold and one element stone, in town only',async()=>{
+  const {Run}=await import('../src/model.js');const {elementChangeCost}=await import('../src/materials.js');
+  const run=new Run(()=>.5,{job:'mage'});
+  const weapon=run.addItem({kind:'weapon',tier:2,job:'mage'});weapon.plus=4;weapon.crit=.03;
+  run.gold=10000;run.materials.elementStone=1;
+  assert.equal(run.changeElement(weapon.id,'fire'),false,'only at the forge in town');
+  run.inTown=true;
+  assert.equal(run.changeElement(weapon.id,'neutral'),false,'already neutral');
+  assert.equal(run.changeElement(weapon.id,'lava'),false,'unknown element');
+  assert.equal(run.changeElement(weapon.id,'fire'),true);
+  assert.equal(weapon.element,'fire');assert.equal(weapon.plus,4);assert.equal(weapon.crit,.03);
+  assert.equal(run.gold,10000-elementChangeCost(weapon));assert.equal(run.materials.elementStone,0);
+  assert.equal(run.changeElement(weapon.id,'water'),false,'no stone left');
+  run.materials.elementStone=1;
+  assert.equal(run.changeElement(weapon.id,'neutral'),true);assert.equal('element' in weapon,false);
+  const armor=run.addItem({kind:'armor',tier:1});run.materials.elementStone=1;
+  assert.equal(run.changeElement(armor.id,'fire'),false,'weapons only');
+});
+
+test('field kills sometimes give element stones; named elites and map bosses always do',async()=>{
+  const {Run}=await import('../src/model.js');
+  let n=7;const run=new Run(()=>((n=n*16807%2147483647)/2147483647),{job:'knight'});
+  run.enterOutdoor('meadow');let kills=0;
+  for(let i=0;i<4000;i++){const e=run.enemies.find(x=>x.hp>0&&!x.outdoorBoss&&!x.namedElite);if(!e){run.t+=20;run.spawnMeadow();continue;}run.hit(e,e.hp+1e6);kills++;if(i%10===9){run.t+=20;run.spawnMeadow();}}
+  const share=(run.materials.elementStone??0)/kills;
+  assert.ok(share>.008&&share<.025,`${run.materials.elementStone} stones from ${kills} kills`);
+});

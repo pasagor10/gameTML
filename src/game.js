@@ -4,7 +4,7 @@ import {updateFieldHud,drawFieldProp,drawQuestCelebration,showQuestBanner,openFi
 import {FIELD_CONTENT,FIELD_TEXT,CAMP_KEEPERS} from './field-content.js';
 import {FIELD_POINTS} from './field-points.js';
 import {fieldMarks,EVENT_RADIUS} from './field-events.js';
-import {MATERIALS,RECIPES} from './materials.js';
+import {MATERIALS,RECIPES,elementChangeCost} from './materials.js';
 import {QUEST_UI_TEXT} from './quest-data.js';
 import {MEADOW_DISCOVERIES,MEADOW_NAME} from './meadow.js';
 import {caravanObjective,caravanPoint,drawCaravanMark} from './meadow-caravan.js';
@@ -195,6 +195,19 @@ let armoryJob=null;
 function renderArmory(){setScreen('armory');const overlay=$('overlay');if(!CLASSES.some(c=>c.id===armoryJob))armoryJob=CLASSES[0].id;overlay.innerHTML=`<div class="panel armory"><div class="eyebrow">CLASS WEAPON COLLECTION</div><h2>อาวุธประจำอาชีพ</h2><p class="awakening-note">อาวุธและชุดดรอปจากมอนสเตอร์ · Elite มีโอกาสดรอป · บอสให้ของระดับสูงกว่า · ต้องถึงเลเวลที่กำหนดจึงสวมใส่ได้</p><div class="bag-tabs armory-tabs">${CLASSES.map(c=>`<button data-armory="${c.id}" aria-pressed="${c.id===armoryJob}">${c.icon} ${c.name}</button>`).join('')}</div><div class="armory-rows">${CLASSES.filter(c=>c.id===armoryJob).map(c=>`<section class="armory-row"><header><b>${c.icon} ${c.name}</b><small>${c.en}</small></header><div class="armory-tiers">${TIERS.map((t,i)=>`<figure class="tier-${t.id}"><canvas width="72" height="72" data-job="${c.id}" data-tier="${i}" aria-label="${WEAPON_NAMES[c.id][i]}"></canvas><figcaption><b>${WEAPON_NAMES[c.id][i]}</b><span style="color:${t.color}">${t.label} · ใส่ได้ Lv.${REQ_LEVEL[i]}</span><small>${TIER_PERKS[c.id][i]}</small></figcaption></figure>`).join('')}</div></section>`).join('')}</div><button id="backIntro" class="primary">กลับ ↗</button></div>`;overlay.querySelectorAll('canvas[data-job]').forEach(cv=>drawWeaponIcon(cv.getContext('2d'),cv.dataset.job,Number(cv.dataset.tier),1.2,72));$('backIntro').onclick=()=>{$('overlay').innerHTML=introMarkup;setScreen('intro');bindIntro();};overlay.querySelectorAll('[data-armory]').forEach(t=>t.onclick=()=>{armoryJob=t.dataset.armory;renderArmory();});paginate(overlay.querySelector('.armory-tiers'),'armory-'+armoryJob);}
 // ---- Bag: gold, four gear slots and the item grid. The game waits while it is open.
 let bagFilter='all',bagPick=null,sellMode=false,sellPick=new Set(),useLuck=false,useGuard=true,charView='char';
+let elementPick=null;
+// Forge: change a weapon's element for gold and one element stone (town only).
+function elementForge(item){
+ if(item.kind!=='weapon')return '';
+ const current=normalizeElement(item.element),stones=run.materials.elementStone??0;
+ if(!run.inTown)return `<small class="element-forge-hint">${ELEMENTS.neutral.icon} เปลี่ยนธาตุอาวุธได้ที่ช่างตีบวกในเมือง · หินธาตุ ${stones}</small>`;
+ if(elementPick===current||!ELEMENTS[elementPick])elementPick=null;
+ const cost=elementChangeCost(item),ready=elementPick&&stones>=1&&run.gold>=cost;
+ const chips=Object.entries(ELEMENTS).map(([id,e])=>`<button type="button" class="element-chip" data-element-pick="${id}" aria-pressed="${id===elementPick}" ${id===current?'disabled':''} style="--el:${e.color}" title="${e.name}">${e.icon}<small>${e.name}</small></button>`).join('');
+ return `<div class="forge element-forge"><div class="forge-line"><span>เปลี่ยนธาตุ · ตอนนี้ ${elementLabel(current)}</span></div><div class="element-chips">${chips}</div>
+  <div class="forge-line"><small>${coin()} ${cost.toLocaleString()} + หินธาตุ 1 <span class="${stones>=1?'good':'warn'}">(มี ${stones})</span></small>
+  <button class="primary-btn" data-element-change="${item.id}" ${ready?'':'disabled'}>${elementPick?`เปลี่ยนเป็น ${elementLabel(elementPick)}`:'เลือกธาตุ'}</button></div></div>`;
+}
 // Screens never scroll: a list that does not fit its panel is split into pages that do.
 const pagerPages={};
 function paginate(list,key,focus){
@@ -244,7 +257,7 @@ function renderBag(){
     if(isWorn){const ore=run.inTown?run.forgeMaterial():null,cost=Math.ceil(enhanceCost(pick)*(ore ? .7 : 1)),maxed=pick.plus>=MAX_PLUS,chance=Math.round(run.enhanceChance(pick.kind,useLuck)*100),risky=!maxed&&pick.plus>=DROP_FROM;
       actions=maxed?`<p class="good">ตีบวกถึงขั้นสูงสุดแล้ว</p><div class="row"><button data-unequip="${pick.kind}">ถอด</button></div>`:`<div class="forge"><div class="forge-line"><span>ตีบวก +${pick.plus} → +${pick.plus+1}</span><b class="${chance<100?'warn':'good'}">${chance}%</b></div>${risky?`<small class="${useGuard&&run.supplies.guard?'good':'warn'}">${useGuard&&run.supplies.guard?`${ico('guard')} หินคุ้มครองกันลดขั้น`:'⚠ ถ้าพลาดจะลดขั้น'}</small>`:''}<label><input type="checkbox" id="useLuck" ${useLuck?'checked':''} ${run.supplies.luck?'':'disabled'}> ${ico('luck')} หินนำโชค +25% (มี ${run.supplies.luck})</label><label><input type="checkbox" id="useGuard" ${useGuard?'checked':''} ${run.supplies.guard?'':'disabled'}> ${ico('guard')} หินคุ้มครอง (มี ${run.supplies.guard})</label></div><div class="row"><button class="gold-btn" data-enhance="${pick.kind}" ${run.gold<cost?'disabled':''}>ตีบวก ${coin()}${cost.toLocaleString()}${ore?` · ${MATERIALS[ore].name} ×3`:''}</button><button data-unequip="${pick.kind}">ถอด</button></div>`;}
     else actions=`${why?`<p class="warn">${why}</p>`:''}<div class="row"><button class="primary-btn" data-equip="${pick.id}" ${ok?'':'disabled'}>${cur?'เปลี่ยนใส่':'ใส่'}</button><button class="gold-btn" data-sell="${pick.id}">ขาย ${coin()}${sellPrice(pick).toLocaleString()}</button></div>`;
-    detail=`<div class="item-card" style="--rar:${t.color}"><div class="item-card-head"><span class="item-card-icon" data-icon="${pick.id}"></span><div><b>${itemName(pick)}</b><small>${t.label} · ${SLOT_NAMES[pick.kind]} · Lv.${REQ_LEVEL[pick.tier]}${isWorn?' · <span class="good">ใส่อยู่</span>':''}</small></div></div><ul class="item-stats">${statRows(pick,!isWorn&&cur?cur:null)}</ul>${!isWorn&&cur?`<small class="vs">เทียบกับ ${cur.kind==='weapon'?ELEMENTS[normalizeElement(cur.element)].icon+' ':''}${itemName(cur)}</small>`:''}${actions}</div>`;}
+    detail=`<div class="item-card" style="--rar:${t.color}"><div class="item-card-head"><span class="item-card-icon" data-icon="${pick.id}"></span><div><b>${itemName(pick)}</b><small>${t.label} · ${SLOT_NAMES[pick.kind]} · Lv.${REQ_LEVEL[pick.tier]}${isWorn?' · <span class="good">ใส่อยู่</span>':''}</small></div></div><ul class="item-stats">${statRows(pick,!isWorn&&cur?cur:null)}</ul>${!isWorn&&cur?`<small class="vs">เทียบกับ ${cur.kind==='weapon'?ELEMENTS[normalizeElement(cur.element)].icon+' ':''}${itemName(cur)}</small>`:''}${actions}${elementForge(pick)}</div>`;}
   overlay.innerHTML=`<div class="panel char-panel" data-cv="${charView}"><header class="char-head"><h2>ตัวละคร</h2><div class="char-views"><button data-view="char" aria-pressed="${charView==='char'}">ตัวละคร</button><button data-view="bag" aria-pressed="${charView==='bag'}">กระเป๋า</button><button data-view="materials">วัตถุดิบ</button></div><span class="bag-gold">${coin()} ${run.gold.toLocaleString()}</span><button class="close-x" id="closeBag" aria-label="ปิด">✕</button></header>
   <div class="char-body"><section class="char-left"><div class="char-name"><b>${run.name}</b><small>${job?`${job.icon} ${job.name}`:'นักผจญภัยฝึกหัด'} · Lv.${run.level}</small></div>
   <label class="helmet-display"><span>แสดงหมวก</span><select id="helmetDisplay">
@@ -275,6 +288,8 @@ function renderBag(){
   overlay.querySelectorAll('[data-sell]').forEach(b=>b.onclick=()=>{const price=run.sellItem(Number(b.dataset.sell));if(price){flushCues();toast(`ขายได้ 🪙${price}`);bagPick=null;}renderBag();});
   overlay.querySelectorAll('[data-enhance]').forEach(b=>b.onclick=()=>{const slot=b.dataset.enhance,result=run.enhance(slot,{luck:useLuck,guard:useGuard,material:true});flushCues();const name=itemName(run.gearItem(slot));if(result==='success')toast(`ตีบวกสำเร็จ! ${name}`);else if(result==='drop')toast(`ตีบวกล้มเหลว… ลดขั้นเป็น ${name}`);else if(result==='fail')toast(`ตีบวกล้มเหลว · ${name} ยังอยู่ขั้นเดิม`);renderBag();});
   if($('useLuck'))$('useLuck').onchange=e=>{useLuck=e.target.checked;renderBag();};if($('useGuard'))$('useGuard').onchange=e=>{useGuard=e.target.checked;renderBag();};
+  overlay.querySelectorAll('[data-element-pick]').forEach(b=>b.onclick=()=>{elementPick=b.dataset.elementPick;renderBag();});
+  overlay.querySelectorAll('[data-element-change]').forEach(b=>b.onclick=()=>{const id=Number(b.dataset.elementChange);if(run.changeElement(id,elementPick)){flushCues();saveRun();toast(`เปลี่ยนธาตุสำเร็จ · ${itemName(run.bag.find(i=>i.id===id))}`);elementPick=null;}renderBag();});
   overlay.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{run.unequip(b.dataset.unequip);bagPick=null;renderBag();});
   $('closeBag').onclick=closeBag;
   paginate(overlay.querySelector('.inv-grid'),'bag-'+bagFilter,overlay.querySelector('.inv-cell[aria-pressed=true]'));
@@ -691,6 +706,7 @@ function handleQuestEvent(ev){
  case 'field_won':
   saveRun();openFieldChest(run.p);showQuestBanner(ev.name,`คว้าชัย! · +${ev.gold.toLocaleString()} ทอง`,ev.gold,run.p);sfx('questClear');return true;
  case 'named_elite_seen':toast(`⚠ ${ev.name} ปรากฏที่${ev.region}`);return true;
+ case 'element_stone':toast(`ได้หินธาตุ ×${ev.count} · ใช้เปลี่ยนธาตุอาวุธที่ช่างตีบวก`);return true;
  case 'named_elite_down':rareImpact();saveRun();toast(`โค่น${ev.name}แล้ว · วัตถุดิบชั้นดี!`);return true;
  case 'goblin_caught':saveRun();showQuestBanner('จับก็อบลินได้!',`คืนถุงทอง · +${ev.gold.toLocaleString()} ทอง`,ev.gold,run.p);sfx('questClear');return true;
  case 'gather_won':saveRun();toast(`เก็บ${ev.name} ×${ev.amount}`);return true;
