@@ -28,12 +28,19 @@ const forestHabitats=[
   {id:'forest-guards',name:'โกเลมหินรูน',levels:'18–20',type:'brute',x:540,y:-555,count:4,spread:122,aggro:255,drop:{kind:'armor',tier:2,chance:.1}},
 ];
 
+// Spot names are places ("โพรงค้างคาวสนธยา"); the target frame wants the monster ("ค้างคาวสนธยา").
+// The legacy pack names already name the monster, sometimes behind a place or herd word.
+const PLACE_WORDS=['ชะง่อน','ปลายผา','คอหุบ','ฝูง','ดง','ลาน','สระ','ทุ่ง','ลาด','โพรง','เนิน','หุบ','แอ่ง','ช่อง'];
+export function monsterName(name=''){
+  for(const word of PLACE_WORDS)if(name.startsWith(word)&&name.length>word.length+2)return name.slice(word.length);
+  return name;
+}
 function placedHabitats(id,existing){
   return luminaField(id).spots.flatMap(spot=>spot.encounters.map((group,index)=>{
     const legacy=existing.find(habitat=>habitat.id===group.id);
     const {x,y}=spot.position;
     const offset=index?Math.min(spot.radius*.5,114):0;
-    return {...legacy,id:group.id,name:group.name,type:group.type,count:group.count,element:group.element,
+    return {...legacy,id:group.id,name:group.name,monster:monsterName(legacy?.name??group.name),type:group.type,count:group.count,element:group.element,
       levels:legacy?.levels??`${spot.levels.min}–${spot.levels.max}`,
       x:x+offset,y:y-offset*.45,spread:legacy?.spread??95,aggro:legacy?.aggro??205};
   }));

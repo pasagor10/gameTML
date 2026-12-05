@@ -48,3 +48,4 @@
 #targetAdvantage[data-matchup=strong] { color: #ffca70; }
 #targetAdvantage[data-matchup=weak] { color: #c6ccd1; }
 #attackElement { flex: 0 0 1.25em; width: 1.25em; text-align: center; font-size: 11px; line-height: 1; }
+#game #targetFrame.target-docked { left: auto; right: 10px; transform: none; width: min(236px, 62vw); }

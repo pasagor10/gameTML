@@ -130,3 +130,13 @@ test('five minutes of background AUTO earns kills and a level and uses a potion 
   assert.equal(run.retreats,0,region);
  }
 });
+
+test('the target frame names the monster, not the place it lives in',async()=>{
+  const {outdoorRegion,monsterName}=await import('../src/twilight.js');
+  assert.equal(monsterName('โพรงค้างคาวสนธยา'),'ค้างคาวสนธยา');
+  assert.equal(monsterName('ฝูงแร้งผาหิน'),'แร้งผาหิน');
+  assert.equal(monsterName('สไลม์เบอร์รี'),'สไลม์เบอร์รี');
+  const monsters=id=>outdoorRegion(id).habitats.map(h=>h.monster);
+  assert.deepEqual(monsters('forest'),['ค้างคาวสนธยา','หนามเงา','เขี้ยวราตรี','เห็ดสปอร์ม่วง','โกเลมหินรูน']);
+  assert.equal(monsters('valley')[0],'ทหารโครงกระดูก');
+});

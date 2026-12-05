@@ -875,19 +875,23 @@ pointer={id:e.pointerId,x:e.clientX,y:e.clientY,at:performance.now(),mouse:e.poi
  // Letting go of the mouse keeps walking to where the cursor was, like a click.
  if((p?.mouse||tap)&&run.state==='playing'){
   const r=canvas.getBoundingClientRect(),sx=e.clientX-r.left,sy=e.clientY-r.top;
-  const target=!p.dragged&&!run.inTown&&targetAt(screenToWorld(sx,sy),p.mouse?14:22);
+  const target=!p.dragged&&!run.inTown&&targetAt(screenToWorld(sx,sy),p.mouse?18:28);
   if(target){
    const engage=run.targetId===target.id||(p.mouse&&clickAttacks);
    walkGoal=null;
    if(run.selectTarget(target.id))run.chase=engage;
   }else walkTo(sx,sy);
  }});canvas.addEventListener('pointercancel',clearInput);
+// padding is in screen pixels, so monsters stay as easy to click when the camera zooms out.
+// A monster is drawn standing above its ground point, so its body counts too.
 function targetAt(point,padding){
+ const reach=padding/fieldView().z;
  let target=null,distance=Infinity;
  for(const enemy of run.enemies){
   if(enemy.hp<=0)continue;
-  const d=Math.hypot(enemy.x-point.x,enemy.y-point.y);
-  if(d<enemy.r+padding&&d<distance){target=enemy;distance=d;}
+  const body=enemy.y-enemy.r*1.3;
+  const d=Math.min(Math.hypot(enemy.x-point.x,enemy.y-point.y),Math.hypot(enemy.x-point.x,body-point.y));
+  if(d<enemy.r+reach&&d<distance){target=enemy;distance=d;}
  }
  return target;
 }
@@ -896,12 +900,13 @@ let clickAttacks=true;
 try{clickAttacks=localStorage.getItem(CLICK_ATTACK_KEY)!=='false';}catch{}
 const TARGET_NAMES={slime:'สไลม์',runner:'หมาป่า',bramble:'อสูรหนาม',emberbat:'ค้างคาวเพลิง',spitter:'เห็ดพ่นพิษ',brute:'โกเลม',archer:'นักธนู',frostmite:'ไรน้ำแข็ง',elite:'มอนสเตอร์ชั้นยอด',boss:'ผู้พิทักษ์',bomber:'ตัวระเบิด',imp:'อิมพ์'};
 const targetFrameObstacles=document.querySelectorAll('#stagePlate,#fieldQuestHud,.hero-card,.top-right .res,.top-right .sys,#partyBtn,#rankBtn,#raidBtn');
+const dockTargetFrame=matchMedia('(max-width: 600px) and (orientation: portrait)');
 function targetHud(){
  const target=run.state==='playing'?run.currentTarget():null;
  const frame=$('targetFrame');frame.hidden=!target;
  if(!target)return;
  const habitat=target.habitat&&outdoorRegion(run.outdoorRegion).habitats.find(spot=>spot.id===target.habitat);
- $('targetName').textContent=target.bossName||habitat?.name||TARGET_NAMES[target.type]||'มอนสเตอร์';
+ $('targetName').textContent=target.bossName||habitat?.monster||habitat?.name||TARGET_NAMES[target.type]||'มอนสเตอร์';
  $('targetElement').textContent=elementLabel(target.element);
  const matchup=elementMultiplier(run.attackElement(),target.element);
  const advantage=$('targetAdvantage');
@@ -910,7 +915,11 @@ function targetHud(){
  $('targetLevel').textContent='Lv.'+(target.level??(parseInt(habitat?.levels,10)||target.stage||run.stage));
  $('targetHp').value=Math.max(0,Math.min(1,target.hp/(target.max||target.hp)));
  frame.classList.toggle('target-boss',target.type==='boss');
+ // Portrait phones: the top of the screen is full, so the frame docks bottom-right above the
+ // combat buttons instead of hanging over the field next to the hero.
+ const docked=dockTargetFrame.matches;frame.classList.toggle('target-docked',docked);
  const bounds=frame.getBoundingClientRect();
+ if(docked){const hud=$('skillHud').getBoundingClientRect();frame.style.top=Math.round(hud.top-bounds.height-8)+'px';return;}
  let top=parseFloat(getComputedStyle(frame).getPropertyValue('--target-start'))||12;
  const obstacles=Array.from(targetFrameObstacles,element=>element.getBoundingClientRect())
   .filter(rect=>rect.height>0&&rect.right>bounds.left-6&&rect.left<bounds.right+6)
