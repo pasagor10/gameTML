@@ -22,10 +22,10 @@ export const FRONTIER_ENTRY={x:-810,y:800};
 export const FRONTIER_RETURN={x:755,y:-535};
 export const FRONTIER_REGIONS=fields.flatMap(([id,name,ground,accent,terrain,names],i)=>{
  const stage=31+i*10;
- const field={id,name,stage,xpMultiplier:frontierXp[i],dropScale:1.5,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
+ const field={id,name,stage,xpMultiplier:frontierXp[i],dropScale:2,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
   habitats:[[-565,470],[25,130],[530,-410]].map(([x,y],j)=>({
    id:`${id}-${j}`,name:names[j],type:['runner','emberbat','brute'][j],x,y,
-   levels:`${stage+j*3}–${stage+3+j*3}`,count:7+j,spread:135,aggro:220+j*20,
+   levels:`${stage+j*3}–${stage+3+j*3}`,count:5+j,spread:135,aggro:220+j*20,
   })),
  };
  if(i%3!==0)return [field];

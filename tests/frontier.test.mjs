@@ -27,7 +27,7 @@ test('linked outdoor route continues from Bone Valley to the level 150 region an
     run.hit(boss,boss.hp+1);
   }
   assert.equal(run.crossOutdoorGate(),region.id);
-  assert.equal(run.enemies.length,region.camp?0:24);
+  assert.equal(run.enemies.length,region.camp?0:18);
   assert.ok(run.enemies.every(enemy=>Number.isFinite(enemy.hp)&&enemy.hp>0));
   assert.equal(Run.restore(run.serialize()).outdoorRegion,region.id);
  }
@@ -47,11 +47,11 @@ test('valley and frontier fields spawn their configured residents and scale ordi
  const fields=[outdoorRegion('valley'),...FRONTIER_REGIONS.filter(region=>!region.camp)];
  for(const region of fields){
   assert.ok(run.enterOutdoor(region.id),region.id);
-  assert.equal(region.dropScale,region.id==='valley'?2:1.5,region.id);
+  assert.equal(region.dropScale,2,region.id);
   const residents=run.enemies.filter(enemy=>enemy.meadowSlot);
   const counts=region.habitats.map(habitat=>residents.filter(enemy=>enemy.habitat===habitat.id).length);
   assert.deepEqual(counts,region.habitats.map(habitat=>habitat.count),region.id);
-  assert.equal(residents.length,region.id==='valley'?28:24,region.id);
+  assert.equal(residents.length,region.id==='valley'?28:18,region.id);
  }
 });
 
