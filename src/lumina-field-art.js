@@ -1,5 +1,7 @@
 import {isInArena} from './arena.js';
-import {FERN_RIDGE_ART,ridgeDecorations,ridgeSizes,drawRidgeProp,drawRidgeMotion} from './fern-ridge-art.js';
+import {FERN_RIDGE_ART,ridgeSizes,drawRidgeProp,drawRidgeMotion} from './fern-ridge-art.js';
+import {FROST_ART} from './frost-range-art.js';
+import {regionalDecorations} from './regional-field-art.js';
 import {createIslandRim,drawIsland} from './island-art.js';
 import {drawMeadowTree} from './meadow-tree-art.js';
 import {drawWoodlandFir} from './woodland-art.js';
@@ -12,8 +14,9 @@ import {glow,line,oval,poly,rnd,rr,sprite} from './town-art.js';
 import {MEADOW_BRIDGE,MEADOW_FALL,MEADOW_STREAM,fieldPools,onLuminaWater} from './lumina-terrain.js';
 
 const TAU=Math.PI*2;
+const regionalArt={...FERN_RIDGE_ART,...FROST_ART};
 const palettes={
-  ...FERN_RIDGE_ART,
+  ...regionalArt,
   meadow:{grass:['#75974a','#9eb665','#a7bd70'],road:['#8e9760','#c9ad76','#ecce95'],small:['#f8dda3','#fff8d8','#eaa8bf','#a599de'],stone:['#54685b','#8a9a71','#b1b685']},
   forest:{grass:['#183840','#274b50','#335854'],road:['#263f4a','#50736c','#879984'],small:['#b89ee8','#d7e7b5','#76d5bd','#eed594'],stone:['#3f525d','#788a88','#a8aea3']},
   valley:{grass:['#ac7563','#cc986b','#dcab7b'],road:['#a17061','#ce9c72','#f1cd95'],small:['#eed2a8','#f9e0bc','#ad8490','#ba9f72'],stone:['#79505c','#ae776f','#e3a78a']},
@@ -40,9 +43,9 @@ function layout(map){
   const palette=palettes[map.id];
   const roads=map.roads.flatMap(road=>road.points.slice(1).map((b,i)=>[road.points[i],b,road.width]));
   const nearRoad=(x,y,margin)=>roads.some(([a,b,w])=>segment({x,y},a,b)<w/2+margin);
-  const ridge=FERN_RIDGE_ART[map.id];
-  const seed=ridge?.seed??({forest:4500,valley:8800}[map.id]??1200);
-  const scenes=ridge?[]:fieldScenes(map);
+  const theme=regionalArt[map.id];
+  const seed=theme?.seed??({forest:4500,valley:8800}[map.id]??1200);
+  const scenes=theme?[]:fieldScenes(map);
   const laidOut=scenes.flatMap(scene=>scenePieces(scene).filter(prop=>
     isInArena(prop,30,map.polygon)&&
     (!nearRoad(prop.x,prop.y,map.id!=='forest'&&prop.kind.startsWith('rock-')?56*prop.k:14)||prop.kind==='flowers'||prop.kind==='reeds')&&
@@ -55,7 +58,7 @@ function layout(map){
   const destinations=fieldRoadDestinations(map),landmarks=new Set();
   for(const {kind,position,silhouette,approach} of destinations){
     if(kind==='landmark'&&silhouette!=='trial'){
-      const prop=ridge?.landmarks[silhouette]??({spring:'spring',pine:'fir-tall'}[silhouette]??silhouette);
+      const prop=theme?.landmarks[silhouette]??({spring:'spring',pine:'fir-tall'}[silhouette]??silhouette);
       const feature=site(position,prop,0,-28,1.12);
       props.push(feature);landmarks.add(feature);
     }
@@ -66,7 +69,7 @@ function layout(map){
   }
   if(map.id==='forest')props.push(...forestTrees(map,props,p=>onLuminaWater(map.id,p,42)));
   // Keep the rim in small plantings, with breaks at overlooks and portal approaches.
-  const rimKinds=ridge?.rim??({forest:['fir-wide','fir-tall','fern'],valley:['rock-boulder','crystal','rock-slate']}[map.id]??['green','blossom','pine']);
+  const rimKinds=theme?.rim??({forest:['fir-wide','fir-tall','fern'],valley:['rock-boulder','crystal','rock-slate']}[map.id]??['green','blossom','pine']);
   for(let i=0;i<map.polygon.length;i++){
     const a=map.polygon[i],b=map.polygon[(i+1)%map.polygon.length];
     const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
@@ -81,15 +84,15 @@ function layout(map){
     }
   }
   const wet=(point,margin)=>onLuminaWater(map.id,point,margin);
-  if(ridge)props.push(...ridgeDecorations(map,nearRoad,wet));
+  if(theme)props.push(...regionalDecorations(map,theme,nearRoad,wet));
   else plantFieldVerges(map,props,{nearRoad,wet});
   if(map.id==='valley')isolateValleyFossils(props,landmarks);
   const meadowFall=map.id==='meadow'?[MEADOW_FALL.x,MEADOW_FALL.y]:undefined;
-  return {map,palette,ridge,scenes,roads,destinations,nearRoad,seed,fall:meadowFall,props:props.map((prop,i)=>{
-    const [w,h]=styles[prop.kind]??ridgeSizes[prop.kind]??[190,225];
+  return {map,palette,theme,scenes,roads,destinations,nearRoad,seed,fall:meadowFall,props:props.map((prop,i)=>{
+    const [w,h]=theme?.props?.[prop.kind]?.size??styles[prop.kind]??ridgeSizes[prop.kind]??[190,225];
     return {...prop,w:w*prop.k,h:h*prop.k,seed:seed+i*7};
   }).sort((a,b)=>a.y-b.y),
-    geometry:createIslandRim(map.polygon,{grow:64,depth:ridge?350:285,fall:meadowFall,fallLength:590,bounds:map.bounds,portals:map.portals,detail:false})};
+    geometry:createIslandRim(map.polygon,{grow:64,depth:theme?350:285,fall:meadowFall,fallLength:590,bounds:map.bounds,portals:map.portals,detail:false})};
 }
 
 function worldArt(map){
@@ -128,7 +131,8 @@ function paintCliffShade(c,box,map){
 }
 
 function paintGroundCover(c,box,art){
-  const {map,palette,nearRoad}=art;
+  const {map,palette,nearRoad,theme}=art;
+  if(theme?.ground){theme.ground(c,box,nearRoad,theme);return;}
   if(map.id==='valley')paintCliffShade(c,box,map);
   const stepX=238,stepY=166;
   for(let row=Math.floor((box.t-193)/stepY);row<=Math.ceil((box.b+193)/stepY);row++){
@@ -235,7 +239,7 @@ function paintBridge(c){
 }
 
 function paintLand(c,box,art){
-  const {map,palette,seed,nearRoad,roads,ridge}=art;
+  const {map,palette,seed,nearRoad,roads,theme}=art;
   const inView=(x,y,m)=>x>box.l-m&&x<box.r+m&&y>box.t-m&&y<box.b+m;
   paintGroundCover(c,box,art);
   for(const [i,spot] of map.spots.entries()){
@@ -251,7 +255,7 @@ function paintLand(c,box,art){
       for(let j=0;j<6;j++){
         const q=n+j*12,px=cx+(rnd(q)-.5)*66,py=cy+(rnd(q+2)-.5)*25;
         const radius=3+rnd(q+3)*5,col=palette.small[(i+patch+j)%4];
-        if(map.id==='valley'){
+        if(map.id==='valley'||theme?.ground){
           poly(c,[[px-radius,py],[px-2,py-radius*.71],[px+radius*.67,py-radius*.43],[px+radius,py+3]],col,palette.stone[0]+'80',1.1);
         }else{
           line(c,px,py+9,px+1,py-4,palette.stone[0],1.7);
@@ -323,17 +327,17 @@ function paintLand(c,box,art){
     }
   }
   c.restore();
-  if(ridge?.roadwork)for(const [i,[a,b,width]] of roads.entries()){
-    if(ridge.roadwork==='rail'&&width<85)continue;
+  if(theme?.roadwork)for(const [i,[a,b,width]] of roads.entries()){
+    if(theme.roadwork==='rail'&&width<85)continue;
     const dx=b.x-a.x,dy=b.y-a.y,length=Math.hypot(dx,dy);
     if(length<62)continue;
     const ux=dx/length,uy=dy/length;
-    for(let d=25;d<length-25;d+=ridge.roadwork==='boards'?13:28){
+    for(let d=25;d<length-25;d+=theme.roadwork==='boards'?13:28){
       const x=a.x+ux*d,y=a.y+uy*d;
       if(!inView(x,y,width))continue;
-      const edge=ridge.roadwork==='boards'?width*.39:width*.17;
-      line(c,x-uy*edge,y+ux*edge,x+uy*edge,y-ux*edge,(i+d)%3?'#5c534565':'#e2c59a60',ridge.roadwork==='boards'?2:4);
-      if(ridge.roadwork==='rail')for(const side of [-1,1]){
+      const edge=theme.roadwork==='boards'?width*.39:width*.17;
+      line(c,x-uy*edge,y+ux*edge,x+uy*edge,y-ux*edge,(i+d)%3?'#5c534565':'#e2c59a60',theme.roadwork==='boards'?2:4);
+      if(theme.roadwork==='rail')for(const side of [-1,1]){
         const ox=uy*11*side,oy=-ux*11*side;
         line(c,x+ox,y+oy,x+ox+ux*27,y+oy+uy*27,'#73615b',2);
       }
@@ -784,15 +788,18 @@ function drawMeadowTreeAt(c,x,y,k,seed){
 }
 
 function spriteFor(p,biome){
-  const ridge=FERN_RIDGE_ART[biome];
-  const key=biome+':'+p.kind+':'+Math.abs(p.seed%(ridge?3:9));
+  const theme=regionalArt[biome];
+  const key=biome+':'+p.kind+':'+Math.abs(p.seed%(theme?3:9));
   if(propSprites.has(key))return propSprites.get(key);
-  const [w,h]=styles[p.kind]??ridgeSizes[p.kind]??[190,225];
+  const [w,h]=theme?.props?.[p.kind]?.size??styles[p.kind]??ridgeSizes[p.kind]??[190,225];
   const art=sprite(w+76,h+85,(w+76)/2,h+26,c=>{
     if(['bone','skull','crystal'].includes(p.kind)) {
       c.translate(-p.seed,p.seed);
     }
-    if(ridgeSizes[p.kind])drawRidgeProp(c,p,ridge);else propBase(c,p,biome);
+    const custom=theme?.props?.[p.kind];
+    if(custom)custom.draw(c,theme,p.seed);
+    else if(ridgeSizes[p.kind])drawRidgeProp(c,p,theme);
+    else propBase(c,p,biome);
   });
   propSprites.set(key,art);
   return art;
@@ -800,7 +807,7 @@ function spriteFor(p,biome){
 
 export function drawLuminaField(c,map,time){
   const art=worldArt(map);
-  drawIsland(c,(art.ridge?'':'lumina-')+map.id,time,(g,box)=>paintLand(g,box,art),art.geometry);
+  drawIsland(c,(art.theme?'':'lumina-')+map.id,time,(g,box)=>paintLand(g,box,art),art.geometry);
   const matrix=c.getTransform();
   const visible=(x,y)=>{
     const sx=x*matrix.a+matrix.e,sy=y*matrix.d+matrix.f;
@@ -855,11 +862,13 @@ export function drawLuminaFieldProp(c,map,p,time,player){
   c.save();c.translate(p.x,p.y);c.scale(p.flip?-p.k:p.k,p.k);
   if(overlap)c.globalAlpha*=p.crown?.30:.46;
   if(p.kind.startsWith('rock-'))c.rotate((p.seed%7-3)*.047);
-  if(p.kind==='giant-fern')drawRidgeMotion(c,p,FERN_RIDGE_ART[map.id],time);
+  if(p.kind==='giant-fern')drawRidgeMotion(c,p,regionalArt[map.id],time);
   else{
     spriteFor(p,map.id).draw(c,0,0);
-    if(ridgeSizes[p.kind])drawRidgeMotion(c,p,FERN_RIDGE_ART[map.id],time);
+    if(ridgeSizes[p.kind])drawRidgeMotion(c,p,regionalArt[map.id],time);
   }
+  const theme=regionalArt[map.id];
+  theme?.props?.[p.kind]?.motion?.(c,theme,time,p.seed);
   if(p.kind==='windmill')sails(c,time);
   if(p.kind==='lantern')glow(c,0,-81,28+3*Math.sin(time*2+p.x),'#e4db8a60');
   if(p.kind==='temple'){

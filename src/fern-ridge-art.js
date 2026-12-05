@@ -1,7 +1,5 @@
-import {isInArena} from './arena.js';
 import {drawFrontierProp} from './frontier-art.js';
 import {drawMeadowTree} from './meadow-tree-art.js';
-import {fieldSeed} from './lumina-field-scenes.js';
 import {glow,line,oval,poly,rr,rnd} from './town-art.js';
 
 const reducedMotion=typeof matchMedia==='function'?matchMedia('(prefers-reduced-motion: reduce)'):null;
@@ -39,29 +37,6 @@ export const ridgeSizes={
   'giant-fern':[540,445],'ruined-glass':[373,233],'mine-steps':[407,228],'split-geode':[344,282],
   'marsh-boardwalk':[411,151],'mist-belfry':[290,340],'herb-market':[434,275],'camp-glass':[420,256],
 };
-
-export function ridgeDecorations(map,nearRoad,wet){
-  const theme=FERN_RIDGE_ART[map.id];
-  const {left,right,top,bottom}=map.bounds;
-  const busy=[map.spawn,map.secret.position,...map.landmarks.map(mark=>mark.position),...map.portals.map(portal=>portal.position)];
-  if(map.boss)busy.push(map.boss.position);
-  const props=theme.start.map(([kind,dx,dy,k])=>({kind,x:map.spawn.x+dx,y:map.spawn.y+dy,k}))
-    .filter(p=>isInArena(p,65,map.polygon)&&!nearRoad(p.x,p.y,20)&&!wet(p,24));
-  for(let row=0,y=top+120;y<bottom-85;y+=245,row++)for(let x=left+130+(row%2)*125;x<right-90;x+=327){
-    const random=fieldSeed(x+theme.seed,y);
-    const home={x:x+(random()-.5)*143,y:y+(random()-.5)*117};
-    const first=Math.floor(random()*theme.natural.length);
-    for(let i=0;i<3;i++){
-      const kind=theme.natural[(first+i+(random()<.5?0:2))%theme.natural.length];
-      const p={x:home.x+(i-1)*77+(random()-.5)*55,y:home.y+(i-1)*34+(random()-.5)*60,kind,k:.58+random()*.67};
-      if(!isInArena(p,82,map.polygon)||nearRoad(p.x,p.y,35)||wet(p,24))continue;
-      if(busy.some(point=>Math.hypot(point.x-p.x,point.y-p.y)<212)||
-        map.spots.some(spot=>Math.hypot(spot.position.x-p.x,spot.position.y-p.y)<spot.radius*.68))continue;
-      props.push(p);
-    }
-  }
-  return props;
-}
 
 const shadow=(c,w)=>oval(c,0,12,w,24,'#21333856');
 function foliage(c,kind,size,seed,theme,time=0){

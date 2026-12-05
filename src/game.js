@@ -1237,7 +1237,7 @@ function drawOutdoorLandmarks({left,right,top,bottom},localField){
   }
   for(const destination of fieldRoadDestinations(localField)){
    if(localField.regionId!=='lumina'&&destination.kind==='landmark'){
-    const detail=destination.silhouette==='market'?'เสบียง · กด E':'';
+    const detail=localField.kind==='city'&&frontierVendor(localField.id)===destination.position?'เสบียง · กด E':'';
     sign(destination.position.x,destination.position.y+37,destination.name,detail,3);
    }
    if(destination.kind==='lookout'&&!outdoorGates(localField.id).some(gate=>gate.x===destination.position.x&&gate.y===destination.position.y))sign(destination.position.x,destination.position.y-38,destination.name,'ชานไม้เหนือทะเลเมฆ',2);

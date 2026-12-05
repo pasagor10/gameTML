@@ -1,16 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARENA_POLYGON,MEADOW_POLYGON,isInArena} from '../src/arena.js';
+import {FRONTIER_ENTRY,FRONTIER_RETURN,frontierVendor} from '../src/frontier.js';
 import {Run} from '../src/model.js';
 import {FIELD_POINTS} from '../src/field-points.js';
 import {FOREST_POOL,MEADOW_BRIDGE,MEADOW_STREAM,onLuminaWater} from '../src/lumina-terrain.js';
 import {outdoorGates} from '../src/twilight.js';
 import {townWalkable} from '../src/safe-town.js';
-import {OUTDOOR_REGIONS} from '../src/twilight.js';
+import {OUTDOOR_REGIONS,outdoorRegion} from '../src/twilight.js';
 import {LUMINA_FIELDS,luminaField,outdoorLayout,WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
 
 const maps=Object.values(WORLD_MAPS);
-const newMaps=['camp-fern','fern','amber','mist'];
+const newMaps=['camp-fern','fern','amber','mist','camp-snow','snow','glacier','thunder'];
 const hunts=maps.filter(map=>map.kind==='hunt');
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const key=({x,y})=>`${x},${y}`;
@@ -164,7 +165,7 @@ test('field water blocks actors but the meadow bridge keeps the town approach wa
   assert.ok(!onLuminaWater('forest',run.constrainField(FOREST_POOL),15));
 });
 
-test('the first frontier islands use world polygons and keep valid legacy save positions',()=>{
+test('the playable frontier islands use world polygons and keep valid legacy save positions',()=>{
   const run=new Run(()=>.5,{job:'mage'});
   for(const id of newMaps){
     const map=outdoorLayout(id);
@@ -194,3 +195,49 @@ test('the first frontier islands use world polygons and keep valid legacy save p
     assert.deepEqual({x:remapped.p.x,y:remapped.p.y},map.spawn);
   }
 });
+
+
+function checkRegionalGates(regionId){
+  const region=WORLD_REGIONS.find(region=>region.id===regionId);
+  const ids=[region.hub,...region.fields];
+  const links=WORLD_LINKS.filter(({from,to})=>ids.includes(from)||ids.includes(to));
+  const run=new Run(()=>.5,{job:'mage'});
+  run.level=150;
+  for(const link of links){
+    for(const [from,to] of [[link.from,link.to],[link.to,link.from]]){
+      const label=from+' → '+to;
+      const gate=outdoorGates(from).find(gate=>gate.to===to);
+      if(link.unlock==='discovered-both'&&(!outdoorLayout(from)||!outdoorLayout(to))){
+        assert.equal(gate,undefined,label);
+        continue;
+      }
+      assert.ok(gate,label);
+      const source=outdoorLayout(from),target=outdoorLayout(to);
+      const portal=source?.portals.find(portal=>portal.to.mapId===to);
+      const back=target?.portals.find(portal=>portal.to.mapId===from);
+      if(portal)assert.deepEqual({x:gate.x,y:gate.y},portal.position,label);
+      const arrival=back?.landing??(link.from===from?FRONTIER_ENTRY:FRONTIER_RETURN);
+      assert.deepEqual(gate.arrival,arrival,label);
+      run.enterOutdoor(from,gate);
+      run.visitedOutdoor=[from];
+      if(link.unlock==='discovered-both'){
+        assert.equal(gate.shortcut,true,label);
+        assert.equal(run.crossOutdoorGate(),'undiscovered',label);
+      }else if(link.from===from){
+        assert.equal(gate.level,outdoorRegion(to).level,label);
+        run.level=gate.level-1;
+        assert.equal(run.crossOutdoorGate(),'locked',label);
+        run.level=150;
+      }
+      run.visitedOutdoor.push(to);
+      assert.equal(run.crossOutdoorGate(),to,label);
+      assert.deepEqual({x:run.p.x,y:run.p.y},arrival,label);
+      assert.ok(isInArena(run.p,18,target?.polygon??ARENA_POLYGON),label);
+    }
+  }
+  const camp=outdoorLayout(region.hub);
+  assert.equal(frontierVendor(camp.id),camp.landmarks[0].position);
+  assert.equal(outdoorRegion(camp.id).camp,true);
+}
+
+test('Frost Range gates and shortcuts connect in both directions',()=>checkRegionalGates('frost-range'));

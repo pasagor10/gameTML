@@ -51,7 +51,7 @@ for(const region of OUTDOOR_REGIONS){
  const map=outdoorLayout(id);
  const spine=map?.roads[0].points;
  const discoveryTargets=spine?[spine[1],spine[2],spine[3]??spine[0]]:[{x:-600,y:400},{x:480,y:140},{x:150,y:-470}];
- const secret=map?.regionId==='fern-ridge'?map.secret:null;
+ const secret=map&&map.regionId!=='lumina'?map.secret:null;
  content.discoveries.forEach((name,i)=>{
   const hidden=i===2&&secret;
   place(`discovery-${i}`,'discovery',hidden?secret.name:name,
