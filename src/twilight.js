@@ -19,11 +19,11 @@ export const MEADOW_FOREST_RETURN = luminaPortal('meadow','forest').landing;
 export const FOREST_MEADOW_GATE = luminaPortal('forest','meadow').position;
 
 const forestHabitats=[
-  {id:'forest-bats',name:'ฝูงค้างคาวสนธยา',levels:'11–13',type:'emberbat',x:-490,y:515,count:7,spread:91,aggro:200},
-  {id:'forest-thorns',name:'ดงหนามเงา',levels:'12–15',type:'bramble',x:-820,y:65,count:8,spread:105,aggro:218},
-  {id:'forest-runners',name:'ฝูงเขี้ยวราตรี',levels:'14–16',type:'runner',x:120,y:290,count:8,spread:102,aggro:240},
-  {id:'forest-spitters',name:'ฝูงเห็ดสปอร์ม่วง',levels:'16–18',type:'spitter',x:580,y:-45,count:7,spread:108,aggro:265},
-  {id:'forest-guards',name:'โกเลมหินรูน',levels:'18–20',type:'brute',x:540,y:-555,count:6,spread:122,aggro:255},
+  {id:'forest-bats',name:'ฝูงค้างคาวสนธยา',levels:'11–13',type:'emberbat',x:-490,y:515,count:4,spread:91,aggro:200},
+  {id:'forest-thorns',name:'ดงหนามเงา',levels:'12–15',type:'bramble',x:-820,y:65,count:5,spread:105,aggro:218},
+  {id:'forest-runners',name:'ฝูงเขี้ยวราตรี',levels:'14–16',type:'runner',x:120,y:290,count:5,spread:102,aggro:240},
+  {id:'forest-spitters',name:'ฝูงเห็ดสปอร์ม่วง',levels:'16–18',type:'spitter',x:580,y:-45,count:4,spread:108,aggro:265},
+  {id:'forest-guards',name:'โกเลมหินรูน',levels:'18–20',type:'brute',x:540,y:-555,count:4,spread:122,aggro:255},
 ];
 
 function placedHabitats(id,existing){
@@ -38,7 +38,8 @@ function placedHabitats(id,existing){
 }
 // dropScale 2: Green Meadow has 40 residents on a 14s respawn, about half the kills it had, so ordinary drops are doubled.
 const meadow={id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,dropScale:2,entry:MEADOW_ENTRY,habitats:placedHabitats('meadow',MEADOW_HABITATS)};
-const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
+// dropScale 1.6: Twilight Forest went from 36 to 22 residents, so ordinary drops rise to match.
+const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,dropScale:1.6,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
 export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,habitats:placedHabitats('valley',VALLEY.habitats)},...FRONTIER_REGIONS];
 const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));
 export function outdoorRegion(id) {return regions.get(id)??meadow;}

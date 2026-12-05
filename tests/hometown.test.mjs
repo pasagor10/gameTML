@@ -162,7 +162,7 @@ test('twilight gate checks level, keeps forest progress on reload, and returns n
   run.hit(guardian,guardian.hp+1);
   assert.equal(run.crossOutdoorGate(),'forest');
   assert.equal(run.stage,11);
-  assert.equal(run.enemies.length,36);
+  assert.equal(run.enemies.length,22);
   for(const enemy of run.enemies.slice(0,FOREST_HUNT_TARGET))run.hit(enemy,enemy.hp+1);
   assert.equal(QUEST_STEPS[run.questStep].id,'valley-hunt');
   assert.equal(run.meadowKills,0);

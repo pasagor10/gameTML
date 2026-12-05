@@ -57,7 +57,7 @@ test('each expanded meadow habitat has a local equipment drop matching its sign'
 });
 test('Green Meadow doubles ordinary drops and its gear spots drop three times as often',async()=>{
  const {MEADOW_HABITATS}=await import('../src/meadow.js');const {rollDrop}=await import('../src/loot.js');const {outdoorRegion}=await import('../src/twilight.js');
- assert.equal(outdoorRegion('meadow').dropScale,2);assert.equal(outdoorRegion('forest').dropScale??1,1);
+ assert.equal(outdoorRegion('meadow').dropScale,2);assert.equal(outdoorRegion('forest').dropScale,1.6);assert.equal(outdoorRegion('valley').dropScale??1,1);
  assert.deepEqual(MEADOW_HABITATS.filter(h=>h.drop).map(h=>h.drop.chance),[.15,.18,.135]);
  let n=0;const seq=()=>{n=(n*16807+11)%2147483647;return n/2147483647;};let plain=0,boosted=0;
  for(let i=0;i<20000;i++){n=i*7919+1;if(rollDrop('slime',0,'knight',seq))plain++;n=i*7919+1;if(rollDrop('slime',0,'knight',seq,2))boosted++;}
