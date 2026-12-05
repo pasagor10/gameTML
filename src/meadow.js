@@ -24,7 +24,7 @@ export const MEADOW_HABITATS = [
   {id:'brute',name:'ลานโกเลมหินมอส',levels:'7–10',type:'brute',x:630,y:-520,count:4,spread:120,aggro:260},
   {id:'orchid-mantis',name:'ตั๊กแตนกล้วยไม้',levels:'3–5',type:'runner',x:-1355,y:77,count:3,spread:57,aggro:145,drop:{kind:'armor',tier:0,chance:.15}},
   {id:'kite-moth',name:'ผีเสื้อโคมลม',levels:'5–7',type:'emberbat',x:-345,y:-1195,count:3,spread:62,aggro:151,drop:{kind:'helmet',tier:0,chance:.18}},
-  {id:'storm-crab',name:'ปูเปลือกสายฟ้า',levels:'8–10',type:'spitter',x:1345,y:637,count:3,spread:68,aggro:165,drop:{kind:'ring',tier:1,chance:.135}},
+  {id:'storm-crab',name:'ปูเปลือกสายฟ้า',levels:'8–10',type:'spitter',x:1345,y:637,count:3,spread:68,aggro:165,drop:{kind:'ring',tier:0,chance:.135}},
 ];
 
 export function atMeadowGate(point) {
