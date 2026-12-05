@@ -1,3 +1,4 @@
+import {SKILL_TARGETING} from './skill-targeting.js';
 import {FIELD_CONTENT} from './field-content.js';
 import {FIELD_POINTS} from './field-points.js';
 import {ACTION_RADIUS,EVENT_RADIUS,enterFieldActivities,fieldMarks,interactActivity,stepFieldActivities,fieldCombatKill} from './field-events.js';
@@ -91,7 +92,7 @@ const SKILL_META={fire:[3,1],ice:[3,1],spark:[3,3],gust:[3,5],area:[3,4],haste:[
   scatter:[5,10],grenade:[5,10],drone:[5,12],rocket:[5,15],mine:[5,20],barrage:[5,30],deadeye:[5,14],quickdraw:[5,25],
   heavensword:[10,70],dragonstorm:[10,75],worldsplitter:[10,80],starfall:[10,70],singularity:[10,75],divinenova:[10,80],orbital:[10,70],annihilation:[10,75],railgun:[10,80],ascension:[30,70],titanbody:[10,100],warlord:[10,100],
   might:[20,8],vigor:[20,8]};
-for(const s of SKILLS){const [max,req]=SKILL_META[s.id]||[s.max,s.req];s.max=max;s.req=req;}
+for(const s of SKILLS){const [max,req]=SKILL_META[s.id]||[s.max,s.req];Object.assign(s,{max,req},SKILL_TARGETING[s.id]);}
 export const BOOSTS=[];
 // Saves from before v0.30 had 6 worlds with Hard mode at difficulty 60+k. Normal stages 61-150 now
 // cover that range, so Hard progress moves onto them and Hard reopens after stage 150.
@@ -241,7 +242,7 @@ constructor(rng=Math.random,profile=null){
   this.rng=rng;this.job=normalizeJob(profile?.job);this.mp=maxMana(this.job,1);this.appearance=profile?.appearance==='b'?'b':'a';this.look=cleanLook(profile?.look,this.appearance);
   this.facing=1;this.direction='se';this.moving=false;this.motionDistance=0;this.vel={x:0,y:0};this.dodgeUntil=0;this.dodgeReadyAt=0;this.dodgeVector={x:0,y:0};this.counterUntil=0;
   this.questStep=0;this.quests=restoreQuests();this.materials={};this.gatherAt={};this.fieldActivities={};this.gathering=null;this.questTitle=null;this.meadowKills=0;this.forestKills=0;this.valleyKills=0;this.forestSpringAt=0;this.outdoorRegion='meadow';this.visitedOutdoor=[];this.returnToVillageOnDefeat=false;this.inTown=false;this.townBack=null;this.townPosition=null;this.townGoal=null;this.townTime=0;this.t=0;this.maxHp=100;this.p={x:0,y:0,hp:100,inv:0};this.enemies=[];this.gems=[];this.shots=[];this.effects=[];this.events=[];this.cues=[];this.zones=[];this.delayed=[];
-  this.targetId=null;this.chase=false;
+  this.targetId=null;this.chase=false;this.queuedSkill=null;
   this.skills={};this.level=1;this.xp=0;this.need=xpNeed(1);this.kills=0;this.state='playing';this.spawn=0;this.attack=0;this.swing=0;this.aim=0;this.cooldowns={};this.castGlow={};this.mp=60;this.manaShort=null;this.droneClock=0;this.nextId=0;this.slots=[];this.skillPoints=0;this.autoBuild=null;
   this.stage=1;this.hard=false;this.cleared={normal:0,hard:0};this.stars={};this.mode='challenge';this.stageKills=0;this.quota=stageQuota(1);this.farmClock=0;this.riftClock=65;this.riftOffer=null;this.rift=null;this.riftReward=null;this.fieldClaims={};this.autoChallenge=true;this.stageFailed=false;this.stageStart=0;this.bossSpawned=false;this.eliteSpawned=false;this.bossesDefeated=0;
   this.potionAt=POTION_AT;this.showEquippedHelmet=true;this.weaponTier=0;this.weaponPlus=0;this.armorTier=0;this.guard=0;this.ringBonus=0;this.gearCrit=0;this.bag=[];this.equipped={weapon:null,armor:null,helmet:null,ring:null};this.nextItemId=1;this.marketApplied=[];this.gold=0;this.paidGrants=[];this.goldEarned=0;this.coins=[];this.pose=null;this.supplies={potion:0,luck:0,guard:0,egg:0};this.buffs={xp:0,gold:0};this.potionClock=0;this.shopStock=[];this.shopClock=0;this.loot=[];this.magnetClock=0;this.magnetCharges=0;this.magnetGranted={normal:0,hard:0};this.raid=null;this.raidJoined=-1;this.allies=[];this.allyCd={};this.clock=()=>Date.now();this.pets=[];this.petLv={};this.petId=null;this.petPity=0;this.petPos=null;this.holdPicks=false;this.awaitingClass=false;this.reviveOnDefeat=false;this.retreats=0;this.xpEarned=0;this.name=cleanHeroName(profile?.name)||'TILMO';
@@ -1185,7 +1186,7 @@ selectTarget(id,automatic=false){
   this.targetManual=!automatic;
   return target;
 }
-clearTarget(){this.targetId=null;this.chase=false;this.targetManual=false;}
+clearTarget(){this.targetId=null;this.chase=false;this.targetManual=false;this.queuedSkill=null;}
 currentTarget(){
   if(this.targetId===null)return null;
   const target=this.enemies.find(e=>e.id===this.targetId&&e.hp>0);
@@ -1310,14 +1311,18 @@ frostChain(origin,power){
   this.emit('frost_chain',{hits:targets.length});
 }
 castSkills(area,ids=this.slots,mult=1){
-  castExtra(this,area,ids,mult);
+  const target=this.currentTarget(),center=target?{x:target.x,y:target.y}:{x:this.p.x,y:this.p.y};
+  ids=ids.filter(id=>SKILL_TARGETING[id]?.targeting!=='enemy'||target);
+  castExtra(this,area,ids,mult,target,center);
+  const group=(r,count)=>this.within(r,center)
+    .sort((a,b)=>Math.hypot(a.x-center.x,a.y-center.y)-Math.hypot(b.x-center.x,b.y-center.y)).slice(0,count);
   const p=this.p,s={},sp=this.skillPower()*mult;for(const id of ids)if(this.skills[id])s[id]=this.skills[id];
   // The hero strikes a pose for the grandest skill in the volley (class skills first).
   let lead=null;for(const id of Object.keys(s))if(SKILL_POSE[id]&&(!lead||(SKILLS.find(k=>k.id===id).job?10:0)+s[id]>(SKILLS.find(k=>k.id===lead).job?10:0)+s[lead]))lead=id;
   if(lead)this.pose={kind:SKILL_POSE[lead],skill:lead,life:.5,max:.5};
-  if(s.ice){const target=this.nearest(9999);if(target){const angle=Math.atan2(target.y-p.y,target.x-p.x),count=this.evolved.blizzard?5:s.ice;for(let i=0;i<count;i++)this.fire(p.x,p.y,angle+(i-(count-1)/2)*.18,340,{life:2,style:'ice',slows:true,damage:(this.evolved.blizzard?42:24)*sp});}}
+  if(s.ice){if(target){const angle=Math.atan2(target.y-p.y,target.x-p.x),count=this.evolved.blizzard?5:s.ice;for(let i=0;i<count;i++)this.fire(p.x,p.y,angle+(i-(count-1)/2)*.18,340,{life:2,style:'ice',slows:true,damage:(this.evolved.blizzard?42:24)*sp});}}
   if(s.spark){
-    const targets=this.closestList(300*area,2+s.spark);
+    const targets=group(155*area,2+s.spark);
     const frozen=this.frostChainReady()?targets.find(e=>e.frostUntil>this.t):null;
     let from=p;
     for(const e of targets){
@@ -1326,37 +1331,37 @@ castSkills(area,ids=this.slots,mult=1){
     }
     if(frozen&&this.enemies.includes(frozen))this.frostChain(frozen,sp);
   }
-  if(s.gust){const r=160*area;this.effects.push({kind:'gust',x:p.x,y:p.y,r,life:.5,max:.5});for(const e of this.within(r)){this.hit(e,(18+s.gust*8)*sp);const a=Math.atan2(e.y-p.y,e.x-p.x);e.x+=Math.cos(a)*65;e.y+=Math.sin(a)*65;}}
+  if(s.gust){const r=160*area;this.effects.push({kind:'gust',x:center.x,y:center.y,r,life:.5,max:.5});for(const e of this.within(r,center)){this.hit(e,(18+s.gust*8)*sp);const a=Math.atan2(e.y-center.y,e.x-center.x);e.x+=Math.cos(a)*65;e.y+=Math.sin(a)*65;}}
   // Class skills grow to Lv.5: every level adds reach/count, and `lv` drives how grand the visual is.
   if(s.whirl){const lv=s.whirl;this.cue('slash');this.zones.push({kind:'whirl',lv,follow:true,x:p.x,y:p.y,r:(115+12*lv)*area,life:1+.1*lv,max:1+.1*lv,dps:(38+20*lv)*sp});}
-  if(s.wave){const lv=s.wave,target=this.nearest(420+20*lv);if(target){this.cue('swing');const a=Math.atan2(target.y-(p.y-20),target.x-p.x),n=lv+1;for(let i=0;i<n;i++)this.fire(p.x,p.y-20,a+(i-(n-1)/2)*.26,400+20*lv,{life:.9+.05*lv,style:'crescent',lv,tier:this.weaponTier,damage:(30+12*lv)*sp,radius:24+3*lv});}}
-  if(s.judgement){const lv=s.judgement;this.cue('holy');for(const e of this.closestList(340*area,1+lv)){const x=e.x,y=e.y;this.effects.push({kind:'blade',lv,x,y,life:.5,max:.5});this.later(.35,()=>this.blast(x,y,(50+6*lv)*area,(60+25*lv)*sp,lv,'holy'));}}
-  if(s.meteor){this.cue('cast');const lv=s.meteor,pool=this.within(380*area);for(let i=0;i<lv&&pool.length;i++){const e=pool[Math.floor(this.rng()*pool.length)],x=e.x,y=e.y,r=(80+8*lv)*area;this.effects.push({kind:'meteor',lv,x,y,r,life:.7,max:.7});this.later(.7,()=>this.blast(x,y,r,(70+30*lv)*sp,lv,'fire'));}}
-  if(s.vortex){const lv=s.vortex,e=this.nearest(320+20*lv);if(e){this.cue('spell');}if(e)this.zones.push({kind:'vortex',lv,x:e.x,y:e.y,r:(100+10*lv)*area,life:2.2+.2*lv,max:2.2+.2*lv,dps:(24+12*lv)*sp,pull:90+10*lv});}
-  if(s.nova){this.cue('holy');const lv=s.nova,r=(190+20*lv)*area,dmg=(35+15*lv)*sp;this.effects.push({kind:'nova',lv,x:p.x,y:p.y,r,life:.6,max:.6});for(const e of this.within(r))this.hit(e,dmg);
-    if(lv>=4)this.later(.3,()=>{this.effects.push({kind:'nova',lv,x:this.p.x,y:this.p.y,r:r*1.15,life:.6,max:.6});for(const e of this.within(r*1.15))this.hit(e,dmg*.6);});}
-  if(s.scatter){const lv=s.scatter,e=this.nearest(300+15*lv);if(e){this.cue('shot',{heavy:true});const a=Math.atan2(e.y-(p.y-30),e.x-p.x),n=5+2*lv;for(let i=0;i<n;i++)this.fire(p.x,p.y-30,a+(i/(n-1)-.5)*.75,520,{life:.45+.03*lv,physical:true,style:'pellet',lv,tier:this.weaponTier,pierce:lv>=4?1:0,damage:(12+4*lv)*sp});this.effects.push({kind:'muzzle',lv,x:p.x+Math.cos(a)*30,y:p.y-30+Math.sin(a)*30,a,tier:this.weaponTier,life:.12,max:.12});}}
-  if(s.grenade){this.cue('swing',{volume:.6});const lv=s.grenade,r=(75+6*lv)*area,dmg=(45+20*lv)*sp;for(const e of this.closestList(340*area,lv)){const x=e.x,y=e.y;this.effects.push({kind:'lob',lv,x:p.x,y:p.y-30,tx:x,ty:y,life:.55,max:.55});this.later(.55,()=>{this.blast(x,y,r,dmg,lv,'fire');
+  if(s.wave){const lv=s.wave;if(target){this.cue('swing');const a=Math.atan2(target.y-(p.y-20),target.x-p.x),n=lv+1;for(let i=0;i<n;i++)this.fire(p.x,p.y-20,a+(i-(n-1)/2)*.26,400+20*lv,{life:.9+.05*lv,style:'crescent',lv,tier:this.weaponTier,damage:(30+12*lv)*sp,radius:24+3*lv});}}
+  if(s.judgement){const lv=s.judgement;this.cue('holy');for(const e of group(120*area,1+lv)){const x=e.x,y=e.y;this.effects.push({kind:'blade',lv,x,y,life:.5,max:.5});this.later(.35,()=>this.blast(x,y,(50+6*lv)*area,(60+25*lv)*sp,lv,'holy'));}}
+  if(s.meteor){this.cue('cast');const lv=s.meteor,pool=[center,...group(125*area,6)];for(let i=0;i<lv;i++){const e=i===0?center:pool[Math.floor(this.rng()*pool.length)],x=e.x,y=e.y,r=(80+8*lv)*area;this.effects.push({kind:'meteor',lv,x,y,r,life:.7,max:.7});this.later(.7,()=>this.blast(x,y,r,(70+30*lv)*sp,lv,'fire'));}}
+  if(s.vortex){const lv=s.vortex,e=center;this.cue('spell');this.zones.push({kind:'vortex',lv,x:e.x,y:e.y,r:(100+10*lv)*area,life:2.2+.2*lv,max:2.2+.2*lv,dps:(24+12*lv)*sp,pull:90+10*lv});}
+  if(s.nova){this.cue('holy');const lv=s.nova,r=(190+20*lv)*area,dmg=(35+15*lv)*sp;this.effects.push({kind:'nova',lv,x:center.x,y:center.y,r,life:.6,max:.6});for(const e of this.within(r,center))this.hit(e,dmg);
+    if(lv>=4)this.later(.3,()=>{this.effects.push({kind:'nova',lv,...center,r:r*1.15,life:.6,max:.6});for(const e of this.within(r*1.15,center))this.hit(e,dmg*.6);});}
+  if(s.scatter){const lv=s.scatter,e=target;if(e){this.cue('shot',{heavy:true});const a=Math.atan2(e.y-(p.y-30),e.x-p.x),n=5+2*lv;for(let i=0;i<n;i++)this.fire(p.x,p.y-30,a+(i/(n-1)-.5)*.75,520,{life:.45+.03*lv,physical:true,style:'pellet',lv,tier:this.weaponTier,pierce:lv>=4?1:0,damage:(12+4*lv)*sp});this.effects.push({kind:'muzzle',lv,x:p.x+Math.cos(a)*30,y:p.y-30+Math.sin(a)*30,a,tier:this.weaponTier,life:.12,max:.12});}}
+  if(s.grenade){this.cue('swing',{volume:.6});const lv=s.grenade,r=(75+6*lv)*area,dmg=(45+20*lv)*sp;for(const e of group(125*area,lv)){const x=e.x,y=e.y;this.effects.push({kind:'lob',lv,x:p.x,y:p.y-30,tx:x,ty:y,life:.55,max:.55});this.later(.55,()=>{this.blast(x,y,r,dmg,lv,'fire');
     // Lv.5 cluster bomb: four bomblets scatter after the main blast.
     if(lv>=5)this.later(.25,()=>{for(let k=0;k<4;k++){const b=k*Math.PI/2+.4;this.blast(x+Math.cos(b)*r*.8,y+Math.sin(b)*r*.6,40,dmg*.35,3,'fire');}});});}}
   // ---- v0.19 class skills.
-  if(s.charge){const lv=s.charge,e=this.nearest(420);if(e){this.cue('slash');this.line(p.x,p.y-18,Math.atan2(e.y-p.y,e.x-p.x),(240+30*lv)*area,40+4*lv,(55+22*lv)*sp,lv,'#bfefff');}}
-  if(s.quake){const lv=s.quake,r=(130+15*lv)*area;this.cue('slam');this.effects.push({kind:'explosion',x:p.x,y:p.y,r,lv,style:'earth',life:.5,max:.5});for(const e of this.within(r)){this.hit(e,(40+18*lv)*sp);e.slow=Math.max(e.slow,1.5);}}
-  if(s.bladerain){const lv=s.bladerain;this.cue('holy');for(let i=0;i<4+2*lv;i++){const a=this.rng()*Math.PI*2,d=60+this.rng()*240,x=p.x+Math.cos(a)*d,y=p.y+Math.sin(a)*d*.75;this.effects.push({kind:'blade',lv:Math.min(lv,3),x,y,life:.5,max:.5});this.later(.35,()=>this.blast(x,y,45*area,(30+12*lv)*sp,Math.min(lv,3),'holy'));}}
-  if(s.blizzard2){const lv=s.blizzard2,e=this.nearest(360);if(e){this.cue('spell');this.zones.push({kind:'blizzard',lv,x:e.x,y:e.y,r:(110+12*lv)*area,life:2.5+.2*lv,max:2.5+.2*lv,dps:(20+10*lv)*sp,slows:true});}}
-  if(s.thunder){const lv=s.thunder;this.cue('holy');for(const e of this.closestList(380*area,1+lv)){this.effects.push({kind:'lightning',x:e.x+20,y:e.y-280,tx:e.x,ty:e.y,life:.3,max:.3});this.effects.push({kind:'explosion',x:e.x,y:e.y,r:40,lv:Math.min(lv,3),style:'holy',life:.35,max:.35});this.hit(e,(45+20*lv)*sp);}}
-  if(s.beam){const lv=s.beam,e=this.nearest(500);if(e){this.cue('spell');this.line(p.x,p.y-30,Math.atan2(e.y-(p.y-30),e.x-p.x),480*area,30+3*lv,(40+18*lv)*sp,lv,'#d8a8ff');}}
-  if(s.rocket){const lv=s.rocket,e=this.nearest(450);if(e){this.cue('shot',{heavy:true});const a=Math.atan2(e.y-(p.y-30),e.x-p.x),n=1+Math.floor(lv/2);for(let i=0;i<n;i++)this.fire(p.x,p.y-30,a+(i-(n-1)/2)*.16,460,{life:1,style:'rocket',lv,tier:this.weaponTier,pierce:0,damage:(50+20*lv)*sp,blast:(60+6*lv)*area});}}
-  if(s.mine){const lv=s.mine;this.cue('swing',{volume:.5});for(let i=0;i<lv+1;i++){const a=this.rng()*Math.PI*2,d=60+this.rng()*70;this.zones.push({kind:'mine',lv,x:p.x+Math.cos(a)*d,y:p.y+Math.sin(a)*d*.7,r:16,trigger:(70+6*lv)*area,dmg:(60+25*lv)*sp,life:8,max:8});}}
-  if(s.barrage){const lv=s.barrage,e=this.nearest(400);if(e){this.cue('shot',{heavy:true});const x=e.x,y=e.y;for(let k=0;k<5+2*lv;k++)this.later(k*.08,()=>this.blast(x+(this.rng()-.5)*110,y+(this.rng()-.5)*70,40*area,(18+8*lv)*sp,Math.min(lv,3),'fire'));}}
+  if(s.charge){const lv=s.charge,a=target?Math.atan2(target.y-p.y,target.x-p.x):this.aim;this.cue('slash');this.line(p.x,p.y,a,(240+30*lv)*area,40+4*lv,(55+22*lv)*sp,lv,'#bfefff');}
+  if(s.quake){const lv=s.quake,r=(130+15*lv)*area;this.cue('slam');this.effects.push({kind:'explosion',x:center.x,y:center.y,r,lv,style:'earth',life:.5,max:.5});for(const e of this.within(r,center)){this.hit(e,(40+18*lv)*sp);e.slow=Math.max(e.slow,1.5);}}
+  if(s.bladerain){const lv=s.bladerain;this.cue('holy');for(let i=0;i<4+2*lv;i++){const a=this.rng()*Math.PI*2,d=i===0?0:60+this.rng()*240,x=center.x+Math.cos(a)*d,y=center.y+Math.sin(a)*d*.75;this.effects.push({kind:'blade',lv:Math.min(lv,3),x,y,life:.5,max:.5});this.later(.35,()=>this.blast(x,y,45*area,(30+12*lv)*sp,Math.min(lv,3),'holy'));}}
+  if(s.blizzard2){const lv=s.blizzard2,e=center;this.cue('spell');this.zones.push({kind:'blizzard',lv,x:e.x,y:e.y,r:(110+12*lv)*area,life:2.5+.2*lv,max:2.5+.2*lv,dps:(20+10*lv)*sp,slows:true});}
+  if(s.thunder){const lv=s.thunder;this.cue('holy');for(const e of group(140*area,1+lv)){this.effects.push({kind:'lightning',x:e.x+20,y:e.y-280,tx:e.x,ty:e.y,life:.3,max:.3});this.effects.push({kind:'explosion',x:e.x,y:e.y,r:40,lv:Math.min(lv,3),style:'holy',life:.35,max:.35});this.hit(e,(45+20*lv)*sp);}}
+  if(s.beam){const lv=s.beam,e=target;if(e){this.cue('spell');this.line(p.x,p.y-30,Math.atan2(e.y-(p.y-30),e.x-p.x),480*area,30+3*lv,(40+18*lv)*sp,lv,'#d8a8ff');}}
+  if(s.rocket){const lv=s.rocket,e=target;if(e){this.cue('shot',{heavy:true});const a=Math.atan2(e.y-(p.y-30),e.x-p.x),n=1+Math.floor(lv/2);for(let i=0;i<n;i++)this.fire(p.x,p.y-30,a+(i-(n-1)/2)*.16,460,{life:1,style:'rocket',lv,tier:this.weaponTier,pierce:0,damage:(50+20*lv)*sp,blast:(60+6*lv)*area});}}
+  if(s.mine){const lv=s.mine;this.cue('swing',{volume:.5});for(let i=0;i<lv+1;i++){const a=this.rng()*Math.PI*2,d=60+this.rng()*70;this.zones.push({kind:'mine',lv,x:center.x+Math.cos(a)*d,y:center.y+Math.sin(a)*d*.7,r:16,trigger:(70+6*lv)*area,dmg:(60+25*lv)*sp,life:8,max:8});}}
+  if(s.barrage){const lv=s.barrage,e=center;if(e){this.cue('shot',{heavy:true});const x=e.x,y=e.y;for(let k=0;k<5+2*lv;k++)this.later(k*.08,()=>this.blast(x+(this.rng()-.5)*110,y+(this.rng()-.5)*70,40*area,(18+8*lv)*sp,Math.min(lv,3),'fire'));}}
 
   // Ascended casts use bounded volleys and the existing renderer's large effects.
-  if(s.heavensword||s.starfall||s.orbital){const id=s.heavensword?'heavensword':s.starfall?'starfall':'orbital',lv=s[id],e=this.nearest(600);if(e){this.cue('holy');const x=e.x,y=e.y,n=id==='heavensword'?1:3;for(let k=0;k<n;k++){const delay=.35+k*.25;this.effects.push({kind:id==='starfall'?'meteor':'blade',skill:id,lv:5,x,y,r:160*area,life:delay,max:delay});this.later(delay,()=>this.blast(x,y,(140+5*lv)*area,(id==='heavensword'?220+45*lv:95+20*lv)*sp,5,id==='starfall'?'fire':'holy',id));}}}
+  if(s.heavensword||s.starfall||s.orbital){const id=s.heavensword?'heavensword':s.starfall?'starfall':'orbital',lv=s[id],e=center;if(e){this.cue('holy');const x=e.x,y=e.y,n=id==='heavensword'?1:3;for(let k=0;k<n;k++){const delay=.35+k*.25;this.effects.push({kind:id==='starfall'?'meteor':'blade',skill:id,lv:5,x,y,r:160*area,life:delay,max:delay});this.later(delay,()=>this.blast(x,y,(140+5*lv)*area,(id==='heavensword'?220+45*lv:95+20*lv)*sp,5,id==='starfall'?'fire':'holy',id));}}}
   if(s.dragonstorm){const lv=s.dragonstorm;this.cue('slash');this.zones.push({kind:'whirl',skill:'dragonstorm',lv:5,follow:true,x:p.x,y:p.y,r:(185+5*lv)*area,life:3,max:3,dps:(90+18*lv)*sp});}
-  if(s.singularity){const lv=s.singularity,e=this.nearest(600);if(e){this.cue('spell');this.zones.push({kind:'vortex',skill:'singularity',lv:5,x:e.x,y:e.y,r:(180+5*lv)*area,life:4,max:4,dps:(65+14*lv)*sp,pull:150});}}
-  if(s.divinenova){const lv=s.divinenova;this.cue('holy');for(let k=0;k<2;k++)this.later(k*.35,()=>{const r=(260+8*lv)*area;this.effects.push({kind:'nova',skill:'divinenova',lv:5,x:this.p.x,y:this.p.y,r,life:.7,max:.7});for(const e of this.within(r))this.hit(e,(150+30*lv)*sp);});}
-  if(s.worldsplitter||s.railgun){const lv=s.worldsplitter||s.railgun,e=this.nearest(750);if(e){this.cue(s.worldsplitter?'slash':'shot');const a=Math.atan2(e.y-p.y,e.x-p.x);for(let k=0;k<(s.railgun?2:1);k++)this.line(p.x,p.y,a+(k-.5)*(s.railgun?.08:0),750*area,65+3*lv,(250+45*lv)*sp,5,s.railgun?'#9fffff':'#ffe6a0',s.railgun?'railgun':'worldsplitter');if(s.worldsplitter)for(const e of this.within(220*area)){const a=Math.atan2(e.y-p.y,e.x-p.x);e.x+=Math.cos(a)*70;e.y+=Math.sin(a)*70;}}}
-  if(s.annihilation){const lv=s.annihilation,e=this.nearest(650);if(e){this.cue('shot',{heavy:true});const a=Math.atan2(e.y-p.y,e.x-p.x);for(let k=0;k<5;k++)this.fire(p.x,p.y-20,a+(k-2)*.1,520,{life:1.5,style:'rocket',skill:'annihilation',lv:5,tier:this.weaponTier,pierce:0,damage:(65+14*lv)*sp,blast:150*area});}}
+  if(s.singularity){const lv=s.singularity,e=center;this.cue('spell');this.zones.push({kind:'vortex',skill:'singularity',lv:5,x:e.x,y:e.y,r:(180+5*lv)*area,life:4,max:4,dps:(65+14*lv)*sp,pull:150});}
+  if(s.divinenova){const lv=s.divinenova;this.cue('holy');for(let k=0;k<2;k++)this.later(k*.35,()=>{const r=(260+8*lv)*area;this.effects.push({kind:'nova',skill:'divinenova',lv:5,...center,r,life:.7,max:.7});for(const e of this.within(r,center))this.hit(e,(150+30*lv)*sp);});}
+  if(s.worldsplitter||s.railgun){const lv=s.worldsplitter||s.railgun,e=target;if(e){this.cue(s.worldsplitter?'slash':'shot');const a=Math.atan2(e.y-p.y,e.x-p.x);for(let k=0;k<(s.railgun?2:1);k++)this.line(p.x,p.y,a+(k-.5)*(s.railgun?.08:0),750*area,65+3*lv,(250+45*lv)*sp,5,s.railgun?'#9fffff':'#ffe6a0',s.railgun?'railgun':'worldsplitter');if(s.worldsplitter)for(const e of this.within(220*area)){const a=Math.atan2(e.y-p.y,e.x-p.x);e.x+=Math.cos(a)*70;e.y+=Math.sin(a)*70;}}}
+  if(s.annihilation){const lv=s.annihilation,e=target;if(e){this.cue('shot',{heavy:true});const a=Math.atan2(e.y-p.y,e.x-p.x);for(let k=0;k<5;k++)this.fire(p.x,p.y-20,a+(k-2)*.1,520,{life:1.5,style:'rocket',skill:'annihilation',lv:5,tier:this.weaponTier,pierce:0,damage:(65+14*lv)*sp,blast:150*area});}}
 
 }
 // Full cooldown of a cast skill in seconds (before haste), shortened by mana flow.
@@ -1374,31 +1379,69 @@ tickSkills(dt,area,autoCombat=true){
   this.autoSkillsOn=autoCombat;
   // AUTO only casts with a monster in reach. Slot order is priority: when a ready skill cannot pay
   // its MP, the slots after it wait too, so cheap skills cannot starve a big one.
-  const engaged=!!this.nearest(MANA_ENGAGE);let waiting=false;this.manaShort=null;
+  const target=this.currentTarget();let waiting=false;this.manaShort=null;
   this.slots.forEach((id,i)=>{
     if((!SKILL_CD[id]&&!['fire','drone'].includes(id))||!this.skills[id])return;
     if(this.cooldowns[id]===undefined)this.cooldowns[id]=SKILL_STAGGER*i;
     this.cooldowns[id]=Math.max(0,this.cooldowns[id]-dt);
     if(!autoCombat||this.cooldowns[id]>0||!SKILL_CD[id])return;
-    if(waiting||!engaged)return;
+    if(waiting||!target||this.skillBlock(id,target))return;
+    if(SKILL_TARGETING[id].targeting==='self'&&!this.inRange(target,SKILL_TARGETING[id].range*area))return;
     if((this.mp??0)<this.manaCost(id)){waiting=true;this.manaShort=id;return;}
     this.castEquipped(id,area);
   });
 }
+skillRange(id){return (SKILL_TARGETING[id]?.range??0)*(1+(this.skills.area||0)*.2);}
+skillBlock(id,target=this.currentTarget(),range=this.skillRange(id)){
+  const kind=SKILL_TARGETING[id]?.targeting;
+  if(kind==='enemy'&&!target)return 'need_target';
+  if(kind!=='self'&&target&&!this.inRange(target,range))return 'out_of_range';
+  return null;
+}
 castEquipped(id,area=1+(this.skills.area||0)*.2,manual=false){
   if(this.inTown||this.state!=='playing'||!this.slots.includes(id)||!this.skills[id]||this.cooldowns[id]>0)return false;
+  const cost=this.manaCost(id),target=this.currentTarget();
+  const range=(SKILL_TARGETING[id]?.range??0)*area,blocked=this.skillBlock(id,target,range);
+  if(blocked==='need_target'){if(manual)this.emit(blocked,{id});return false;}
+  if((this.mp??0)<cost){if(manual)this.emit('no_mana',{id,cost});return false;}
+  if(blocked){
+    if(manual){
+      this.chase=false;
+      this.queuedSkill={id,targetId:target.id,area,range,closest:Infinity,stalledAt:this.t+1.1,expires:this.t+8};
+    }
+    return false;
+  }
+  this.queuedSkill=null;
   if(!SKILL_CD[id]){
     if(!manual||!['fire','drone'].includes(id))return false;
     this.manualSustain??={};
     this.manualSustain[id]=this.t+5;
     this.cooldowns[id]=10;
   }else{
-    const cost=this.manaCost(id);if((this.mp??0)<cost){if(manual)this.emit('no_mana',{id,cost});return false;}
     this.mp-=cost;this.cooldowns[id]=this.skillCooldown(id);
     this.castSkills(area,[id],SKILL_CD[id]*1.1);
   }
   this.castGlow[id]=.45;
   return true;
+}
+queuedSkillInput(walking){
+  const pending=this.queuedSkill;
+  if(!pending)return null;
+  const target=this.currentTarget();
+  if(walking||target?.id!==pending.targetId){this.queuedSkill=null;return null;}
+  if(this.inRange(target,pending.range)){
+    this.queuedSkill=null;
+    this.castEquipped(pending.id,pending.area,true);
+    return {x:0,y:0};
+  }
+  const d=Math.hypot(this.p.x-target.x,this.p.y-target.y);
+  if(d<pending.closest-5){pending.closest=d;pending.stalledAt=this.t+1.1;}
+  if(this.t>=pending.stalledAt||this.t>=pending.expires){
+    this.queuedSkill=null;
+    this.emit('out_of_range',{id:pending.id});
+    return null;
+  }
+  return this.targetMovement(target,pending.range);
 }
 combatSkillActive(id,autoCombat){
   return autoCombat||(this.manualSustain?.[id]??0)>this.t;
@@ -1505,7 +1548,8 @@ update(dt,input={x:0,y:0},autoCombat=true){
   if(autoCombat&&!this.currentTarget())this.selectTarget(this.nearest(900)?.id,true);
   const walking=Math.hypot(input.x||0,input.y||0)>.1;
   if(walking&&!autoCombat)this.chase=false;
-  this.move(dt,this.chase&&!walking&&!autoCombat?this.targetMovement(this.currentTarget(),ATTACK_RANGE[this.job]):input);p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
+  const queued=this.queuedSkillInput(walking&&!autoCombat);
+  this.move(dt,queued??(this.chase&&!walking&&!autoCombat?this.targetMovement(this.currentTarget(),ATTACK_RANGE[this.job]):input));p.inv=Math.max(0,p.inv-dt);if(this.pose&&(this.pose.life-=dt)<=0)this.pose=null;this.swing=Math.max(0,this.swing-dt);
   const st=this.t-this.stageStart,info=stageInfo(this.stage),opening=this.mode==='challenge'&&!this.hard&&this.stage<=3,guardianUp=this.bossSpawned&&this.enemies.some(e=>e.guardian&&e.hp>0);
   if(this.mode==='meadow'){
     if(!this.holdPicks){

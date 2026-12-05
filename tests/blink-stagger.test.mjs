@@ -23,7 +23,7 @@ test('switching AUTO on spreads ready skills apart instead of casting them toget
   const r = new Run(() => .4);
   r.enemies = [];r.spawn = 1000;
   // AUTO only casts with a monster in reach (v0.31 mana rules).
-  r.addEnemy('brute', 300);r.enemies[0].hp = r.enemies[0].max = 1e9;
+  r.addEnemy('brute', 145);r.enemies[0].hp = r.enemies[0].max = 1e9;
   r.slots = ['ice', 'spark', 'gust'];
   for (const id of r.slots) {r.skills[id] = 1;r.cooldowns[id] = 0;}
   const casts = [];

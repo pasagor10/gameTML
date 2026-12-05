@@ -39,6 +39,6 @@ test('drunkard grabs monsters in, squeezes them and crushes the nearly dead',()=
 });
 test('drunkard camera flash damages several monsters and leaves them dazed',()=>{
  const r=new Run(()=>.9,{job:'drunkard'});r.spawn=999;r.enemies=[];r.level=20;r.addEnemy('elite',110,0);r.addEnemy('elite',140,1);r.skills.bottlerain=3;
- const hp=r.enemies.map(e=>e.hp);r.castSkills(1,['bottlerain']);
+ const hp=r.enemies.map(e=>e.hp);r.selectTarget(r.enemies[0].id);r.castSkills(1,['bottlerain']);
  r.enemies.forEach((e,i)=>{assert.ok(e.hp<hp[i]);assert.ok(e.slow>1);});assert.ok(r.effects.some(f=>f.kind==='flash'));
 });

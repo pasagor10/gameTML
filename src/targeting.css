@@ -46,3 +46,6 @@
 }
 .click-attack-setting { display: inline-flex; align-items: center; gap: .45rem; padding: .5rem; }
 @media (pointer: coarse) { .click-attack-setting { display: none; } }
+#game .skill-slot:is(.notarget, .outofrange) { opacity: .55; }
+#game .skill-slot.notarget { filter: saturate(.45); }
+#game .skill-slot.outofrange { border-color: #d4aa7766; }

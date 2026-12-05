@@ -56,3 +56,35 @@ test('mage projectiles reach a moving target across the full attack range',()=>{
   assert.ok(target.hp<hp);
   assert.equal(bystander.hp,other);
 });
+
+test('enemy skills without a target do not cost MP and self skills still cast',()=>{
+  const run=new Run(()=>.9,{job:'knight'});
+  run.skills={ice:1,whirl:1};run.slots=['ice','whirl'];
+  const mp=run.mp;
+  assert.equal(run.castEquipped('ice',undefined,true),false);
+  assert.equal(run.mp,mp);
+  assert.ok(run.events.some(event=>event.type==='need_target'&&event.id==='ice'));
+  assert.equal(run.castEquipped('whirl',undefined,true),true);
+  assert.equal(run.mp,mp-run.manaCost('whirl'));
+});
+
+test('an out-of-range skill walks, casts once, and spends MP once',()=>{
+  const run=new Run(()=>.9,{job:'novice'});
+  run.spawn=999;run.enemies=[];run.skills.spark=1;run.slots=['spark'];
+  run.addEnemy('brute',500,0);
+  const target=run.enemies[0],hp=target.hp;
+  Object.assign(target,{speed:0,cd:999});
+  run.selectTarget(target.id);run.mp=run.maxMp();
+  // Without regeneration the exact debit can be checked across the whole walk.
+  run.regenMana=()=>{};
+  const mp=run.mp;
+  assert.equal(run.castEquipped('spark',undefined,true),false);
+  assert.equal(run.mp,mp);
+  assert.equal(run.queuedSkill.id,'spark');
+  for(let i=0;i<65;i++)run.update(.05,{x:0,y:0},false);
+  assert.ok(run.p.x>0);
+  assert.ok(target.hp<hp);
+  assert.equal(run.queuedSkill,null);
+  assert.equal(run.mp,mp-run.manaCost('spark'));
+  assert.ok(!run.events.some(event=>event.type==='out_of_range'));
+});

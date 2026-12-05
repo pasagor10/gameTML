@@ -40,6 +40,7 @@ test('ice marks an enemy and slotted Lv.3 spark consumes the mark for a bonus ch
   }
   run.skills.ice=3;run.skills.spark=3;run.slots=['ice'];
   run.cooldowns.ice=999;run.cooldowns.spark=999;
+  run.selectTarget(run.enemies[0].id);
   run.castSkills(1,['ice']);
   for(let i=0;i<8;i++)run.update(.05);
   assert.ok(run.enemies.some(e=>e.frostUntil>run.t));

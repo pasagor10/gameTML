@@ -72,7 +72,7 @@ test('sixty stages across six worlds, then Hard mode opens and continues the cur
 });
 test('higher skill levels produce grander effects (lv carried to visuals)',()=>{
   for(const [id,job,kind] of [['nova','mage','nova'],['judgement','knight','blade'],['meteor','mage','meteor']]){
-    const r=new Run(()=>.5,{job});r.enemies=[];r.spawn=1000;r.skills[id]=5;r.slots=[id];r.addEnemy('boss',120,0);r.castSkills(1);
+    const r=new Run(()=>.5,{job});r.enemies=[];r.spawn=1000;r.skills[id]=5;r.slots=[id];r.addEnemy('boss',120,0);r.selectTarget(r.enemies[0].id);r.castSkills(1);
     const f=r.effects.find(e=>e.kind===kind);assert.ok(f,id);assert.equal(f.lv,5);
   }
   const lv1=new Run(()=>.5,{job:'gunner'}),lv5=new Run(()=>.5,{job:'gunner'});

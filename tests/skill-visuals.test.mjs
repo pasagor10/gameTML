@@ -6,6 +6,7 @@ import {drawSkillEffect,drawZone,drawShot} from '../src/skill-fx.js';
 test('ascended casts carry their visual identity without changing damage or cooldown scheduling',()=>{
  for(const [job,id] of [['knight','heavensword'],['knight','dragonstorm'],['knight','worldsplitter'],['mage','starfall'],['mage','singularity'],['mage','divinenova'],['gunner','orbital'],['gunner','annihilation'],['gunner','railgun']]){
   const r=new Run(()=>.5,{job});r.level=80;r.enemies=[];r.spawn=999;r.attack=999;r.skills[id]=1;r.slots=[id];r.addEnemy('boss',100,0);r.enemies[0].hp=r.enemies[0].max=1e9;
+  r.selectTarget(r.enemies[0].id);
   r.castSkills(1,[id],1);
   for(const delayed of [...r.delayed])delayed.fn();
   assert.ok([...r.effects,...r.zones,...r.shots].some(f=>f.skill===id),id);

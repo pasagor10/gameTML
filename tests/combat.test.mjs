@@ -39,7 +39,7 @@ test('continuous damage keeps exact HP loss while bounding floating-number alloc
  r.hit(enemy,10);assert.equal(r.effects.filter(f=>f.kind==='number').length,3);assert.equal(before-enemy.hp,41);
 });
 test('each slotted skill runs its own cooldown; bigger skills recharge slower and hit harder',()=>{
-  const r=new Run(()=>.3,{job:'mage'});r.enemies=[];r.spawn=1000;r.attack=99;r.skills={nova:2,meteor:2};r.slots=['nova','meteor'];r.addEnemy('brute',300);r.enemies[0].hp=r.enemies[0].max=1e9;
+  const r=new Run(()=>.3,{job:'mage'});r.enemies=[];r.spawn=1000;r.attack=99;r.skills={nova:2,meteor:2};r.slots=['nova','meteor'];r.addEnemy('brute',210);r.enemies[0].hp=r.enemies[0].max=1e9;
   r.update(.05);assert.ok(r.castGlow.nova>0,'first slot casts at once');assert.ok(Math.abs(r.cooldowns.nova-r.skillCooldown('nova'))<.06);assert.ok(r.cooldowns.meteor>0&&!r.castGlow.meteor,'second slot is staggered');
   assert.ok(r.skillCooldown('meteor')>r.skillCooldown('nova'));
   r.skills.manaflow=5;assert.ok(r.skillCooldown('nova')<2.2*1.6*.75);
@@ -58,7 +58,7 @@ test('summoning the guardian skips the kill quota, and from farm mode jumps to t
 test('skills cost mana: no cast without MP, slot order is priority, regen refills faster out of combat',()=>{
   const r=new Run(()=>.3,{job:'mage'});r.enemies=[];r.spawn=1000;r.attack=99;r.level=30;r.skills={meteor:3,nova:3};r.slots=['meteor','nova'];r.mp=r.maxMp();
   r.update(.05);assert.ok(!r.castGlow.meteor,'nothing to hit: no cast and no MP spent');assert.equal(r.mp,r.maxMp());
-  r.addEnemy('brute',300);r.enemies[0].hp=r.enemies[0].max=1e9;
+  r.addEnemy('brute',210);r.enemies[0].hp=r.enemies[0].max=1e9;
   r.mp=r.manaCost('meteor')-1;r.update(.05);assert.ok(!r.castGlow.meteor,'too little MP');assert.equal(r.manaShort,'meteor');
   r.cooldowns.nova=0;r.update(.05);assert.ok(!r.castGlow.nova,'later slot waits for the first');
   r.mp=r.manaCost('meteor');r.update(.05);assert.ok(r.castGlow.meteor>0);assert.ok(r.mp<r.manaCost('nova'));
