@@ -223,7 +223,7 @@ test('the bone valley route opens at level 21 and resumes with its own hunt and 
   assert.equal(run.crossOutdoorGate(),'valley');
   assert.equal(run.stage,VALLEY.stage);
   assert.equal(run.enemies.length,VALLEY.habitats.reduce((total,habitat)=>total+habitat.count,0));
-  assert.equal(run.enemies.length,59);
+  assert.equal(run.enemies.length,36);
   for(const enemy of run.enemies.slice(0,VALLEY_HUNT_TARGET))run.hit(enemy,enemy.hp+1);
   assert.equal(run.questStep,QUEST_STEPS.length);
   const restored=Run.restore(run.serialize(),()=>.5);
@@ -247,7 +247,8 @@ test('upper Bone Valley offers faster farming from level 28 to the level 30 camp
   assert.equal(run.gems[0].value,30);
   assert.equal(run.meadowRespawns.get(first.meadowSlot),run.t+12);
   run.xp+=run.gems.pop().value;run.checkLevel();
-  for(let wave=0;wave<10&&run.level<30;wave++){
+  // Smaller packs take up to 18 waves to provide the previous ten waves' kill budget.
+  for(let wave=0;wave<18&&run.level<30;wave++){
     for(const enemy of run.enemies.filter(upper))run.hit(enemy,enemy.hp+1);
     run.xp+=run.gems.reduce((sum,gem)=>sum+gem.value,0);run.gems=[];
     run.checkLevel();
