@@ -1,3 +1,4 @@
+import {monsterElement} from './elements.js';
 import {TOWN_RIM,TOWN_SPAWN,TOWN_GATE,GATE_RETURN} from './safe-town.js';
 
 // Outdoor world proposal. Coordinates exposed by this module are world units.
@@ -39,8 +40,8 @@ const fields = [
     secondary:{
       slime:[['west-slime','สไลม์มอส','slime',4]],
       runner:[['orchid-mantis','ตั๊กแตนกล้วยไม้','runner',3]],
-      'north-bramble':[['kite-moth','ผีเสื้อโคมลม','emberbat',3]],
-      brute:[['storm-crab','ปูเปลือกสายฟ้า','spitter',3]],
+      'north-bramble':[['kite-moth','ผีเสื้อโคมลม','emberbat',3,'wind']],
+      brute:[['storm-crab','ปูเปลือกสายฟ้า','spitter',3,'wind']],
     },
   },
   {
@@ -54,9 +55,9 @@ const fields = [
     landmarkIds:['forest-spring','forest-ruins'],
     boss:['ผู้เฝ้าวิหารรากไม้',61,-57,4], secret:['หีบใต้รากสนล้ม',-67,-3,2],
     spots:[
-      ['forest-bats','โพรงค้างคาวสนธยา','emberbat',11,13,-65,50,4,220,0],
+      ['forest-bats','โพรงค้างคาวสนธยา','emberbat',11,13,-65,50,4,220,0,'dark'],
       ['forest-thorns','ดงหนามเงา','bramble',12,15,-57,17,5,230,1],
-      ['forest-runners','ลานเขี้ยวราตรี','runner',14,16,50,25,5,260,2],
+      ['forest-runners','ลานเขี้ยวราตรี','runner',14,16,50,25,5,260,2,'wind'],
       ['forest-spitters','เนินเห็ดสปอร์ม่วง','spitter',16,18,-26,-45,4,255,3],
       ['forest-guards','หุบโกเลมหินรูน','brute',18,20,53,-45,4,265,4],
     ],
@@ -72,11 +73,11 @@ const fields = [
     landmarkIds:[null,'valley-tower-ridge',null,'valley-tower-west','valley-tower-river','valley-tower-amber'],
     boss:['ผู้เฝ้าผากระดูก',75,-34,4], secret:['โกเลมอำพันหลับใหล',0,-41,2], secretId:'valley-amber-event',
     spots:[
-      ['valley-scouts','แอ่งทหารโครงกระดูก','runner',21,23,-73,-10,4,240,0],
-      ['valley-vultures','ช่องแร้งผาหิน','emberbat',23,25,-45,-42,4,280,1],
+      ['valley-scouts','แอ่งทหารโครงกระดูก','runner',21,23,-73,-10,4,240,0,'dark'],
+      ['valley-vultures','ช่องแร้งผาหิน','emberbat',23,25,-45,-42,4,280,1,'wind'],
       ['valley-scorpions','ลานแมงป่องทราย','spitter',24,27,-15,59,4,265,2],
       ['valley-boars','คอหุบหมูป่าเขี้ยวศิลา','runner',26,28,25,53,4,255,3],
-      ['valley-ridge','ชะง่อนแร้งสันเขา','emberbat',27,29,25,-33,4,240,3],
+      ['valley-ridge','ชะง่อนแร้งสันเขา','emberbat',27,29,25,-33,4,240,3,'wind'],
       ['valley-constructs','ปลายผาโกเลมอำพัน','brute',28,30,68,11,4,295,4],
     ],
     secondary:{'valley-constructs':[['valley-amber-pass','โกเลมทางผ่านอำพัน','brute',4]]},
@@ -364,11 +365,11 @@ function buildMap(definition,region,kind){
   const landmarks = definition.landmarks.map(([name,silhouette,x,y,junction],i)=>({
     id:definition.landmarkIds?.[i]??`${id}-landmark-${i+1}`,name,silhouette,position:project([x,y]),junction,
   }));
-  const spots = (definition.spots??[]).map(([spotId,name,type,min,max,x,y,count,radius,junction])=>{
-    const packs = (definition.secondary?.[spotId]??[]).map(([id,name,type,count])=>({id,name,type,count}));
+  const spots = (definition.spots??[]).map(([spotId,name,type,min,max,x,y,count,radius,junction,element])=>{
+    const packs = (definition.secondary?.[spotId]??[]).map(([id,name,type,count,element])=>({id,name,type,count,element:element??monsterElement(type)}));
     return {
       id:spotId,name,position:project([x,y]),levels:{min,max},radius,junction,
-      encounters:[{id:spotId,name,type,count},...packs],
+      encounters:[{id:spotId,name,type,count,element:element??monsterElement(type)},...packs],
     };
   });
   const boss = definition.boss?{...feature(id,'boss',definition.boss,project),radius:190}:null;

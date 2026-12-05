@@ -49,3 +49,5 @@
 #game .skill-slot:is(.notarget, .outofrange) { opacity: .55; }
 #game .skill-slot.notarget { filter: saturate(.45); }
 #game .skill-slot.outofrange { border-color: #d4aa7766; }
+#targetAdvantage[data-matchup=strong] { color: #ffca70; }
+#targetAdvantage[data-matchup=weak] { color: #c6ccd1; }

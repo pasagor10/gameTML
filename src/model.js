@@ -1,3 +1,4 @@
+import {elementMultiplier,monsterElement,normalizeElement,stageElement} from './elements.js';
 import {SKILL_TARGETING} from './skill-targeting.js';
 import {FIELD_CONTENT} from './field-content.js';
 import {FIELD_POINTS} from './field-points.js';
@@ -253,6 +254,7 @@ emit(type,data={}){this.events.push({type,t:Math.round(this.t*100)/100,...data})
 // Sound cues for the renderer to play; the model stays silent and testable.
 cue(name,arg){if(this.cues.length<48)this.cues.push(arg?{name,arg}:{name});}
 weaponPower(){return this.job==='novice'?1:TIERS[this.weaponTier].power*(1+.08*this.weaponPlus);}
+attackElement(){return normalizeElement(this.gearItem('weapon')?.element);}
 power(){return this.weaponPower()*(1+.08*(this.skills.bowmastery||0))*(1+.08*(this.skills.liquidcourage||0))*(1+.1*(this.skills.might||0))*(1+this.ringBonus)*(1+.05*(this.skills.ascension||0))*(1+.06*(this.skills.warlord||0));}
 // Skills scale with half the weapon's growth so the weapon stays the main upgrade.
 skillPower(){const weapon=this.weaponPower();return (1+(weapon-1)*.5)*(1+.1*(this.skills.might||0))*(1+this.ringBonus)*(1+.08*(this.skills.arcanemind||0))*(1+.07*(this.skills.blessedmind||0))*(1+.05*(this.skills.ascension||0))*(1+.06*(this.skills.warlord||0));}
@@ -280,7 +282,8 @@ addEnemy(type,radius=430,angle=this.rng()*Math.PI*2,{guardian=false,mini=false}=
   if (eff > 60) hp *= enemyPressure(this.level);
   else if (!guardian && !boss) hp *= 1 + (enemyPressure(this.level) - 1) / 10;
   const point=enemySpawn(this.p,radius,angle,bodyRadius,this.fieldPolygon());
-  this.enemies.push({tough,berserkAt:tuning.berserkAt,damageScale:tuning.damage,berserkScale:tuning.berserkDamage,attackPace:tuning.pace,warnTime:tuning.warning,id:this.nextId++,type,stage:this.stage,x:point.x,y:point.y,hp,max:hp,r:bodyRadius,speed,cd:boss?3:2+this.rng()*2,slow:0,flash:0,guardian:guardian||boss,mini,mod,born:this.t});
+  const element=monsterElement(type,this.mode==='meadow'?outdoorRegion(this.outdoorRegion).element:stageElement(world));
+  this.enemies.push({element,tough,berserkAt:tuning.berserkAt,damageScale:tuning.damage,berserkScale:tuning.berserkDamage,attackPace:tuning.pace,warnTime:tuning.warning,id:this.nextId++,type,stage:this.stage,x:point.x,y:point.y,hp,max:hp,r:bodyRadius,speed,cd:boss?3:2+this.rng()*2,slow:0,flash:0,guardian:guardian||boss,mini,mod,born:this.t});
 }
 awaken(job,appearance,name){
   if(this.state!=='awakening'||!CLASSES.some(c=>c.id===job)||!['a','b'].includes(appearance))return false;
@@ -443,7 +446,7 @@ spawnMeadow(){
       const reach=habitat.spread*Math.sqrt(index/(habitat.count-1));
       const home=this.constrainField({x:habitat.x+Math.cos(angle)*reach,y:habitat.y+Math.sin(angle)*reach},25);
       this.addEnemy(habitat.type);
-      Object.assign(this.enemies.at(-1),home,{habitat:habitat.id,meadowSlot:key,home,aggro:habitat.aggro,xpMultiplier:habitat.xpMultiplier??region.xpMultiplier,habitatDrop:habitat.drop});
+      Object.assign(this.enemies.at(-1),home,{habitat:habitat.id,meadowSlot:key,home,aggro:habitat.aggro,xpMultiplier:habitat.xpMultiplier??region.xpMultiplier,habitatDrop:habitat.drop,element:habitat.element??monsterElement(habitat.type,region.element)});
       // Field spots are as tough as the level they are labelled for ("4–6" → level 4).
       {const e=this.enemies.at(-1),tough=e.type==='elite'||e.type==='boss'?1:mobToughness(parseInt(habitat.levels,10)||region.stage);e.tough=tough;e.hp*=tough;e.max*=tough;}
     }
@@ -546,7 +549,7 @@ allyStep(dt){
     if(a.job==='mage')this.effects.push({kind:'lightning',x:a.x,y:a.y-40,tx:target.x,ty:target.y-target.r,life:.2,max:.2});
     else if(a.job==='gunner'){const ang=Math.atan2(target.y-(a.y-30),target.x-a.x);this.effects.push({kind:'muzzle',x:a.x+Math.cos(ang)*26,y:a.y-30+Math.sin(ang)*26,a:ang,tier:a.tier||0,life:.08,max:.08});this.effects.push({kind:'dashline',x:a.x,y:a.y-30,tx:target.x,ty:target.y-target.r*.5,lv:1,width:6,color:'#ffe08a',life:.12,max:.12});}
     else this.effects.push({kind:'slash',x:target.x,y:target.y-target.r*.5,r:50,tier:a.tier||0,life:.25,max:.25});
-    this.hit(target,Math.max(0,a.hit||0)*ALLY_ASSIST);
+    this.hit(target,Math.max(0,a.hit||0)*ALLY_ASSIST,false,'neutral');
   }
 }
 refreshQuestDay(slot){this.questSlot=slot;return refreshDaily(this.quests,{slot,level:this.level,visited:this.visitedOutdoor});}
@@ -654,7 +657,7 @@ petStep(dt,assist=true){
   q.moving=d>3;
   // Bites whatever is in reach, also while running for a crystal.
   if(q.cd<=0){let near=null,nd=Infinity;for(const e of this.enemies){if(e.hp<=0)continue;const dd=Math.hypot(e.x-q.x,e.y-q.y)-e.r;if(dd<def.reach&&dd<nd){nd=dd;near=e;}}
-    if(near){q.cd=PET_HIT_CD;q.bite=.15;q.face=near.x>q.x?1:-1;this.hit(near,(12+this.level)*this.power()*def.atk);}}
+    if(near){q.cd=PET_HIT_CD;q.bite=.15;q.face=near.x>q.x?1:-1;this.hit(near,(12+this.level)*this.power()*def.atk,false,'neutral');}}
   const grab=arr=>{for(const g of arr)if(!g.pull&&Math.hypot(g.x-q.x,g.y-q.y)<def.reach)g.pull=true;};
   grab(this.gems);grab(this.coins);if(def.loot)grab(this.loot);
 }
@@ -1078,18 +1081,20 @@ dropGems(e){
   if(this.rng()<goldChance){
     const value=e.type==='boss'?Math.min(600,300+10*(this.eff()-1)):Math.max(25,base*10);this.gems.push({x:e.x-10,y:e.y-6,value,gold:true});this.emit('gold_gem',{value});}
 }
-hit(e,damage,continuous=false){
+hit(e,damage,continuous=false,element=this.attackElement()){
   if(this.inTown||e.hp<=0)return;if(e.mod==='shield'&&e.hp>e.max*.5)damage*=.5;
   let crit=false;const chance=this.critChance();if(!continuous&&chance>0&&this.rng()<chance){damage*=2;crit=true;}
   if(this.counterUntil>this.t)damage*=1.35;
   if(e.exposedUntil>this.t)damage*=1.35;
+  const matchup=elementMultiplier(element,e.element);
+  damage*=matchup;
   if(e.raid&&this.raid){
     if(this.raid.key&&(!this.raid.room||this.raid.fell))return;
     this.raid.dmg+=damage;
   }
   if(!e.raid||!this.raid?.key)e.hp-=damage;
   if(!continuous)this.cue(crit?'crit':'hit',{cls:this.job==='mage'?'mage':this.job==='gunner'?'archer':'blade',volume:crit?.88:.55});e.flash=.12;
-  if(continuous&&e.damageText?.life>.12){e.damageText.value+=damage;}else{const text={kind:'number',targetId:e.id,x:e.x,y:e.y-e.r*2-12,life:continuous ? .4 : .75,max:continuous ? .4 : .75,value:damage,crit};this.effects.push(text);if(continuous)e.damageText=text;}
+  if(continuous&&e.damageText?.life>.12&&e.damageText.matchup===matchup){e.damageText.value+=damage;}else{const text={kind:'number',targetId:e.id,x:e.x,y:e.y-e.r*2-12,life:continuous ? .4 : .75,max:continuous ? .4 : .75,value:damage,crit,matchup};this.effects.push(text);if(continuous)e.damageText=text;}
   if(e.hp<=0){
     if(e.id===this.targetId)this.clearTarget();
     this.kills++;this.cue(e.type==='boss'?'bossDown':'kill');if(!this.firstKill){this.firstKill=true;this.emit('first_kill');}
@@ -1468,15 +1473,35 @@ drones(dt){
 }
 dronePositions(){const lv=this.slots.includes('drone')?this.skills.drone||0:0,n=lv>=5?3:lv>=3?2:lv?1:0;return Array.from({length:n},(_,i)=>{const a=this.t*1.6+i*Math.PI*2/n;return {lv,x:this.p.x+Math.cos(a)*55,y:this.p.y-70+Math.sin(a)*18};});}
 
+autoTarget(){
+  const selected=this.currentTarget();
+  if(selected&&this.targetManual)return selected;
+  // Keep the stage combat rhythm. Habitat priority and affinity apply to the outdoor packs.
+  if(this.mode!=='meadow'&&this.attackElement()==='neutral'){
+    return selected&&this.inRange(selected,ATTACK_RANGE[this.job])?selected:
+      this.selectTarget(this.nearest(900)?.id,true)||selected;
+  }
+  const p=this.p,range=ATTACK_RANGE[this.job],element=this.attackElement();
+  const candidates=this.alive().map(enemy=>({enemy,d:Math.hypot(enemy.x-p.x,enemy.y-p.y)})).filter(({d})=>d<=900);
+  const habitat=candidates.filter(({enemy})=>enemy.habitat)
+    .reduce((closest,item)=>!closest||item.d<closest.d?item:closest,null)?.enemy.habitat;
+  let best=null,bestScore=Infinity;
+  for(const {enemy,d} of candidates){
+    const engaging=!!enemy.warn||!enemy.returning&&d<=(enemy.aggro??range+enemy.r);
+    const strong=elementMultiplier(element,enemy.element)>1;
+    const score=d-(engaging?420:0)-(enemy.habitat&&enemy.habitat===habitat?140:0)
+      -(strong?230:0)-(enemy===selected?50:0);
+    if(score<bestScore){best=enemy;bestScore=score;}
+  }
+  return best?this.selectTarget(best.id,true):null;
+}
+
 // Auto mode: kite at the class's comfortable range, step out of telegraphs, sweep up drops.
 autoInput(){
   if(this.inTown||this.gathering)return{x:0,y:0};
   const defending=this.mode==='meadow'&&this.fieldActivity?.event.phase==='active'&&FIELD_CONTENT[this.outdoorRegion].kind==='defend';
   const center=defending?FIELD_POINTS[this.outdoorRegion].find(mark=>mark.kind==='event'):null;
-  let current=this.currentTarget();
-  if(!current||(!this.targetManual&&!this.inRange(current,ATTACK_RANGE[this.job]))){
-    current=this.selectTarget(this.nearest(900)?.id,true)||current;
-  }
+  const current=this.autoTarget();
   const p=this.p,keep={knight:70,mage:95,gunner:190,archer:230,assassin:65,cleric:125,drunkard:55}[this.job]||75;let x=0,y=0,threat=0;
   for(const e of this.enemies){
     if(e.hp<=0)continue;const w=e.warn;
@@ -1493,7 +1518,8 @@ autoInput(){
   for(const s of this.shots){if(s.friendly)continue;const d=Math.hypot(p.x-s.x,p.y-s.y)||1;if(d<70){x+=-s.vy/150*1.5;y+=s.vx/150*1.5;}}
   if(threat<1.5){
     let goal=null,best=Infinity;for(const g of [...this.loot,...this.gems,...this.coins]){const d=Math.hypot(p.x-g.x,p.y-g.y);if(d<best&&d<500){best=d;goal=g;}}
-    if(!goal){const e=current||this.nearest(2000);if(e&&!this.inRange(e,ATTACK_RANGE[this.job]*.9))goal=e;}
+    if(current&&this.targetManual&&!this.inRange(current,ATTACK_RANGE[this.job]))goal=current;
+    if(!goal){const e=current||this.nearest(this.mode==='meadow'?Infinity:2000);if(e&&!this.inRange(e,ATTACK_RANGE[this.job]*.9))goal=e;}
     if(goal){const d=Math.hypot(goal.x-p.x,goal.y-p.y)||1;x+=(goal.x-p.x)/d;y+=(goal.y-p.y)/d;}
   }
   const r=Math.hypot(p.x,p.y);if(this.mode!=='meadow'&&r>560){x-=p.x/r*(r-560)/200;y-=p.y/r*(r-560)/200;}
@@ -1545,7 +1571,7 @@ stepHabitatPatrol(enemy,dt,playerDistance){
 update(dt,input={x:0,y:0},autoCombat=true){
   if(this.state!=='playing')return;dt=Math.min(.05,Math.max(0,dt));if(this.inTown){stepTown(this,dt,input);this.townPosition={x:this.p.x,y:this.p.y};return;}this.t+=dt;const p=this.p;
   if(this.raid?.key&&(!this.raid.room||this.raid.fell)){this.raidStep(dt);return;}
-  if(autoCombat&&!this.currentTarget())this.selectTarget(this.nearest(900)?.id,true);
+  if(autoCombat&&!this.currentTarget())this.autoTarget();
   const walking=Math.hypot(input.x||0,input.y||0)>.1;
   if(walking&&!autoCombat)this.chase=false;
   const queued=this.queuedSkillInput(walking&&!autoCombat);
@@ -1613,7 +1639,7 @@ update(dt,input={x:0,y:0},autoCombat=true){
   if(e.type==='elite'&&!e.openingGuardian&&e.cd<=0){e.cd=4;e.warn={x:p.x,y:p.y,t:1.1,kind:'slam',ox:e.x,oy:e.y};}
   if(e.warn){if(e.warn.follow){e.warn.x=e.x;e.warn.y=e.y;}e.warn.t-=dt;if(e.warn.t<=0){const w=e.warn;
   if(w.kind==='shot3'){const ang=Math.atan2(w.y-e.y,w.x-e.x);for(const k of [-.28,0,.28])this.shots.push({x:e.x,y:e.y,vx:Math.cos(ang+k)*160,vy:Math.sin(ang+k)*160,life:3,friendly:false});e.warn=null;continue;}
-  if(w.kind==='boom'){this.cue('slam');this.effects.push({kind:'explosion',x:e.x,y:e.y,r:w.r,lv:2,style:'fire',hostile:true,life:.45,max:.45});if(Math.hypot(p.x-e.x,p.y-e.y)<w.r)this.damage(24,'bomber');e.warn=null;this.hit(e,e.hp+1);continue;}
+  if(w.kind==='boom'){this.cue('slam');this.effects.push({kind:'explosion',x:e.x,y:e.y,r:w.r,lv:2,style:'fire',hostile:true,life:.45,max:.45});if(Math.hypot(p.x-e.x,p.y-e.y)<w.r)this.damage(24,'bomber');e.warn=null;this.hit(e,e.hp+1,false,'neutral');continue;}
   if(w.kind==='nova'){this.cue('roar');const n=e.rage?18:12;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+this.t;this.shots.push({x:e.x,y:e.y-20,vx:Math.cos(a)*165,vy:Math.sin(a)*165,life:3.2,friendly:false,boss:true});}this.effects.push({kind:'slam',x:e.x,y:e.y,r:80,life:.4,max:.4});e.warn=null;continue;}
   if(w.kind==='meteor'){this.cue('slam');for(const q of w.pts){this.effects.push({kind:'explosion',x:q.x,y:q.y,r:w.r,lv:3,style:'fire',hostile:true,life:.5,max:.5});}if(w.pts.some(q=>Math.hypot(p.x-q.x,p.y-q.y)<w.r))this.damage(e.rage?30:24,e.type);e.warn=null;continue;}
   if(w.kind==='summon'){this.cue('portal');for(let i=0;i<(e.rage?6:4);i++){this.addEnemy(this.eff()>=11&&i%2?'imp':'runner');const m=this.enemies[this.enemies.length-1];const a=i/4*Math.PI*2;Object.assign(m,this.constrainField({x:e.x+Math.cos(a)*70,y:e.y+Math.sin(a)*50},m.r));}this.effects.push({kind:'gust',x:e.x,y:e.y,r:90,life:.5,max:.5});e.warn=null;continue;}

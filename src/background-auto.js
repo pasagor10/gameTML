@@ -7,3 +7,9 @@ export function canBackgroundFarm(run,auto,temporary=false){
 export function pendingFarmCheckpoint(now,pendingSeconds){
   return now-Math.max(0,Math.round(pendingSeconds*1000));
 }
+
+export function stepBackgroundFarm(run,dt){
+  run.reviveOnDefeat=true;
+  if(!run.magnetLimited()&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();
+  run.update(dt,run.autoInput());
+}

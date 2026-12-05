@@ -8,7 +8,7 @@ import {MATERIALS,RECIPES} from './materials.js';
 import {QUEST_UI_TEXT} from './quest-data.js';
 import {MEADOW_DISCOVERIES,MEADOW_NAME} from './meadow.js';
 import {caravanObjective,caravanPoint,drawCaravanMark} from './meadow-caravan.js';
-import {canBackgroundFarm,pendingFarmCheckpoint} from './background-auto.js';
+import {canBackgroundFarm,pendingFarmCheckpoint,stepBackgroundFarm} from './background-auto.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
 import {renderRegionAtlas} from './region-atlas.js';
 import {openMarket,pendingMarketTransfer} from './market-ui.js';
@@ -53,6 +53,7 @@ import {loadSceneArt,drawForest,drawSlime,sceneStatus} from './scene-art.js';
 import {cameraPosition,explorationZoom,isInArena,ARENA_HALF} from './arena.js';
 import {cameraZoom} from './sprite-layout.js';
 import {loadSprites,spriteStatus,prewarmJob} from './sprites.js';
+import {ELEMENTS,elementLabel,elementMultiplier} from './elements.js';
 import {SKILL_TARGETING} from './skill-targeting.js';
 import {Run,ATTACK_RANGE,SKILLS,CLASSES,RIFT_TIME,RIFT_RULES,FIELD_MARKS,AUTO_BUILDS,maxLevel,activeSlots,respecCost,SKILL_CD,randomHeroName,cleanHeroName,MAGNET_COOLDOWN,stageInfo,WORLD_NAMES,STAGES_PER_WORLD,LAST_STAGE,FARM_RETRY,BERSERK_AT,MAGNET_LIMIT_FROM,MAGNET_GRANT} from './model.js';
 import {SUPPLIES,BUFFS,ENHANCE_RATE,DROP_FROM,supplyPrice,refreshPrice} from './shop.js';
@@ -837,7 +838,7 @@ document.addEventListener('visibilitychange',()=>{
   saveRun();
  }else if(awaySince){accrueBackgroundTime();awaySince=0;}
 });
-function autoStep(){if(!canBackgroundFarm(run,autoPlay))return false;run.reviveOnDefeat=true;if(!run.magnetLimited()&&run.magnetClock<=0&&run.gems.length>=8)run.magnet();run.update(STEP,run.autoInput());return true;}
+function autoStep(){if(!canBackgroundFarm(run,autoPlay))return false;stepBackgroundFarm(run,STEP);return true;}
 function drain(budgetMs){const until=performance.now()+budgetMs;while(backlog>=STEP&&performance.now()<until){if(!autoStep()){backlog=0;break;}backlog-=STEP;run.cues.length=0;}}
 function finishAway(){if(!awayFrom)return;if(extrapolate>0&&run.t>awayFrom.t+30){const span=run.t-awayFrom.t,xp=Math.round((run.xpEarned-awayFrom.xp)/span*extrapolate),kills=Math.round((run.kills-awayFrom.kills)/span*extrapolate);const gold=Math.round((run.goldEarned-awayFrom.gold)/span*extrapolate);run.xp+=xp;run.xpEarned+=xp;run.kills+=kills;run.gold+=gold;run.goldEarned+=gold;run.checkLevel();}extrapolate=0;const picks=run.skillPoints,away=Math.round(backlogTotal/60);awaySummary=(`ฟาร์มระหว่างไม่อยู่${away?` ${away} นาที`:''}: กำจัด +${run.kills-awayFrom.kills} · Lv.${awayFrom.level}→${run.level} · 🪙+${(run.goldEarned-awayFrom.gold).toLocaleString()}${run.stage!==awayFrom.stage?` · อยู่ด่าน ${stageName()}`:''}${picks?` · แต้มสกิลรอลง ${picks}`:''}`);toast(awaySummary);awayFrom=null;backlogTotal=0;run.holdPicks=false;run.openPending();uiState='';saveRun();}
 setInterval(()=>{
@@ -900,6 +901,11 @@ function targetHud(){
  if(!target)return;
  const habitat=target.habitat&&outdoorRegion(run.outdoorRegion).habitats.find(spot=>spot.id===target.habitat);
  $('targetName').textContent=target.bossName||habitat?.name||TARGET_NAMES[target.type]||'มอนสเตอร์';
+ $('targetElement').textContent=elementLabel(target.element);
+ const matchup=elementMultiplier(run.attackElement(),target.element);
+ const advantage=$('targetAdvantage');
+ advantage.textContent=matchup===1.5?'ได้เปรียบ ×1.5':matchup===.7?'เสียเปรียบ ×0.7':matchup===.75?'ธาตุเดียวกัน ×0.75':'';
+ advantage.dataset.matchup=matchup>1?'strong':matchup<1?'weak':'';
  $('targetLevel').textContent='Lv.'+(target.level??(parseInt(habitat?.levels,10)||target.stage||run.stage));
  $('targetHp').value=Math.max(0,Math.min(1,target.hp/(target.max||target.hp)));
  frame.classList.toggle('target-boss',target.type==='boss');
@@ -1167,7 +1173,8 @@ function drawOutdoorLandmarks({left,right,top,bottom},localField){
   const farmBand=spot=>{
    const groups=spot.encounters.map(group=>habitats.find(habitat=>habitat.id===group.id));
    const levels=groups.flatMap(group=>(group?.levels?.match(/\d+/g)??[]).map(Number));
-   return `ระดับ ${Math.min(spot.levels.min,...levels)}–${Math.max(spot.levels.max,...levels)}`;
+   const elements=[...new Set(groups.filter(Boolean).map(group=>group.element))];
+   return `ระดับ ${Math.min(spot.levels.min,...levels)}–${Math.max(spot.levels.max,...levels)} · ${elements.map(elementLabel).join(' / ')}`;
   };
   const atEntry=Math.hypot(run.p.x-localField.spawn.x,run.p.y-localField.spawn.y)<455;
   for(const [i,spot] of localField.spots.entries()){
@@ -1199,7 +1206,7 @@ function drawOutdoorLandmarks({left,right,top,bottom},localField){
     waypoint.id==='field-first-farm'?`จุดฟาร์มแรก · ${farmBand(localField.spots[0])}`:'ตามทางหลัก',3);
   }
  }else for(const mark of outdoorRegion(run.outdoorRegion).habitats){
-  sign(mark.x,mark.y+112,mark.name,`ระดับ ${mark.levels}${mark.drop?` · ${itemName(mark.drop)} ${+(mark.drop.chance*100).toFixed(1)}%`: ''}`);
+  sign(mark.x,mark.y+112,mark.name,`ระดับ ${mark.levels} · ${elementLabel(mark.element)}${mark.drop?` · ${itemName(mark.drop)} ${+(mark.drop.chance*100).toFixed(1)}%`: ''}`);
  }
  if(run.outdoorRegion==='valley'){
   const allTorches=VALLEY_TORCHES.every(mark=>run.fieldClaims[mark.id]);

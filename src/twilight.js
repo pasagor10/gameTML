@@ -33,16 +33,16 @@ function placedHabitats(id,existing){
     const legacy=existing.find(habitat=>habitat.id===group.id);
     const {x,y}=spot.position;
     const offset=index?Math.min(spot.radius*.5,114):0;
-    return {...legacy,id:group.id,name:group.name,type:group.type,count:group.count,
+    return {...legacy,id:group.id,name:group.name,type:group.type,count:group.count,element:group.element,
       levels:legacy?.levels??`${spot.levels.min}–${spot.levels.max}`,
       x:x+offset,y:y-offset*.45,spread:legacy?.spread??95,aggro:legacy?.aggro??205};
   }));
 }
 // dropScale 2: Green Meadow has 40 residents on a 14s respawn, about half the kills it had, so ordinary drops are doubled.
-const meadow={id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,dropScale:2,entry:MEADOW_ENTRY,habitats:placedHabitats('meadow',MEADOW_HABITATS)};
+const meadow={element:'earth',id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,dropScale:2,entry:MEADOW_ENTRY,habitats:placedHabitats('meadow',MEADOW_HABITATS)};
 // dropScale 3: Twilight Forest went from 36 to 22 residents, and its ordinary drops are raised past that loss so hunting there pays in gear.
-const forest={id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,dropScale:3,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
-export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,habitats:placedHabitats('valley',VALLEY.habitats)},...FRONTIER_REGIONS];
+const forest={element:'dark',id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,dropScale:3,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
+export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,element:'earth',habitats:placedHabitats('valley',VALLEY.habitats)},...FRONTIER_REGIONS];
 const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));
 export function outdoorRegion(id) {return regions.get(id)??meadow;}
 export function outdoorRegionForStage(stage) {

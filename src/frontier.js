@@ -12,6 +12,12 @@ const fields=[
  ['prism','ทุ่งผลึกดารา','#444069','#9ae5ec','spire',['หมาป่าดารา','สะเก็ดดาว','โกเลมปริซึม']],
  ['crown','ยอดฟ้าคริสตัล','#5a466c','#e8d7a3','rock',['อสูรยอดฟ้า','วิหคทอง','อัศวินคริสตัล']],
 ];
+const fieldElements={
+ fern:['earth','wind','earth'],amber:['earth','wind','earth'],mist:['dark','water','dark'],
+ snow:['water','wind','water'],glacier:['water','earth','water'],thunder:['wind','holy','wind'],
+ cinder:['fire','earth','fire'],magma:['fire','dark','fire'],ruins:['dark','wind','dark'],
+ lotus:['earth','wind','earth'],prism:['holy','earth','holy'],crown:['holy','wind','holy'],
+};
 // Per-drop EXP rises with the cost of leveling through the frontier.
 const frontierXp=[12,17,23,30,38,47,57,68,80,93,107,122];
 const shelters=['ค่ายป่าเฟิร์น','ค่ายสนหิมะ','ค่ายป่าสนเถ้า','ค่ายป่าจันทรา'];
@@ -22,9 +28,9 @@ export const FRONTIER_ENTRY={x:-810,y:800};
 export const FRONTIER_RETURN={x:755,y:-535};
 export const FRONTIER_REGIONS=fields.flatMap(([id,name,ground,accent,terrain,names],i)=>{
  const stage=31+i*10;
- const field={id,name,stage,xpMultiplier:frontierXp[i],dropScale:2,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
+ const field={id,name,stage,element:fieldElements[id][0],xpMultiplier:frontierXp[i],dropScale:2,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
   habitats:[[-565,470],[25,130],[530,-410]].map(([x,y],j)=>({
-   id:`${id}-${j}`,name:names[j],type:['runner','emberbat','brute'][j],x,y,
+   id:`${id}-${j}`,name:names[j],type:['runner','emberbat','brute'][j],element:fieldElements[id][j],x,y,
    levels:`${stage+j*3}–${stage+3+j*3}`,count:5+j,spread:135,aggro:220+j*20,
   })),
  };
