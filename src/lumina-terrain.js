@@ -37,8 +37,11 @@ for(let i=0;i<6;i+=3){
       y:o**3*a.y+3*o**2*t*b.y+3*o*t*t*c.y+t**3*d.y});
   }
 }
-const pools=new Map(LUMINA_FIELDS.map(map=>{
-  const sites=fieldScenes(map).flatMap(scene=>scenePieces(scene))
+const pools=new Map([...LUMINA_FIELDS,luminaField('mist')].map(map=>{
+  const sites=map.id==='mist'?[
+    {x:-735,y:370,rx:415,ry:248},{x:1920,y:-230,rx:297,ry:161},
+    {x:-850,y:-1470,rx:415,ry:219},{x:260,y:-745,rx:400,ry:245},
+  ]:fieldScenes(map).flatMap(scene=>scenePieces(scene))
     .filter(prop=>prop.kind==='pool')
     .map(({x,y,k})=>({x,y,rx:91*k,ry:43*k}));
   const clear=sites.filter(pond=>isInArena(pond,pond.rx+18,map.polygon)&&map.roads.every(road=>

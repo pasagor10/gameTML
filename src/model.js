@@ -8,7 +8,7 @@ import {ELEMENT_STONE_CHANCE,ELEMENT_STONES_FROM,FORGE_MATERIALS,MATERIALS,RECIP
 import {outdoorBossFor,outdoorBossClaim,CROWN_BOSS_MARK} from './outdoor-bosses.js';
 import {advanceCaravan,caravanMark,caravanAmbush,resetCaravanEscort,moveCaravanEscort} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
-import {FRONTIER_VENDOR} from './frontier.js';
+import {frontierVendor} from './frontier.js';
 import {MEADOW_RESPAWN_SECONDS,MEADOW_DISCOVERIES} from './meadow.js';
 import {FOREST_LANDMARKS, FOREST_SPRING_COOLDOWN, nearbyOutdoorGate,outdoorGates, outdoorRegion, OUTDOOR_REGIONS} from './twilight.js';
 import {restoreQuestStep} from './quests.js';
@@ -17,8 +17,8 @@ import {restoreQuests, updateQuests, readyQuest, turnInQuest, acceptQuest, quest
 import {EXTRA_CLASSES,EXTRA_SKILLS,EXTRA_CD} from './extra-classes.js';
 import {extraBasic,castExtra} from './class-combat.js';
 import{GATE_RETURN,HOME_START,TOWN_SPAWN,constrainTown,stepTown}from'./safe-town.js';
-import {ARENA_POLYGON,constrainToArena,enemySpawn} from './arena.js';
-import {luminaField} from './world.js';
+import {isInArena,ARENA_POLYGON,constrainToArena,enemySpawn} from './arena.js';
+import {outdoorLayout} from './world.js';
 import {constrainLuminaWater} from './lumina-terrain.js';
 import {ARMOR,SLOTS,BAG_MAX,MAX_PLUS,GOLD_DROP,rollDrop,rollOutdoorBossGear,canEquip,itemName,itemStats,itemCrit,sellPrice,enhanceCost} from './loot.js';
 import {directionFor} from './sprite-layout.js';
@@ -319,7 +319,7 @@ hardUnlocked(){return this.cleared.normal>=LAST_STAGE || (this.cleared.normal>=L
 canChallenge(stage=this.cleared[this.hard?'hard':'normal']+1,hard=this.hard){
   return this.mode!=='rift'&&this.mode!=='raid'&&Number.isInteger(stage)&&stage>=1&&stage<=LAST_STAGE&&stage<=this.cleared[hard?'hard':'normal']+1&&(!hard||this.hardUnlocked());
 }
-fieldPolygon(){return (this.mode==='meadow'&&luminaField(this.outdoorRegion)?.polygon)||ARENA_POLYGON;}
+fieldPolygon(){return (this.mode==='meadow'&&outdoorLayout(this.outdoorRegion)?.polygon)||ARENA_POLYGON;}
 constrainField(point,radius=16){
  const polygon=this.fieldPolygon(),shore=constrainToArena(point,radius,polygon);
  if(this.mode!=='meadow')return shore;
@@ -362,6 +362,7 @@ warpOutdoor(id){
 }
 valleyTowersLit(){return VALLEY_TOWERS.filter(mark=>this.fieldClaims[mark.id]).length;}
 outdoorGateLock(gate){
+  if(gate.shortcut&&!this.visitedOutdoor.includes(gate.to))return 'undiscovered';
   if(gate.level&&this.level<gate.level)return 'locked';
   if(this.outdoorRegion==='valley'&&gate.to==='camp-fern'&&!this.visitedOutdoor.includes(gate.to)&&
     this.valleyTowersLit()<VALLEY_TOWERS.length)return 'towers';
@@ -383,7 +384,7 @@ summonOutdoorBoss(mark){
   const progress=(area.stage-1)/140;
   const artScale=1.65+.2*progress;
   const radius=Math.round(enemy.r*(1.3+.12*progress));
-  const home=this.constrainField(luminaField(region)?.boss.position??{x:mark.x*.82,y:mark.y*.82},radius);
+  const home=this.constrainField(outdoorLayout(region)?.boss.position??{x:mark.x*.82,y:mark.y*.82},radius);
   const hp=Math.round(Math.max(enemy.hp*1.75,recommendedPower(this.stage,false)*42)*(1.4+.35*progress));
   Object.assign(enemy,home,{home,aggro:440,r:radius,artScale,hp,max:hp,xpMultiplier:area.xpMultiplier??1,
     outdoorBoss:claim,bossReplay:!!this.fieldClaims[claim],bossLevel:Math.min(MAX_LEVEL,area.stage+9),bossName:boss.name,artStage:boss.artStage,
@@ -707,7 +708,7 @@ outdoorBossMarker(){
   const region=this.outdoorRegion,boss=outdoorBossFor(region);
   if(!boss)return null;
   const gate=outdoorGates(region).find(g=>g.level);
-  const layoutBoss=luminaField(region)?.boss;
+  const layoutBoss=outdoorLayout(region)?.boss;
   const point=layoutBoss?{id:'outdoor-boss-revisit',...layoutBoss.position,label:'ท้าบอสประจำแผนที่'}:region==='crown'?CROWN_BOSS_MARK:gate?{id:'outdoor-boss-revisit',x:gate.x*.98,y:gate.y*.72,label:'ท้าบอสประจำแผนที่'}:null;
   if(!point)return null;
   const defeated=Boolean(this.fieldClaims[outdoorBossClaim(region)]);
@@ -736,8 +737,9 @@ nearFieldMark(){
     return {...mark,label};
   }
   if(this.mode==='meadow'&&outdoorRegion(this.outdoorRegion).camp){
-    return Math.hypot(this.p.x-FRONTIER_VENDOR.x,this.p.y-FRONTIER_VENDOR.y)<=FIELD_MARK_RANGE
-      ?{...FRONTIER_VENDOR,id:'camp-supply',label:'ซื้อเสบียง'}:null;
+    const vendor=frontierVendor(this.outdoorRegion);
+    return Math.hypot(this.p.x-vendor.x,this.p.y-vendor.y)<=FIELD_MARK_RANGE
+      ?{...vendor,id:'camp-supply',label:'ซื้อเสบียง'}:null;
   }
   if(this.mode==='meadow'&&this.outdoorRegion==='forest'){
     return FOREST_LANDMARKS.find(mark=>
@@ -1071,7 +1073,11 @@ static restore(snap,rng=Math.random){
   if(!AUTO_BUILDS.some(option => option.id === r.autoBuild))r.autoBuild=null;
   r.job=normalizeJob(r.job);for(const k of ['potion','luck','guard','egg'])if(!Number.isFinite(r.supplies[k]))r.supplies[k]=0;
   r.applyGear();r.p.hp=Math.max(1,Math.min(r.maxHp,snap.hp||r.maxHp));r.slots=r.slots.slice(0,activeSlots(r.job,r.level));r.mp=r.maxMp();
-  if(r.mode==='meadow'){r.inTown=false;r.enterOutdoor(r.outdoorRegion,snap.fieldLayout===1||!luminaField(r.outdoorRegion)?snap.meadowPosition:undefined);}
+  if(r.mode==='meadow'){
+    const layout=outdoorLayout(r.outdoorRegion),position=snap.meadowPosition;
+    const keepPosition=!layout||(position&&isInArena(position,16,layout.polygon)&&(snap.fieldLayout===1||layout.regionId!=='lumina'));
+    r.inTown=false;r.enterOutdoor(r.outdoorRegion,keepPosition?position:undefined);
+  }
   else if(r.mode==='farm')r.farmAt(r.stage,r.hard);else if(!r.startChallenge(r.stage,r.hard))r.farmAt(r.stage,r.hard);
   r.questStep=restoreQuestStep(snap.v<7?Math.min(r.questStep,1):r.questStep);
   r.quests=restoreQuests(snap.quests,r.questStep,{meadow:r.meadowKills,forest:r.forestKills,valley:r.valleyKills});
@@ -1082,7 +1088,7 @@ static restore(snap,rng=Math.random){
     r.inTown=false;
     r.enterTown(constrainTown(snap.inTown&&snap.townPosition?snap.townPosition:HOME_START));
     if(snap.inTown){
-      const previousField=snap.mode==='meadow'&&snap.fieldLayout!==1?luminaField(r.outdoorRegion):null;
+      const previousField=snap.mode==='meadow'&&snap.fieldLayout!==1?outdoorLayout(r.outdoorRegion):null;
       r.townBack=previousField?.spawn??snap.townBack??{x:0,y:0};
     }
   }

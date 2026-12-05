@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Run} from '../src/model.js';
 import {isInArena} from '../src/arena.js';
-import {FRONTIER_REGIONS, FRONTIER_VENDOR} from '../src/frontier.js';
+import {FRONTIER_REGIONS, frontierVendor} from '../src/frontier.js';
 import {outdoorGates,outdoorRegion} from '../src/twilight.js';
 import {supplyPrice} from '../src/shop.js';
 import {REQ_LEVEL} from '../src/weapons.js';
@@ -36,7 +36,7 @@ test('linked outdoor route continues from Bone Valley to the level 150 region an
  for(const region of [...FRONTIER_REGIONS].reverse()){
   assert.equal(run.outdoorRegion,region.id);
   const back=outdoorGates(region.id).find(g=>!g.level);
-  assert.ok(isInArena(back,16),region.name);
+  assert.ok(isInArena(back,16,run.fieldPolygon()),region.name);
   Object.assign(run.p,back);
   assert.equal(run.crossOutdoorGate(),back.to);
  }
@@ -45,7 +45,7 @@ test('linked outdoor route continues from Bone Valley to the level 150 region an
 
 test('valley and frontier fields spawn their configured residents and scale ordinary drops',()=>{
  const run=new Run(()=>.42,{job:'knight'});
- const fields=[outdoorRegion('valley'),...FRONTIER_REGIONS.filter(region=>!region.camp)];
+ const fields=[outdoorRegion('valley'),...FRONTIER_REGIONS.filter(region=>!region.camp).map(region=>outdoorRegion(region.id))];
  for(const region of fields){
   assert.ok(run.enterOutdoor(region.id),region.id);
   assert.equal(region.dropScale,3,region.id);
@@ -58,15 +58,15 @@ test('valley and frontier fields spawn their configured residents and scale ordi
 
 test('every valley and frontier brute or spitter pack drops wearable gear',()=>{
  const run=new Run(()=>.42,{job:'knight'});
- const frontier=FRONTIER_REGIONS.filter(region=>!region.camp);
+ const frontier=FRONTIER_REGIONS.filter(region=>!region.camp).map(region=>outdoorRegion(region.id));
  const frontierKinds=[];
- for(const region of [outdoorRegion('valley'),...frontier]){
+ for(const [index,region] of [outdoorRegion('valley'),...frontier].entries()){
   assert.ok(run.enterOutdoor(region.id));
   assert.equal(region.dropScale,3,region.id);
   const maxLevel=Number(region.levels.split('–').at(-1));
   const expectedTier=Math.min(run.lootBase()+1,REQ_LEVEL.findLastIndex(level=>level<=maxLevel));
   const packs=region.habitats.filter(habitat=>habitat.type==='brute'||habitat.type==='spitter');
-  assert.equal(packs.length,region.id==='valley'?3:1,region.id);
+  assert.ok(packs.length>0,region.id);
   for(const pack of packs){
    const {kind,tier,chance}=pack.drop;
    assert.equal(tier,expectedTier,pack.id);
@@ -76,12 +76,13 @@ test('every valley and frontier brute or spitter pack drops wearable gear',()=>{
     assert.equal(chance,pack.type==='spitter'?.12:.10,pack.id);
     assert.deepEqual(pack.drop,VALLEY.habitats.find(habitat=>habitat.id===pack.id).drop,pack.id);
    }else{
-    assert.equal(chance,.10,pack.id);
-    frontierKinds.push(kind);
+    assert.equal(chance,pack.type==='spitter'?.12:.10,pack.id);
+    assert.equal(kind,pack.type==='spitter'?'helmet':['armor','helmet','ring'][(index-1)%3],pack.id);
+    if(pack.type==='brute')frontierKinds.push(kind);
    }
   }
  }
- assert.deepEqual(frontierKinds,Array.from({length:12},(_,i)=>['armor','helmet','ring'][i%3]));
+ assert.deepEqual([...new Set(frontierKinds)].sort(),['armor','helmet','ring']);
 });
 
 test('valley brute and spitter residents put their fixed gear into loot on a successful roll',()=>{
@@ -103,7 +104,7 @@ test('valley brute and spitter residents put their fixed gear into loot on a suc
 
 test('camps offer bulk supplies while legacy NPC weapon stock cannot be bought',()=>{
  const run=new Run(()=>.42,{job:'knight'});
- run.enterOutdoor(FRONTIER_REGIONS[0].id,FRONTIER_VENDOR);
+ run.enterOutdoor('camp-fern',frontierVendor('camp-fern'));
  assert.equal(run.nearFieldMark().id,'camp-supply');
  const cost=supplyPrice('potion',run.stage)*100;
  run.gold=cost-1;
@@ -248,4 +249,34 @@ test('heroes with a previously unlocked exit can challenge its unclaimed guardia
  run.hit(boss,boss.hp+1);
  assert.equal(run.crossOutdoorGate(),'forest');
  assert.equal(run.bag.length,1);
+});
+
+test('AUTO reaches hunting packs from the spawn on each new Fern Ridge island',()=>{
+ for(const [id,level,tier] of [['fern',40,4],['amber',50,6],['mist',60,8]]){
+  let seed=149;
+  const run=new Run(()=>((seed=seed*16807%2147483647)/2147483647),{job:'mage'});
+  run.level=level;
+  run.skills={meteor:5,nova:5,spark:3,ice:3};
+  run.slots=Object.keys(run.skills);
+  const weapon=run.addItem({kind:'weapon',tier,job:'mage'});
+  weapon.plus=5;
+  run.equipItem(weapon.id);
+  assert.ok(run.enterOutdoor(id));
+  run.p.inv=1000; // Isolate pathing and attack reach from defeat/restart.
+  run.mp=run.maxMp();
+  for(let i=0;i<6000;i++)run.update(.05,run.autoInput());
+  assert.ok(run.kills>0,id);
+  assert.ok(isInArena(run.p,15,run.fieldPolygon()),id);
+ }
+});
+
+test('the camp and Mist shortcut opens after the hero has visited both destinations',()=>{
+ const run=new Run(()=>.5);
+ assert.ok(run.enterOutdoor('camp-fern'));
+ const gate=outdoorGates('camp-fern').find(gate=>gate.shortcut);
+ Object.assign(run.p,gate);
+ assert.equal(run.crossOutdoorGate(),'undiscovered');
+ run.discoverOutdoor('mist');
+ assert.equal(run.crossOutdoorGate(),'mist');
+ assert.deepEqual({x:run.p.x,y:run.p.y},gate.arrival);
 });

@@ -165,7 +165,7 @@ export function claimDailyChest(state,level,region,rng=Math.random){
  return {gold:Math.round((250+level*70)*(1+.12*Math.max(0,(state.daily.streak??1)-1))),materials:{[`${FIELD_CONTENT[region]?.node??'herb'}Rare`]:1},eggs:rng()<.2?1:0};
 }
 
-export const discoveryMarks=region=>region==='meadow'?MEADOW_DISCOVERIES:FIELD_POINTS[region]?.filter(p=>p.kind==='discovery')??[];
+export const discoveryMarks=region=>region==='meadow'?MEADOW_DISCOVERIES:FIELD_POINTS[region]?.filter(p=>p.kind==='discovery'&&!p.optional)??[];
 export function mapCompletion(run,id){
  const region=outdoorRegion(id),claims=run.fieldClaims??{},state=run.quests;
  const marks=discoveryMarks(id),sides=SIDE_QUESTS.filter(q=>q.region===id);

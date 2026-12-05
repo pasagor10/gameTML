@@ -4,9 +4,9 @@ import {fieldMarks} from './field-events.js';
 import {MEADOW_DISCOVERIES} from './meadow.js';
 import {caravanPoint} from './meadow-caravan.js';
 import {VALLEY_TOWERS,VALLEY_TORCHES,VALLEY_AMBER_EVENT} from './bone-valley.js';
-import {FRONTIER_VENDOR} from './frontier.js';
+import {frontierVendor} from './frontier.js';
 import {ARENA_POLYGON} from './arena.js';
-import {luminaField} from './world.js';
+import {outdoorLayout} from './world.js';
 import {FOREST_LANDMARKS, FOREST_LANTERNS, outdoorGates, outdoorRegion} from './twilight.js';
 import {TOWN_BOUNDS, TOWN_BUILDINGS, TOWN_FOUNTAIN, TOWN_NPCS, TOWN_RIM, TOWN_BRIDGES, TOWN_RIVER, riverX} from './safe-town.js';
 
@@ -22,7 +22,7 @@ export function drawMinimap(canvas,run) {
   canvas.hidden=!run.inTown&&run.mode!=='meadow';
   if(canvas.hidden)return;
   const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-  const field=luminaField(run.outdoorRegion);
+  const field=outdoorLayout(run.outdoorRegion);
   const inMeadow=run.outdoorRegion==='meadow';
   const bounds=run.inTown?TOWN_BOUNDS:field?.bounds??arenaBounds;
   const scale=Math.min((w-22)/(bounds.right-bounds.left),(h-22)/(bounds.bottom-bounds.top));
@@ -68,7 +68,7 @@ export function drawMinimap(canvas,run) {
       }
       dot(field.safeZone.position,3.7,'#a4edc6');
     }
-    if(outdoorRegion(run.outdoorRegion).camp)dot(FRONTIER_VENDOR,4,'#87e4c1');
+    if(outdoorRegion(run.outdoorRegion).camp)dot(frontierVendor(run.outdoorRegion),4,'#87e4c1');
     for(const habitat of outdoorRegion(run.outdoorRegion).habitats)dot(habitat,5,'#a96953');
     for(const enemy of run.enemies)if(enemy.hp>0&&enemy.habitat)dot(enemy,1.8,'#f5a98c');
     if(inMeadow)for(const mark of MEADOW_DISCOVERIES)dot(mark,3,run.fieldClaims[mark.id]?'#8ab9a0':'#8fe9ed');

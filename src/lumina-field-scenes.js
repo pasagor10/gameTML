@@ -233,7 +233,7 @@ export function fieldWaypoints(map){
   const links=map.portals.filter(portal=>portal.unlock==='open');
   const path=map.roads[0].points;
   return [
-    {id:'field-first-farm',position:{x:map.spawn.x+77,y:map.spawn.y-111},target:map.spots[0].position,name:map.spots[0].name},
+    ...(map.spots[0]?[{id:'field-first-farm',position:{x:map.spawn.x+77,y:map.spawn.y-111},target:map.spots[0].position,name:map.spots[0].name}]:[]),
     ...path.slice(2,4).flatMap((p,i)=>{
       const link=links.find(portal=>portal.id.endsWith('-exit'));
       return link?[{id:'field-route-'+i,position:{x:p.x+(i%2?72:-88),y:p.y+76},target:link.position,mapId:link.to.mapId}]:[];

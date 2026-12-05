@@ -1,4 +1,5 @@
 import {levelTier} from './loot.js';
+import {outdoorLayout} from './world.js';
 
 const fields=[
  ['fern','พงเฟิร์นโบราณ','#315e51','#87aa64','grove',['ภูตรากไม้','ผึ้งเฟิร์น','กิ้งก่าสีหยก']],
@@ -27,6 +28,7 @@ const frontierLootBase=[2,4,5,6,7,8,9,10,11,11,12,13];
 const bruteDropKinds=['armor','helmet','ring'];
 const shelters=['ค่ายป่าเฟิร์น','ค่ายสนหิมะ','ค่ายป่าสนเถ้า','ค่ายป่าจันทรา'];
 export const FRONTIER_VENDOR={x:22,y:115};
+export const frontierVendor=id=>outdoorLayout(id)?.landmarks[0]?.position??FRONTIER_VENDOR;
 export const FRONTIER_FORWARD={x:865,y:-690};
 export const FRONTIER_BACK={x:-910,y:975};
 export const FRONTIER_ENTRY={x:-810,y:800};
@@ -34,11 +36,12 @@ export const FRONTIER_RETURN={x:755,y:-535};
 export const FRONTIER_REGIONS=fields.flatMap(([id,name,ground,accent,terrain,names],i)=>{
  const stage=31+i*10;
  const tier=Math.min(frontierLootBase[i]+1,levelTier(stage+9));
- const field={id,name,stage,element:fieldElements[id][0],xpMultiplier:frontierXp[i],dropScale:3,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
+ const bruteKind=bruteDropKinds[i%bruteDropKinds.length];
+ const field={id,name,stage,spotElements:fieldElements[id],spotGear:{brute:{kind:bruteKind,tier,chance:.10},spitter:{kind:'helmet',tier,chance:.12}},element:fieldElements[id][0],xpMultiplier:frontierXp[i],dropScale:3,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
   habitats:[[-565,470],[25,130],[530,-410]].map(([x,y],j)=>({
    id:`${id}-${j}`,name:names[j],type:['runner','emberbat','brute'][j],element:fieldElements[id][j],x,y,
    levels:`${stage+j*3}–${stage+3+j*3}`,count:5+j,spread:135,aggro:220+j*20,
-   ...(j===2?{drop:{kind:bruteDropKinds[i%bruteDropKinds.length],tier,chance:.10}}:{}),
+   ...(j===2?{drop:{kind:bruteKind,tier,chance:.10}}:{}),
   })),
  };
  if(i%3!==0)return [field];

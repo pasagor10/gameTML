@@ -2,13 +2,15 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {ARENA_POLYGON,MEADOW_POLYGON,isInArena} from '../src/arena.js';
 import {Run} from '../src/model.js';
+import {FIELD_POINTS} from '../src/field-points.js';
 import {FOREST_POOL,MEADOW_BRIDGE,MEADOW_STREAM,onLuminaWater} from '../src/lumina-terrain.js';
 import {outdoorGates} from '../src/twilight.js';
 import {townWalkable} from '../src/safe-town.js';
 import {OUTDOOR_REGIONS} from '../src/twilight.js';
-import {LUMINA_FIELDS,WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
+import {LUMINA_FIELDS,luminaField,outdoorLayout,WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
 
 const maps=Object.values(WORLD_MAPS);
+const newMaps=['camp-fern','fern','amber','mist'];
 const hunts=maps.filter(map=>map.kind==='hunt');
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const key=({x,y})=>`${x},${y}`;
@@ -98,6 +100,10 @@ test('hunting polygons are distinct and the three playable Lumina fields are at 
     const original=LUMINA_FIELDS.includes(map)?MEADOW_POLYGON:ARENA_POLYGON;
     assert.ok(area(map.polygon)>=3*area(original),map.id);
     assert.ok(map.spots.length>=4&&map.spots.length<=6,map.id);
+    if(!LUMINA_FIELDS.includes(map)){
+      assert.equal(map.spots.length,5,map.id);
+      assert.equal(map.spots.flatMap(spot=>spot.encounters).reduce((total,pack)=>total+pack.count,0),18,map.id);
+    }
     const signature=map.spots.map(s=>key(s.position)).sort().join(';');
     assert.ok(!farmSignatures.has(signature),map.id);
     farmSignatures.add(signature);
@@ -119,7 +125,7 @@ test('hunting polygons are distinct and the three playable Lumina fields are at 
 test('the proposal preserves existing map and monster population IDs for the later adapter',()=>{
   for(const existing of OUTDOOR_REGIONS){
     const map=WORLD_MAPS[existing.id];
-    assert.ok(map,existing.id);
+    assert.equal(luminaField(existing.id),map,existing.id);
     const ids=new Set(map.spots.flatMap(spot=>spot.encounters.map(group=>group.id)));
     for(const group of existing.habitats)assert.ok(ids.has(group.id),group.id);
   }
@@ -156,4 +162,35 @@ test('field water blocks actors but the meadow bridge keeps the town approach wa
   run.enterOutdoor('forest');
   assert.ok(onLuminaWater('forest',FOREST_POOL,16));
   assert.ok(!onLuminaWater('forest',run.constrainField(FOREST_POOL),15));
+});
+
+test('the first frontier islands use world polygons and keep valid legacy save positions',()=>{
+  const run=new Run(()=>.5,{job:'mage'});
+  for(const id of newMaps){
+    const map=outdoorLayout(id);
+    assert.equal(map,WORLD_MAPS[id]);
+    assert.ok(run.enterOutdoor(id));
+    assert.equal(run.fieldPolygon(),map.polygon);
+    assert.deepEqual({x:run.p.x,y:run.p.y},map.spawn);
+    assert.equal(run.enemies.length,id.startsWith('camp')?0:18);
+    const secret=FIELD_POINTS[id].find(mark=>mark.name===map.secret.name);
+    assert.ok(secret&&walkable(map,secret)&&dist(secret,map.secret.position)<160,id);
+    for(const enemy of run.enemies)assert.ok(isInArena(enemy.home,enemy.r,map.polygon),id);
+    for(const gate of outdoorGates(id)){
+      const portal=map.portals.find(candidate=>candidate.to.mapId===gate.to);
+      assert.deepEqual({x:gate.x,y:gate.y},portal.position);
+      if(outdoorLayout(gate.to)){
+        assert.deepEqual(gate.arrival,portal.to.position);
+        assert.ok(isInArena(gate.arrival,16,outdoorLayout(gate.to).polygon));
+      }
+    }
+    const save=run.serialize();
+    delete save.fieldLayout;
+    save.meadowPosition={x:0,y:0};
+    const kept=Run.restore(save,()=>.5);
+    assert.deepEqual({x:kept.p.x,y:kept.p.y},save.meadowPosition);
+    save.meadowPosition={x:9000,y:9000};
+    const remapped=Run.restore(save,()=>.5);
+    assert.deepEqual({x:remapped.p.x,y:remapped.p.y},map.spawn);
+  }
 });

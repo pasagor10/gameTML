@@ -1,7 +1,7 @@
 import {FRONTIER_REGIONS, FRONTIER_FORWARD, FRONTIER_BACK, FRONTIER_RETURN} from './frontier.js';
 import {FOREST_VALLEY_GATE, FOREST_VALLEY_RETURN, VALLEY, VALLEY_FOREST_GATE, VALLEY_LEVEL} from './bone-valley.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HABITATS, MEADOW_NAME} from './meadow.js';
-import {luminaField,luminaLandmark,luminaPortal} from './world.js';
+import {luminaField,luminaLandmark,luminaPortal,outdoorLayout} from './world.js';
 
 export const FOREST_NAME = 'ป่าไม้สนธยา';
 export const FOREST_LEVEL = 11;
@@ -35,21 +35,28 @@ export function monsterName(name=''){
   for(const word of PLACE_WORDS)if(name.startsWith(word)&&name.length>word.length+2)return name.slice(word.length);
   return name;
 }
-function placedHabitats(id,existing){
+function placedHabitats(id,existing,frontier){
   return luminaField(id).spots.flatMap(spot=>spot.encounters.map((group,index)=>{
     const legacy=existing.find(habitat=>habitat.id===group.id);
     const {x,y}=spot.position;
     const offset=index?Math.min(spot.radius*.5,114):0;
-    return {...legacy,id:group.id,name:group.name,monster:monsterName(legacy?.name??group.name),type:group.type,count:group.count,element:group.element,
-      levels:legacy?.levels??`${spot.levels.min}–${spot.levels.max}`,
-      x:x+offset,y:y-offset*.45,spread:legacy?.spread??95,aggro:legacy?.aggro??205};
+    const element=frontier?.spotElements[['runner','emberbat','brute'].indexOf(group.type)]??frontier?.element??group.element;
+    const drop=frontier?.spotGear[group.type]??legacy?.drop;
+    return {...legacy,...(drop?{drop}:{}),id:group.id,name:group.name,monster:monsterName(legacy?.name??group.name),type:group.type,count:group.count,element,
+      levels:(!frontier&&legacy?.levels)||`${spot.levels.min}–${spot.levels.max}`,
+      x:x+offset,y:y-offset*.45,spread:frontier?Math.round(spot.radius*.48):legacy?.spread??95,aggro:legacy?.aggro??205};
   }));
 }
 // dropScale 2: Green Meadow has 40 residents on a 14s respawn, about half the kills it had, so ordinary drops are doubled.
 const meadow={element:'earth',id:'meadow',name:MEADOW_NAME,levels:'1–10',stage:1,dropScale:2,entry:MEADOW_ENTRY,habitats:placedHabitats('meadow',MEADOW_HABITATS)};
 // dropScale 3: Twilight Forest went from 36 to 22 residents, and its ordinary drops are raised past that loss so hunting there pays in gear.
 const forest={element:'dark',id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,dropScale:3,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
-export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,element:'earth',habitats:placedHabitats('valley',VALLEY.habitats)},...FRONTIER_REGIONS];
+const frontierRegions=FRONTIER_REGIONS.map(region=>{
+  const map=outdoorLayout(region.id);
+  if(!map)return region;
+  return {...region,name:region.camp?map.name:region.name,entry:map.spawn,habitats:placedHabitats(region.id,region.habitats,region)};
+});
+export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,element:'earth',habitats:placedHabitats('valley',VALLEY.habitats)},...frontierRegions];
 const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));
 export function outdoorRegion(id) {return regions.get(id)??meadow;}
 export function outdoorRegionForStage(stage) {
@@ -57,14 +64,24 @@ export function outdoorRegionForStage(stage) {
 }
 
 export function outdoorGates(id) {
-  const nextGate=region=>({...FRONTIER_FORWARD,label:region.name,to:region.id,level:region.level});
-  const index=FRONTIER_REGIONS.findIndex(region=>region.id===id);
+  const fromLayout=outdoorLayout(id);
+  const gateFor=(destination,forward)=>{
+    const to=destination.id;
+    const link=fromLayout&&luminaPortal(id,to);
+    const arrival=outdoorLayout(to)&&luminaPortal(to,id)?.landing;
+    return {...(link?.position??(forward?FRONTIER_FORWARD:FRONTIER_BACK)),label:destination.name,to,
+      ...(forward?{level:destination.level}:{}),arrival:arrival||(forward?destination.entry:FRONTIER_RETURN)};
+  };
+  const index=frontierRegions.findIndex(region=>region.id===id);
   if(index>=0){
-    const previous=FRONTIER_REGIONS[index-1]??VALLEY,next=FRONTIER_REGIONS[index+1];
-    return [{...FRONTIER_BACK,label:previous.name,to:previous.id,arrival:index===0?luminaPortal('valley',id).landing:FRONTIER_RETURN},...(next?[nextGate(next)]:[])];
+    const previous=frontierRegions[index-1]??VALLEY,next=frontierRegions[index+1];
+    const shortcuts=fromLayout?.portals.filter(portal=>portal.unlock==='discovered-both'&&outdoorLayout(portal.to.mapId))??[];
+    return [gateFor(previous,false),...(next?[gateFor(next,true)]:[]),...shortcuts.map(portal=>({
+      ...portal.position,to:portal.to.mapId,label:outdoorRegion(portal.to.mapId).name,arrival:portal.to.position,shortcut:true,
+    }))];
   }
   if(id==='valley')return [
-    {...nextGate(FRONTIER_REGIONS[0]),...luminaPortal('valley','camp-fern').position},
+    gateFor(frontierRegions[0],true),
     {...VALLEY_FOREST_GATE,label:FOREST_NAME,to:'forest',arrival:FOREST_VALLEY_RETURN},
   ];
   if(id==='forest')return [
