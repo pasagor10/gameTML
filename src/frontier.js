@@ -1,3 +1,5 @@
+import {levelTier} from './loot.js';
+
 const fields=[
  ['fern','พงเฟิร์นโบราณ','#315e51','#87aa64','grove',['ภูตรากไม้','ผึ้งเฟิร์น','กิ้งก่าสีหยก']],
  ['amber','ผาอำพัน','#7b4f42','#dfa05a','rock',['ตัวตุ่นอำพัน','เหยี่ยวผา','โกเลมอำพัน']],
@@ -20,6 +22,9 @@ const fieldElements={
 };
 // Per-drop EXP rises with the cost of leveling through the frontier.
 const frontierXp=[12,17,23,30,38,47,57,68,80,93,107,122];
+// Normal loot tiers for stages 31–150, in field order (Run.lootBase).
+const frontierLootBase=[2,4,5,6,7,8,9,10,11,11,12,13];
+const bruteDropKinds=['armor','helmet','ring'];
 const shelters=['ค่ายป่าเฟิร์น','ค่ายสนหิมะ','ค่ายป่าสนเถ้า','ค่ายป่าจันทรา'];
 export const FRONTIER_VENDOR={x:22,y:115};
 export const FRONTIER_FORWARD={x:865,y:-690};
@@ -28,10 +33,12 @@ export const FRONTIER_ENTRY={x:-810,y:800};
 export const FRONTIER_RETURN={x:755,y:-535};
 export const FRONTIER_REGIONS=fields.flatMap(([id,name,ground,accent,terrain,names],i)=>{
  const stage=31+i*10;
- const field={id,name,stage,element:fieldElements[id][0],xpMultiplier:frontierXp[i],dropScale:2,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
+ const tier=Math.min(frontierLootBase[i]+1,levelTier(stage+9));
+ const field={id,name,stage,element:fieldElements[id][0],xpMultiplier:frontierXp[i],dropScale:3,level:i===0?30:stage,levels:`${stage}–${stage+9}`,entry:FRONTIER_ENTRY,ground,accent,terrain,
   habitats:[[-565,470],[25,130],[530,-410]].map(([x,y],j)=>({
    id:`${id}-${j}`,name:names[j],type:['runner','emberbat','brute'][j],element:fieldElements[id][j],x,y,
    levels:`${stage+j*3}–${stage+3+j*3}`,count:5+j,spread:135,aggro:220+j*20,
+   ...(j===2?{drop:{kind:bruteDropKinds[i%bruteDropKinds.length],tier,chance:.10}}:{}),
   })),
  };
  if(i%3!==0)return [field];

@@ -1,5 +1,5 @@
 import {CROWN_BOSS_MARK,outdoorBossClaim} from '../src/outdoor-bosses.js';
-import {VALLEY_TOWERS} from '../src/bone-valley.js';
+import {VALLEY,VALLEY_TOWERS} from '../src/bone-valley.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Run} from '../src/model.js';
@@ -7,6 +7,7 @@ import {isInArena} from '../src/arena.js';
 import {FRONTIER_REGIONS, FRONTIER_VENDOR} from '../src/frontier.js';
 import {outdoorGates,outdoorRegion} from '../src/twilight.js';
 import {supplyPrice} from '../src/shop.js';
+import {REQ_LEVEL} from '../src/weapons.js';
 
 test('linked outdoor route continues from Bone Valley to the level 150 region and back',()=>{
  const run=new Run(()=>.42,{job:'knight'});
@@ -47,11 +48,56 @@ test('valley and frontier fields spawn their configured residents and scale ordi
  const fields=[outdoorRegion('valley'),...FRONTIER_REGIONS.filter(region=>!region.camp)];
  for(const region of fields){
   assert.ok(run.enterOutdoor(region.id),region.id);
-  assert.equal(region.dropScale,2,region.id);
+  assert.equal(region.dropScale,3,region.id);
   const residents=run.enemies.filter(enemy=>enemy.meadowSlot);
   const counts=region.habitats.map(habitat=>residents.filter(enemy=>enemy.habitat===habitat.id).length);
   assert.deepEqual(counts,region.habitats.map(habitat=>habitat.count),region.id);
   assert.equal(residents.length,region.id==='valley'?28:18,region.id);
+ }
+});
+
+test('every valley and frontier brute or spitter pack drops wearable gear',()=>{
+ const run=new Run(()=>.42,{job:'knight'});
+ const frontier=FRONTIER_REGIONS.filter(region=>!region.camp);
+ const frontierKinds=[];
+ for(const region of [outdoorRegion('valley'),...frontier]){
+  assert.ok(run.enterOutdoor(region.id));
+  assert.equal(region.dropScale,3,region.id);
+  const maxLevel=Number(region.levels.split('–').at(-1));
+  const expectedTier=Math.min(run.lootBase()+1,REQ_LEVEL.findLastIndex(level=>level<=maxLevel));
+  const packs=region.habitats.filter(habitat=>habitat.type==='brute'||habitat.type==='spitter');
+  assert.equal(packs.length,region.id==='valley'?3:1,region.id);
+  for(const pack of packs){
+   const {kind,tier,chance}=pack.drop;
+   assert.equal(tier,expectedTier,pack.id);
+   assert.ok(REQ_LEVEL[tier]<=maxLevel,pack.id);
+   if(region.id==='valley'){
+    assert.equal(kind,pack.type==='spitter'?'helmet':'armor',pack.id);
+    assert.equal(chance,pack.type==='spitter'?.12:.10,pack.id);
+    assert.deepEqual(pack.drop,VALLEY.habitats.find(habitat=>habitat.id===pack.id).drop,pack.id);
+   }else{
+    assert.equal(chance,.10,pack.id);
+    frontierKinds.push(kind);
+   }
+  }
+ }
+ assert.deepEqual(frontierKinds,Array.from({length:12},(_,i)=>['armor','helmet','ring'][i%3]));
+});
+
+test('valley brute and spitter residents put their fixed gear into loot on a successful roll',()=>{
+ const run=new Run(()=>.42,{job:'knight'});
+ assert.ok(run.enterOutdoor('valley'));
+ for(const [id,kind] of [['valley-constructs','armor'],['valley-amber-pass','armor'],['valley-scorpions','helmet']]){
+  const [miss,success]=run.enemies.filter(enemy=>enemy.habitat===id);
+  run.loot=[];
+  run.rng=()=>.99;
+  run.hit(miss,miss.hp+1);
+  assert.equal(run.loot.length,0,id);
+  run.rng=()=>0;
+  run.hit(success,success.hp+1);
+  assert.equal(run.loot.length,1,id);
+  assert.equal(run.loot[0].kind,kind,id);
+  assert.equal(run.loot[0].tier,2,id);
  }
 });
 
