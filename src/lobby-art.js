@@ -1,6 +1,22 @@
 import {drawToonHero,drawToonMonster} from './toon.js';
 import {drawItemIcon} from './item-art.js';
 import {outdoorBossFor} from './outdoor-bosses.js';
+import {encodeLook} from './hero-look.js';
+// Each class gets its own face, hair and colours, so the party and the cards never look like clones.
+const CAST={
+ knight:{appearance:'a',hair:1,hairColour:3,eyes:4,eyeColour:0,mouth:3,skin:1,outfitColour:0},
+ mage:{appearance:'b',hair:2,hairColour:13,eyes:3,eyeColour:5,mouth:0,skin:0,outfitColour:4},
+ archer:{appearance:'b',hair:3,hairColour:14,eyes:0,eyeColour:6,mouth:1,skin:2,outfitColour:2},
+ assassin:{appearance:'a',hair:8,hairColour:1,eyes:1,eyeColour:4,mouth:2,skin:3,outfitColour:6},
+ gunner:{appearance:'b',hair:11,hairColour:5,eyes:5,eyeColour:3,mouth:3,skin:4,outfitColour:3},
+ cleric:{appearance:'b',hair:7,hairColour:4,eyes:5,eyeColour:0,mouth:0,skin:1,outfitColour:5}
+};
+const castCache=new Map();
+export function castLook(job){
+ if(!castCache.has(job)){const p=CAST[job];
+  castCache.set(job,p?{appearance:p.appearance,look:encodeLook({...p,outfit:3,hat:0,headSize:2,custom:1,outfitOverride:0})}:{appearance:'a'});}
+ return castCache.get(job);
+}
 export function paintHeroPortrait(canvas,hero={}){
  const c=canvas.getContext('2d');
  const art=canvas.ownerDocument.createElement('canvas');
@@ -20,7 +36,7 @@ export function paintHeroPortrait(canvas,hero={}){
  c.clearRect(0,0,width,height);
  if(right<left)return;
  const artWidth=right-left+1,artHeight=bottom-top+1;
- const scale=Math.min(width*.82/artWidth,height*.79/artHeight);
+ const scale=Math.min(width*.96/artWidth,height*.84/artHeight);
  const feet=height*.88;
  c.fillStyle='#4b9e9580';c.beginPath();
  c.ellipse(width/2,feet,width*.28,height*.055,0,0,Math.PI*2);c.fill();
@@ -67,20 +83,42 @@ const LOOT=[['weapon',3],['armor',2],['helmet',4],['ring',5]];
 
 function island(c,t){
  c.save();
- const cliff=c.createLinearGradient(0,430,0,600);cliff.addColorStop(0,'#5d4a3a');cliff.addColorStop(1,'#2a2230');
- c.fillStyle=cliff;c.beginPath();c.moveTo(80,440);
- for(let x=80;x<=1120;x+=40){const d=Math.sin(x*.05)*18+Math.sin(x*.013)*30;c.lineTo(x,560+d-Math.abs(x-600)*.12);}
- c.lineTo(1120,440);c.closePath();c.fill();
- const top=c.createRadialGradient(600,420,40,600,440,560);top.addColorStop(0,'#9fcf6a');top.addColorStop(.7,'#6fa850');top.addColorStop(1,'#4d8442');
+ // Soft shadow under the floating island, then the rock cliff, a dirt lip and the grass top.
+ const shade=c.createRadialGradient(600,560,20,600,560,480);shade.addColorStop(0,'#1d4a6a40');shade.addColorStop(1,'#1d4a6a00');
+ c.fillStyle=shade;c.beginPath();c.ellipse(600,566,480,40,0,0,TAU);c.fill();
+ const cliff=c.createLinearGradient(0,440,0,540);cliff.addColorStop(0,'#7a6048');cliff.addColorStop(.55,'#4d3d3a');cliff.addColorStop(1,'#2c2534');
+ c.fillStyle=cliff;c.beginPath();c.moveTo(70,440);
+ for(let x=70;x<=1130;x+=30){const d=Math.sin(x*.05)*12+Math.sin(x*.013)*18;c.lineTo(x,518+d-((x-600)/530)**2*70);}
+ c.lineTo(1130,440);c.closePath();c.fill();
+ c.strokeStyle='#00000026';c.lineWidth=3;
+ for(const x of [190,330,470,640,790,930,1040]){const b=518-((x-600)/530)**2*70;c.beginPath();c.moveTo(x,476);c.lineTo(x+8,b-14);c.stroke();}
+ c.fillStyle='#5c7a36';c.beginPath();c.ellipse(600,452,540,128,0,0,Math.PI);c.fill();
+ const top=c.createRadialGradient(560,400,40,600,440,560);top.addColorStop(0,'#acd879');top.addColorStop(.65,'#78b157');top.addColorStop(1,'#558f45');
  c.fillStyle=top;c.beginPath();c.ellipse(600,440,540,128,0,0,TAU);c.fill();
- c.strokeStyle='#3e6e3a';c.lineWidth=5;c.stroke();
- c.fillStyle='#c9b98580';c.beginPath();c.ellipse(560,452,330,58,-.05,0,TAU);c.fill();
- for(let i=0;i<46;i++){
+ c.strokeStyle='#d9f2a070';c.lineWidth=4;c.beginPath();c.ellipse(600,442,530,122,0,Math.PI*1.08,Math.PI*1.92);c.stroke();
+ // A worn trail where the party stands, with a few flat stones.
+ c.fillStyle='#d6c38f70';c.beginPath();c.ellipse(560,452,330,58,-.05,0,TAU);c.fill();
+ for(const [x,y,r] of [[330,478,13],[470,488,10],[640,486,12],[740,470,9],[260,446,9]]){
+  c.fillStyle='#b9a77a';c.beginPath();c.ellipse(x,y,r,r*.5,0,0,TAU);c.fill();c.fillStyle='#e9dcb0';c.beginPath();c.ellipse(x-2,y-2,r*.6,r*.25,0,0,TAU);c.fill();}
+ // Bushes on the far rim and glowing crystals at the edges.
+ for(const [x,y,s] of [[175,372,1],[300,334,.8],[690,322,.75],[1010,356,1.05],[1100,410,.8]]){
+  for(const [dx,dy,r,col] of [[-22,4,22,'#3f7a3a'],[20,6,20,'#3f7a3a'],[0,-8,26,'#4f9446'],[-8,-14,12,'#7fc163']]){
+   c.fillStyle=col;c.beginPath();c.arc(x+dx*s,y+dy*s,r*s,0,TAU);c.fill();}}
+ const glow=.55+.25*Math.sin(t*2.2);
+ for(const [x,y,s] of [[120,438,1],[1078,452,1.2],[1110,438,.7]]){
+  c.save();c.translate(x,y);c.scale(s,s);
+  const g=c.createRadialGradient(0,-20,2,0,-20,42);g.addColorStop(0,`rgba(140,255,236,${glow*.6})`);g.addColorStop(1,'rgba(140,255,236,0)');
+  c.fillStyle=g;c.beginPath();c.arc(0,-20,42,0,TAU);c.fill();
+  c.fillStyle='#5fd6d0';c.strokeStyle='#1d5e6a';c.lineWidth=2.5;
+  for(const [ox,h,w] of [[-10,30,9],[6,46,11],[18,24,8]]){c.beginPath();c.moveTo(ox-w,0);c.lineTo(ox-w*.6,-h*.7);c.lineTo(ox,-h);c.lineTo(ox+w*.6,-h*.7);c.lineTo(ox+w,0);c.closePath();c.fill();c.stroke();
+   c.fillStyle='#d6fff8';c.beginPath();c.moveTo(ox-w*.3,-h*.15);c.lineTo(ox-w*.2,-h*.65);c.lineTo(ox,-h*.9);c.closePath();c.fill();c.fillStyle='#5fd6d0';}
+  c.restore();}
+ for(let i=0;i<54;i++){
   const a=i*2.39,r=(i*53)%480,x=600+Math.cos(a)*r,y=440+Math.sin(a)*r*.22;
   if(Math.abs(x-560)<300&&Math.abs(y-452)<50)continue;
   const sway=Math.sin(t*2+i)*2;c.strokeStyle=i%3?'#4f8a3c':'#87c25c';c.lineWidth=3;
   c.beginPath();c.moveTo(x,y);c.lineTo(x-4+sway,y-12);c.moveTo(x,y);c.lineTo(x+5+sway,y-10);c.stroke();
-  if(i%7===0){c.fillStyle=i%2?'#ffe08a':'#f7b3d0';c.beginPath();c.arc(x+sway,y-13,4,0,TAU);c.fill();}
+  if(i%5===0){c.fillStyle=['#ffe08a','#f7b3d0','#ffffff','#b9d7ff'][i%4];c.beginPath();c.arc(x+sway,y-13,4,0,TAU);c.fill();c.fillStyle='#ffb84a';c.beginPath();c.arc(x+sway,y-13,1.6,0,TAU);c.fill();}
  }
  c.restore();
 }
@@ -106,7 +144,7 @@ export function animateLobby(canvas,hero={}){
  const own=hero.job&&hero.job!=='novice'?hero.job:'knight';
  const others=PARTY_POOL.filter(j=>j!==own);
  const party=SPOTS.map(([x,y,k],i)=>({x,y,k,job:i?others[(i*2)%others.length]:own,me:!i,
-  look:i?{appearance:i%2?'b':'a'}:{appearance:hero.appearance||'a',look:hero.look,armor:hero.armorLook??-1,helmet:hero.showEquippedHelmet===false?-1:hero.helmetTier??-1,tier:hero.weaponTier??0},
+  look:i?null:{...(hero.look?{appearance:hero.appearance||'a',look:hero.look}:castLook(own)),armor:hero.armorLook??-1,helmet:hero.showEquippedHelmet===false?-1:hero.helmetTier??-1,tier:hero.weaponTier??0},
   cd:.6+i*.45,swing:0,hop:0}));
  const fx=[],numbers=[],loot=[];
  let boss={...newBoss(0),enter:1},t=0,shake=0,combo=0,comboAt=-9,tapped=false,myHits=0,kills=0,swap=0;
@@ -114,7 +152,7 @@ export function animateLobby(canvas,hero={}){
   if(boss.dead||boss.enter<1)return;
   boss.hp=Math.max(0,boss.hp-amount);boss.flash=.12;
   const n=Math.round(amount*(18000+boss.index*9000)*(.9+Math.random()*.2));
-  numbers.push({x:BOSS_AT.x+(Math.random()-.5)*90,y:BOSS_AT.y-150-Math.random()*40,n,crit,mine,life:0});
+  numbers.push({x:BOSS_AT.x-150+(Math.random()-.5)*70,y:BOSS_AT.y-170-Math.random()*70,n,crit,mine,life:0});
   if(mine)myHits++;
   if(boss.hp<=0)killBoss();
  };
@@ -122,7 +160,7 @@ export function animateLobby(canvas,hero={}){
   member.swing=.3;
   const crit=mine||Math.random()<.18,amount=(mine?.06:.022)*(crit?1.8:1);
   const job=member.job,sx=member.x+30,sy=member.y-50;
-  if(job==='cleric'&&!mine){fx.push({kind:'heal',life:0,max:.9});party.forEach(m=>numbers.push({x:m.x,y:m.y-90,heal:true,n:120+Math.floor(Math.random()*90),life:0}));}
+  if(job==='cleric'&&!mine){fx.push({kind:'heal',life:0,max:.9});party.forEach(m=>numbers.push({x:m.x+m.k*34,y:m.y-m.k*104,heal:true,n:120+Math.floor(Math.random()*90),life:0}));}
   if(RANGED.has(job))fx.push({kind:job==='mage'?'fireball':job==='cleric'?'holy':job==='gunner'?'bullet':'arrow',x:sx,y:sy,life:0,max:job==='gunner'?.22:.42,crit,amount,mine});
   else{member.dash=.32;fx.push({kind:'slash',life:-.12,max:.32,crit,amount,mine,job});}
  };
@@ -150,16 +188,16 @@ export function animateLobby(canvas,hero={}){
   if(boss.flash>0){const s=1+boss.flash*.6;c.scale(s,2-s);}
   c.translate(-BOSS_AT.x,-BOSS_AT.y);
   drawToonMonster(c,{id:7,x:BOSS_AT.x,y:BOSS_AT.y,type:'boss',r:34,stage:boss.artStage,artStage:boss.artStage,
-   hp:1,max:1,flash:0,slow:0,artScale:2.3,rage:boss.windup>=0},t,{x:300,y:440});
+   hp:1,max:1,flash:0,slow:0,artScale:1.85,rage:boss.windup>=0},t,{x:300,y:440});
   c.restore();
  };
  const drawHero=m=>{
   const lunge=m.dash>0?Math.sin((1-m.dash/.32)*Math.PI)*(BOSS_AT.x-m.x-170):0;
   c.save();c.translate(m.x+lunge,m.y-m.hop);c.scale(m.k,m.k);
-  drawToonHero(c,0,0,{job:m.job,time:t+m.x,attacking:m.swing>0,direction:'se',...m.look});
+  drawToonHero(c,0,0,{job:m.job,time:t+m.x,attacking:m.swing>0,direction:'se',...(m.look||castLook(m.job))});
   c.restore();
   if(m.me){c.save();c.font='800 22px "Chakra Petch",sans-serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1d2a33';
-   const label=tapped?'คุณ':'คุณ ▼';c.strokeText(label,m.x+lunge,m.y-m.hop-150);c.fillStyle='#ffe28a';c.fillText(label,m.x+lunge,m.y-m.hop-150);c.restore();}
+   const label=tapped?'คุณ':'คุณ ▼',ly=m.y-m.hop-m.k*132-Math.abs(Math.sin(t*3))*(tapped?0:6);c.strokeText(label,m.x+lunge,ly);c.fillStyle='#ffe28a';c.fillText(label,m.x+lunge,ly);c.restore();}
  };
  const drawFx=f=>{
   const k=Math.max(0,f.life/f.max);
@@ -199,7 +237,7 @@ export function animateLobby(canvas,hero={}){
   c.strokeText(text,n.x,y);c.fillStyle=n.big?'#ffe28a':n.heal?'#8dffb0':n.mine?'#ffcf4a':n.crit?'#ffe9a8':'#ffffff';c.fillText(text,n.x,y);c.restore();
  };
  const drawUi=()=>{
-  const w=narrow?720:520,x=narrow?40:(W-w)/2,y=narrow?22:34;
+  const w=narrow?720:480,x=narrow?40:46,y=narrow?22:34;
   c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle='#0d1a22d9';c.beginPath();c.roundRect(x-14,y-10,w+28,66,16);c.fill();
   c.font='800 22px "Chakra Petch",sans-serif';c.fillStyle='#ffe6a0';c.textAlign='left';c.fillText('👑 '+boss.name,x,y+18);
   c.textAlign='right';c.fillStyle='#cfe9e3';c.font='700 18px "Chakra Petch",sans-serif';c.fillText(`บอสประจำแผนที่ · ล้มแล้ว ${kills}`,x+w,y+18);
@@ -207,7 +245,7 @@ export function animateLobby(canvas,hero={}){
   c.fillStyle='#ffb08a';c.beginPath();c.roundRect(x,y+28,w*boss.shown,16,8);c.fill();
   c.fillStyle='#ff5a4a';c.beginPath();c.roundRect(x,y+28,w*boss.hp,16,8);c.fill();
   if(combo>1&&t-comboAt<1.4){c.textAlign='left';c.font='900 40px "Chakra Petch",sans-serif';c.lineWidth=7;c.strokeStyle='#22122c';
-   const a=Math.max(0,1-(t-comboAt)/1.4);c.globalAlpha=a;c.strokeText(`คอมโบ x${combo}`,160,140);c.fillStyle='#ffcf4a';c.fillText(`คอมโบ x${combo}`,160,140);}
+   const a=Math.max(0,1-(t-comboAt)/1.4);c.globalAlpha=a;const cx=narrow?40:46,cy=narrow?130:150;c.strokeText(`คอมโบ x${combo}`,cx,cy);c.fillStyle='#ffcf4a';c.fillText(`คอมโบ x${combo}`,cx,cy);}
   c.restore();
  };
  const step=dt=>{
@@ -263,5 +301,5 @@ export function animateLobby(canvas,hero={}){
 
 // Class cards under the battle: each card paints its class in the real in-game art.
 function paintClassCards(doc){
- for(const cv of doc.querySelectorAll('.class-card canvas[data-job]'))paintHeroPortrait(cv,{job:cv.dataset.job,appearance:cv.dataset.look||'a'});
+ for(const cv of doc.querySelectorAll('.class-card canvas[data-job]'))paintHeroPortrait(cv,{job:cv.dataset.job,...castLook(cv.dataset.job)});
 }
