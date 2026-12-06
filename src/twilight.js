@@ -1,4 +1,4 @@
-import {FRONTIER_REGIONS, FRONTIER_FORWARD, FRONTIER_BACK, FRONTIER_RETURN} from './frontier.js';
+import {FRONTIER_REGIONS} from './frontier.js';
 import {FOREST_VALLEY_GATE, FOREST_VALLEY_RETURN, VALLEY, VALLEY_FOREST_GATE, VALLEY_LEVEL} from './bone-valley.js';
 import {MEADOW_ENTRY, MEADOW_GATE, MEADOW_HABITATS, MEADOW_NAME} from './meadow.js';
 import {luminaField,luminaLandmark,luminaPortal,outdoorLayout} from './world.js';
@@ -35,16 +35,20 @@ export function monsterName(name=''){
   for(const word of PLACE_WORDS)if(name.startsWith(word)&&name.length>word.length+2)return name.slice(word.length);
   return name;
 }
-function placedHabitats(id,existing,frontier){
+function placedHabitats(id,existing=[],frontier){
   return luminaField(id).spots.flatMap(spot=>spot.encounters.map((group,index)=>{
     const legacy=existing.find(habitat=>habitat.id===group.id);
     const {x,y}=spot.position;
     const offset=index?Math.min(spot.radius*.5,114):0;
-    const element=frontier?.spotElements[['runner','emberbat','brute'].indexOf(group.type)]??frontier?.element??group.element;
-    const drop=frontier?.spotGear[group.type]??legacy?.drop;
-    return {...legacy,...(drop?{drop}:{}),id:group.id,name:group.name,monster:monsterName(legacy?.name??group.name),type:group.type,count:group.count,element,
+    const element=frontier?.spotElements?.[['runner','emberbat','brute'].indexOf(group.type)]??frontier?.element??group.element;
+    const drop=frontier?.spotGear?.[group.type]??legacy?.drop;
+    // Preserve the names and aggro of the three original packs. The world supplies all positions and counts.
+    const originalPack=frontier?['-0','-1','-2'].findIndex(suffix=>group.id===id+suffix):-1;
+    const name=legacy?.name??frontier?.monsterNames?.[originalPack]??group.name;
+    const aggro=legacy?.aggro??[220,240,260][originalPack]??205;
+    return {...legacy,...(drop?{drop}:{}),id:group.id,name:group.name,monster:monsterName(name),type:group.type,count:group.count,element,
       levels:(!frontier&&legacy?.levels)||`${spot.levels.min}–${spot.levels.max}`,
-      x:x+offset,y:y-offset*.45,spread:frontier?Math.round(spot.radius*.48):legacy?.spread??95,aggro:legacy?.aggro??205};
+      x:x+offset,y:y-offset*.45,spread:frontier?Math.round(spot.radius*.48):legacy?.spread??95,aggro};
   }));
 }
 // dropScale 2: Green Meadow has 40 residents on a 14s respawn, about half the kills it had, so ordinary drops are doubled.
@@ -53,8 +57,7 @@ const meadow={element:'earth',id:'meadow',name:MEADOW_NAME,levels:'1–10',stage
 const forest={element:'dark',id:'forest',name:FOREST_NAME,levels:'11–20',stage:11,xpMultiplier:3,dropScale:3,entry:luminaField('forest').spawn,habitats:placedHabitats('forest',forestHabitats)};
 const frontierRegions=FRONTIER_REGIONS.map(region=>{
   const map=outdoorLayout(region.id);
-  if(!map)return region;
-  return {...region,name:region.camp?map.name:region.name,entry:map.spawn,habitats:placedHabitats(region.id,region.habitats,region)};
+  return {...region,entry:map.spawn,habitats:placedHabitats(region.id,undefined,region)};
 });
 export const OUTDOOR_REGIONS=[meadow,forest,{...VALLEY,element:'earth',habitats:placedHabitats('valley',VALLEY.habitats)},...frontierRegions];
 const regions=new Map(OUTDOOR_REGIONS.map(region=>[region.id,region]));
@@ -67,15 +70,14 @@ export function outdoorGates(id) {
   const fromLayout=outdoorLayout(id);
   const gateFor=(destination,forward)=>{
     const to=destination.id;
-    const link=fromLayout&&luminaPortal(id,to);
-    const arrival=outdoorLayout(to)&&luminaPortal(to,id)?.landing;
-    return {...(link?.position??(forward?FRONTIER_FORWARD:FRONTIER_BACK)),label:destination.name,to,
-      ...(forward?{level:destination.level}:{}),arrival:arrival||(forward?destination.entry:FRONTIER_RETURN)};
+    const link=luminaPortal(id,to);
+    return {...link.position,label:destination.name,to,
+      ...(forward?{level:destination.level}:{}),arrival:link.to.position};
   };
   const index=frontierRegions.findIndex(region=>region.id===id);
   if(index>=0){
     const previous=frontierRegions[index-1]??VALLEY,next=frontierRegions[index+1];
-    const shortcuts=fromLayout?.portals.filter(portal=>portal.unlock==='discovered-both'&&outdoorLayout(portal.to.mapId))??[];
+    const shortcuts=fromLayout.portals.filter(portal=>portal.unlock==='discovered-both');
     return [gateFor(previous,false),...(next?[gateFor(next,true)]:[]),...shortcuts.map(portal=>({
       ...portal.position,to:portal.to.mapId,label:outdoorRegion(portal.to.mapId).name,arrival:portal.to.position,shortcut:true,
     }))];

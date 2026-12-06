@@ -63,6 +63,28 @@ function iceBridge(c){
   poly(c,[[-116,-1],[-78,-46],[-20,-76],[39,-76],[87,-44],[114,-10],[99,-10],[48,-49],[16,-57],[-21,-56],[-73,-29]],'#d1eff6','#7da6bd',2);
   for(const x of [-75,-42,0,39,74])column(c,x,-28-Math.max(0,29-Math.abs(x)/2),13,18,'#82b9cd','#446989','#d1ecf1');
 }
+function frozenPool(c,width=113,height=40){
+  ellipse(c,0,5,width+9,height+7,'#d3f0f8',-.12,'#7eabc9',3);
+  const ice=c.createLinearGradient(-width,-height,width,height);
+  ice.addColorStop(0,'#acd9ee');ice.addColorStop(.43,'#7cabcf');ice.addColorStop(1,'#4c83ad');
+  ellipse(c,0,0,width,height,ice,-.12,'#ebfaff',2.3);
+  c.save();c.translate(-width*.19,3);c.scale(width/165,height/75);
+  fractured(c,'#427aa5','#8ad5ec','#d4f9ff',11);
+  c.restore();
+  for(const [x,y,r] of [[-.55,.27,5],[-.4,.15,8],[.51,-.3,9],[.41,-.13,4],[.68,.04,6]]){
+    ellipse(c,x*width,y*height,r,r*.53,'#acdcec80',0,'#e8fcffaf',1.5);
+  }
+}
+function serac(c){
+  shadow(c,112);
+  c.save();c.translate(-18,12);drift(c);c.restore();
+  for(const [x,y,h,w,color,deep] of [
+    [-78,3,82,29,'#9fdde9','#527fa7'],[-36,-2,163,45,'#a8ebf4','#5a9fbf'],
+    [27,3,192,47,'#c3f6ff','#5b9abb'],[76,4,92,30,'#8ad3e2','#487b9f'],
+  ])shard(c,x,y,h,w,color,deep);
+  line(c,15,-131,49,-143,'#c5f2ff9e',2.2);
+}
+
 function fossil(c){
   shadow(c,97);
   shard(c,-16,-2,198,75,'#70cbdc','#378dad');
@@ -106,6 +128,31 @@ function sigil(c){
     poly(c,[[x-7,y],[x,y-5],[x+7,y],[x,y+5]],'#d1b9fa');
   }
 }
+function stormCrystals(c){
+  shadow(c,74);
+  for(const [x,y,h,w,lit,dark] of [
+    [-42,3,55,28,'#aa9cc8','#515578'],[20,1,125,38,'#c2a9f3','#665e92'],[51,8,71,23,'#c7badf','#55587d'],
+  ])shard(c,x,y,h,w,lit,dark);
+  line(c,1,-56,34,-66,'#ffdc9eb0',2.2);
+}
+function scorch(c){
+  oval(c,0,3,59,21,'#39344e8c');
+  c.save();c.scale(.65,.48);fractured(c,'#2f2c43','#534063','#b78ec67e',13);c.restore();
+}
+function stormBolt(c,theme,time,seed){
+  if(motion?.matches)return;
+  const phase=(time+(seed%11)*.47)%6;
+  if(phase>.30)return;
+  const strike=[[-40,-193],[-12,-161],[-26,-146],[25,-126],[9,-109],[43,-91],[13,-64],[-1,-10]];
+  c.save();c.globalAlpha*=1-phase/.35;
+  for(let i=1;i<strike.length;i++){
+    line(c,...strike[i-1],...strike[i],'#9c83ff85',8);
+    line(c,...strike[i-1],...strike[i],'#eef0ff',2.3);
+  }
+  line(c,25,-126,54,-144,'#d0c7ff',2);line(c,43,-91,63,-105,'#d0c7ff',2);
+  glow(c,0,-10,41,'#c5b0ff98');c.restore();
+}
+
 function flakes(c,theme,time,seed){
   if(motion?.matches)return;
   for(let i=0;i<6;i++){
@@ -137,6 +184,14 @@ function chimney(c,theme,time){
 const props={
   pine:feature(152,222,snowPine),drift:feature(182,55,drift,flakes),
   'ice-teeth':feature(125,127,c=>{shard(c,-28,3,75,23);shard(c,9,2,109,29);shard(c,36,9,63,19);},iceGlint),
+  'snow-bank':feature(220,70,c=>{
+    c.save();c.translate(24,-9);c.scale(.83,1.18);drift(c);c.restore();
+    c.save();c.translate(-27,6);c.scale(.77,.86);drift(c);c.restore();
+  },flakes),
+  'frozen-pool':feature(250,105,c=>frozenPool(c),iceGlint),
+  serac:feature(231,210,serac,iceGlint),
+  'storm-crystals':feature(163,207,stormCrystals,stormBolt),
+  scorch:feature(148,84,scorch,discharge),
   'snow-sled':feature(158,99,c=>{
     shadow(c,72);
     for(const y of [-1,13])line(c,-64,y,60,y-17,'#695059',5);
@@ -159,7 +214,6 @@ const props={
   'ice-bridge':feature(262,105,iceBridge),
   fossil:feature(246,222,fossil,iceGlint),
   'storm-rock':feature(128,123,stormRock),
-  rod:feature(100,155,lightningRod,discharge),
   'storm-flag':feature(110,113,c=>{
     line(c,-38,1,-38,-108,'#9aa2b6',5);
     poly(c,[[-35,-103],[44,-91],[18,-66],[42,-57],[-35,-64]],'#645999','#c8b4e9',2);
@@ -179,10 +233,15 @@ const snowGround=groundPattern((c,t)=>{
     c.strokeStyle=y===1?t.grass[2]+'d4':t.stone[1]+'59';c.lineWidth=y===1?5:2;c.stroke();
   }
 });
-const iceGround=groundPattern((c,t)=>fractured(c,t.stone[0]+'a4',t.stone[1]+'b8',t.grass[2]+'d0',5));
+const iceGround=groundPattern((c,t,random)=>{
+  const kind=random();
+  if(kind<.27)frozenPool(c,91,34);
+  else if(kind<.45)drift(c);
+  else fractured(c,t.stone[0]+'c9',t.stone[1]+'da',t.grass[2]+'e0',10);
+});
 const stormGround=groundPattern((c,t,random)=>{
   poly(c,[[-80,13],[-57,-9],[17,-33],[62,-27],[93,-12],[39,19],[-31,29]],t.stone[1]+'74',t.stone[0]+'7b',2);
-  if(random()>.42)fractured(c,'#33334e','#797499','#a79dc677',3);
+  if(random()>.46)scorch(c);
 });
 const snowPalette={grass:['#97b7d1','#b9d6e9','#e4f5ff'],road:['#7693b3','#aec2d4','#e0e8ec'],
   small:['#e9f7ff','#cce3fa','#b6cde5','#d5d4f5'],stone:['#547194','#98b2d1','#c2e3f4'],ground:snowGround,props};
@@ -192,16 +251,16 @@ export const FROST_ART={
     natural:['cabin','pine','snow-sled','drift'],rim:['pine','drift','pine'],landmarks:{forge:'forge',tower:'snow-tower'},
     seed:7821,start:[['cabin',-190,-108,1.3],['pine',-238,-33,1.4],['snow-sled',147,117,1.15],['drift',-183,104,1.2]]},
   snow:{...snowPalette,grass:['#97b7d1','#b9d6e9','#e4f5ff'],
-    natural:['pine','drift','ice-teeth','snow-sled'],rim:['pine','ice-teeth','drift'],landmarks:{'ice-arch':'snow-arch',tower:'snow-tower'},
+    natural:['pine','drift','ice-teeth','snow-bank'],rim:['pine','ice-teeth','drift'],landmarks:{'ice-arch':'snow-arch',tower:'snow-tower'},
     seed:3102,start:[['pine',-192,-104,1.3],['pine',-284,-21,1.5],['drift',174,143,1.6],['snow-sled',-155,104,1.16]]},
   glacier:{grass:['#5494b6','#78b9d2','#b8edf4'],road:['#4a819f','#80b4c9','#bee3ec'],
     small:['#cdfaff','#9cdeee','#a5dbed','#93b6ec'],stone:['#2d688e','#84d8e9','#ccf8ff'],ground:iceGround,props,
-    natural:['ice-teeth','ice-shelf','ice-plate','ice-bubbles'],rim:['ice-teeth','ice-shelf','ice-plate'],
+    natural:['serac','snow-bank','frozen-pool','ice-shelf','ice-plate','ice-bubbles'],rim:['serac','ice-shelf','snow-bank'],
     landmarks:{'ice-bridge':'ice-bridge',fossil:'fossil'},seed:4504,
-    start:[['ice-teeth',-211,-108,1.9],['ice-shelf',-184,62,1.4],['ice-plate',182,119,1.5],['ice-bubbles',-206,151,1.2]]},
+    start:[['serac',-228,-106,1.52],['frozen-pool',-202,64,1.34],['ice-plate',182,119,1.5],['snow-bank',-214,168,1.12]]},
   thunder:{grass:['#51536f','#666683','#9e97bb'],road:['#3c405d','#716f89','#a190aa'],
     small:['#ada6d9','#9c9fbf','#c6adf0','#e9cbab'],stone:['#373a54','#707393','#a6a9c9'],ground:stormGround,props,
-    natural:['storm-rock','rod','storm-flag','storm-panels'],rim:['storm-rock','rod','storm-panels'],
+    natural:['storm-rock','storm-rock','storm-crystals','scorch','storm-panels'],rim:['storm-rock','storm-crystals','scorch'],
     landmarks:{coil:'coil',sigil:'sigil'},seed:5847,
-    start:[['rod',-197,-109,1.25],['rod',-268,-36,1.2],['storm-flag',196,103,1.1],['storm-panels',-169,132,1.18]]},
+    start:[['storm-rock',-208,-106,1.4],['storm-crystals',-255,27,1.32],['storm-flag',196,103,1.1],['scorch',-185,142,1.18]]},
 };

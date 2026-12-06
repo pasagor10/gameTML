@@ -319,7 +319,7 @@ hardUnlocked(){return this.cleared.normal>=LAST_STAGE || (this.cleared.normal>=L
 canChallenge(stage=this.cleared[this.hard?'hard':'normal']+1,hard=this.hard){
   return this.mode!=='rift'&&this.mode!=='raid'&&Number.isInteger(stage)&&stage>=1&&stage<=LAST_STAGE&&stage<=this.cleared[hard?'hard':'normal']+1&&(!hard||this.hardUnlocked());
 }
-fieldPolygon(){return (this.mode==='meadow'&&outdoorLayout(this.outdoorRegion)?.polygon)||ARENA_POLYGON;}
+fieldPolygon(){return this.mode==='meadow'?outdoorLayout(this.outdoorRegion).polygon:ARENA_POLYGON;}
 constrainField(point,radius=16){
  const polygon=this.fieldPolygon(),shore=constrainToArena(point,radius,polygon);
  if(this.mode!=='meadow')return shore;
@@ -384,7 +384,7 @@ summonOutdoorBoss(mark){
   const progress=(area.stage-1)/140;
   const artScale=1.65+.2*progress;
   const radius=Math.round(enemy.r*(1.3+.12*progress));
-  const home=this.constrainField(outdoorLayout(region)?.boss.position??{x:mark.x*.82,y:mark.y*.82},radius);
+  const home=this.constrainField(outdoorLayout(region).boss.position,radius);
   const hp=Math.round(Math.max(enemy.hp*1.75,recommendedPower(this.stage,false)*42)*(1.4+.35*progress));
   Object.assign(enemy,home,{home,aggro:440,r:radius,artScale,hp,max:hp,xpMultiplier:area.xpMultiplier??1,
     outdoorBoss:claim,bossReplay:!!this.fieldClaims[claim],bossLevel:Math.min(MAX_LEVEL,area.stage+9),bossName:boss.name,artStage:boss.artStage,
@@ -707,10 +707,9 @@ outdoorBossMarker(){
   if(this.inTown||this.mode!=='meadow')return null;
   const region=this.outdoorRegion,boss=outdoorBossFor(region);
   if(!boss)return null;
-  const gate=outdoorGates(region).find(g=>g.level);
-  const layoutBoss=outdoorLayout(region)?.boss;
-  const point=region==='crown'?CROWN_BOSS_MARK:layoutBoss?{id:'outdoor-boss-revisit',...layoutBoss.position,label:'ท้าบอสประจำแผนที่'}:gate?{id:'outdoor-boss-revisit',x:gate.x*.98,y:gate.y*.72,label:'ท้าบอสประจำแผนที่'}:null;
-  if(!point)return null;
+  const point=region==='crown'?CROWN_BOSS_MARK:{
+    id:'outdoor-boss-revisit',...outdoorLayout(region).boss.position,label:'ท้าบอสประจำแผนที่',
+  };
   const defeated=Boolean(this.fieldClaims[outdoorBossClaim(region)]);
   const fighting=this.enemies.some(e=>e.outdoorBoss&&e.hp>0);
   const towers=region==='valley'&&!this.visitedOutdoor.includes('camp-fern')&&this.valleyTowersLit()<VALLEY_TOWERS.length;
@@ -1060,6 +1059,7 @@ static restore(snap,rng=Math.random){
   for(const [k,v] of Object.entries(snap))if(!['v','hp','maxHp','weaponTier','armorTier'].includes(k)&&k in r)r[k]=structuredClone(v);
   // v5 (15 worlds): old Hard stage k sat at difficulty 60+k, which is now normal stage 60+k.
   if((snap.v||0)<5)migrateHard(r);
+  r.outdoorRegion=outdoorRegion(r.outdoorRegion).id;
   r.marketApplied=Array.isArray(r.marketApplied)?r.marketApplied:[];
   const visited=Array.isArray(r.visitedOutdoor)?r.visitedOutdoor:[];
   r.visitedOutdoor=OUTDOOR_REGIONS.filter(region=>visited.includes(region.id)).map(region=>region.id);
@@ -1075,7 +1075,7 @@ static restore(snap,rng=Math.random){
   r.applyGear();r.p.hp=Math.max(1,Math.min(r.maxHp,snap.hp||r.maxHp));r.slots=r.slots.slice(0,activeSlots(r.job,r.level));r.mp=r.maxMp();
   if(r.mode==='meadow'){
     const layout=outdoorLayout(r.outdoorRegion),position=snap.meadowPosition;
-    const keepPosition=!layout||(position&&isInArena(position,16,layout.polygon)&&(snap.fieldLayout===1||layout.regionId!=='lumina'));
+    const keepPosition=position&&isInArena(position,16,layout.polygon)&&(snap.fieldLayout===1||layout.regionId!=='lumina');
     r.inTown=false;r.enterOutdoor(r.outdoorRegion,keepPosition?position:undefined);
   }
   else if(r.mode==='farm')r.farmAt(r.stage,r.hard);else if(!r.startChallenge(r.stage,r.hard))r.farmAt(r.stage,r.hard);

@@ -146,40 +146,15 @@ test('map travel restores visited destinations and keeps unexplored regions lock
  assert.equal(saved.warpOutdoor('valley'),false);
 });
 
-test('frontier foreground uses region-appropriate animated silhouettes',async()=>{
- const {frontierProps,drawFrontierProp}=await import('../src/frontier-art.js');
- const calls=[];
- const canvas=new Proxy({createLinearGradient:()=>({addColorStop(){}}),createRadialGradient:()=>({addColorStop(){}})},{
-  get(target,key){return target[key]??((...args)=>calls.push([key,...args]));},
- });
+test('frontier fields and towns use their own scenery and cull off-screen props',async()=>{
+ const {fieldDecorations,luminaFieldProps}=await import('../src/lumina-field-art.js');
  for(const region of FRONTIER_REGIONS){
-  const props=frontierProps(region,-1800,1800,-1800,1800);
-  assert.ok(props.some(prop=>prop.h>220&&isInArena(prop,90)));
-  assert.equal(props.some(prop=>prop.kind==='tree'),Boolean(region.camp||['fern','snow','cinder'].includes(region.id)));
-  assert.equal(props.some(prop=>prop.kind==='ruin'),['fern','ruins'].includes(region.id));
-  assert.deepEqual(frontierProps(region,1850,2000,1850,2000),[]);
-  for(const kind of new Set(props.map(prop=>prop.kind))){
-   const prop=props.find(prop=>prop.kind===kind);
-   calls.length=0;drawFrontierProp(canvas,prop,0);
-   const still=JSON.stringify(calls);
-   calls.length=0;drawFrontierProp(canvas,prop,1);
-   const compare=kind==='outcrop'?assert.equal:assert.notEqual;
-   compare(JSON.stringify(calls),still,`${region.id} ${kind}`);
-  }
+  const map=WORLD_MAPS[region.id];
+  const props=fieldDecorations(map);
+  assert.ok(new Set(props.map(prop=>prop.kind)).size>=4,region.id);
+  const {right,bottom}=map.bounds;
+  assert.deepEqual(luminaFieldProps(map,right+900,right+1900,bottom+900,bottom+1900),[],region.id);
  }
-});
-
-test('each frontier map has a distinct route and its landmarks stay inside the arena',async()=>{
- const {frontierLayout}=await import('../src/frontier-layout.js');
- const routes=new Set(),motifs=new Set();
- for(const region of FRONTIER_REGIONS){
-  const {route,motif,site:[x,y]}=frontierLayout(region);
-  assert.ok(route.every(point=>isInArena(point,16)),region.id);
-  assert.ok(isInArena({x,y},16),region.id);
-  routes.add(JSON.stringify(route));motifs.add(motif);
- }
- assert.equal(routes.size,FRONTIER_REGIONS.length);
- assert.equal(motifs.size,13);
 });
 
 test('the summit guardian can be challenged once and victory survives reload',()=>{
