@@ -457,7 +457,7 @@ export function drawToonMonster(c, e, time, player) {
   else if (e.type === 'archer') caster(c, th, f, t, e);
   else if (e.type === 'elite') beast(c, th, f, t, e);
   else if (e.raid && (!e.artStage || e.artStage===121)) riftLord(c, f, t, e);
-  else if (e.type === 'boss') titan(c, th, f, t, e);
+  else if (e.type === 'boss') drawStageBoss(c, th, f, t, e);
   else slime(c, th, f, t, e);
   c.restore();
   if (e.rage) rageEmbers(c, e, time);
@@ -837,7 +837,8 @@ function beast(c, th, f, t, e) {
   P(c, [[32, -46], [34, -60], [37, -46]], f(th.id === 'temple' ? '#ffd25a' : '#efe6d0'), OUT, 1);
 }
 // Each stage's guardian has its own silhouette; `raise` (0..1) lifts the attack during a telegraph.
-function titan(c, th, f, t, e) {
+// Campaign guardians and non-rift raids still use the stage-themed roster.
+function drawStageBoss(c, th, f, t, e) {
   const raise = e.warn ? Math.min(1, (1.1 - e.warn.t) / .6) : 0;
   ({forest: thornQueen, volcano: emberColossus, ice: frostRevenant, temple: goldenYaksha, moon: moonEmperor, crystal: crystalWyrm, desert: sandPharaoh, swamp: toadKing, sky: thunderRoc, deepsea: kraken, candy: cakeQueen, clockwork: gearTitan, haunted: vampireLord, sakura: kitsune, void: starDevourer}[th.id] || emberColossus)(c, th, f, t, raise);
 }

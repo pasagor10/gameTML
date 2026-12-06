@@ -143,7 +143,7 @@ function paintBattleField(canvas,view,id){
 
 function newBoss(index){
  const info=BOSSES[index%BOSSES.length];
- return {index,field:info.id,name:info.name,artStage:info.artStage,moves:info.moves,moveIndex:0,attack:null,hp:1,shown:1,flash:0,enter:0,dead:0,windup:-1,next:4.5};
+ return {index,field:info.id,name:info.name,moves:info.moves,moveIndex:0,attack:null,hp:1,shown:1,flash:0,enter:0,dead:0,windup:-1,next:4.5};
 }
 
 export function animateLobby(canvas,hero={}){
@@ -234,14 +234,11 @@ export function animateLobby(canvas,hero={}){
   c.save();c.globalAlpha=k;c.translate(BOSS_AT.x,BOSS_AT.y+drop);
   if(boss.flash>0){const s=1+boss.flash*.6;c.scale(s,2-s);}
   c.translate(-BOSS_AT.x,-BOSS_AT.y);
-  const enemy={id:7,x:BOSS_AT.x,y:BOSS_AT.y,type:'boss',r:34,stage:boss.artStage,artStage:boss.artStage,
+  const enemy={id:7,x:BOSS_AT.x,y:BOSS_AT.y,type:'boss',r:34,
    outdoorBoss:outdoorBossClaim(boss.field),hp:1,max:1,flash:boss.flash,slow:0,artScale:BOSS_SCALE,
    walkFacing:-1,warn:boss.windup>=0?{kind:boss.moves[boss.moveIndex],t:.8-boss.windup,duration:.8}:null,
    artAttack:boss.attack};
-  if(!drawOutdoorBoss(c,enemy,t)){
-   enemy.flash=0;enemy.rage=boss.windup>=0;
-   drawToonMonster(c,enemy,t,{x:300,y:440});
-  }
+  drawOutdoorBoss(c,enemy,t);
   c.restore();
  };
  const drawHero=m=>{

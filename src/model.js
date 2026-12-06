@@ -387,7 +387,7 @@ summonOutdoorBoss(mark){
   const home=this.constrainField(outdoorLayout(region).boss.position,radius);
   const hp=Math.round(Math.max(enemy.hp*1.75,recommendedPower(this.stage,false)*42)*(1.4+.35*progress));
   Object.assign(enemy,home,{home,aggro:440,r:radius,artScale,hp,max:hp,xpMultiplier:area.xpMultiplier??1,
-    outdoorBoss:claim,bossReplay:!!this.fieldClaims[claim],bossLevel:Math.min(MAX_LEVEL,area.stage+9),bossName:boss.name,artStage:boss.artStage,
+    outdoorBoss:claim,bossReplay:!!this.fieldClaims[claim],bossLevel:Math.min(MAX_LEVEL,area.stage+9),bossName:boss.name,
     bossMoves:boss.moves,cd:.75,attackPace:.76,damageScale:1.15,berserkAt:75,speed:Math.max(45,enemy.speed)});
   this.emit('outdoor_boss_start',{name:boss.name});this.cue('roar');
   return true;
