@@ -1,6 +1,7 @@
 import {drawToonHero,drawToonMonster} from './toon.js';
 import {drawItemIcon} from './item-art.js';
-import {outdoorBossFor} from './outdoor-bosses.js';
+import {outdoorBossClaim,outdoorBossFor} from './outdoor-bosses.js';
+import {drawOutdoorBoss} from './outdoor-boss-art.js';
 import {drawLuminaField,luminaFieldProps,drawLuminaFieldProp} from './lumina-field-art.js';
 import {WORLD_MAPS} from './world.js';
 import {encodeLook} from './hero-look.js';
@@ -76,20 +77,22 @@ export function paintLobby(canvas,hero={}){
 // Each backdrop is a camera view of a real field, rendered once at the stage resolution.
 const W=1200,H=600,TAU=Math.PI*2;
 const PARTY_POOL=['knight','mage','archer','cleric','gunner','assassin','drunkard'];
+const FIELD_ZOOM=.85;
+const PLAYER_SCALE=FIELD_ZOOM*1.2, COMPANION_SCALE=FIELD_ZOOM*1.05, BOSS_SCALE=FIELD_ZOOM*1.75;
 const BATTLE_FIELDS={
- meadow:{zoom:.61,sky:'#63b9ed'},
- amber:{zoom:.52,sky:'#c89259'},
- glacier:{zoom:.48,sky:'#84b6df'},
- magma:{zoom:.48,sky:'#6a3044'},
- prism:{zoom:.52,sky:'#19193c',stars:true},
- crown:{zoom:.57,sky:'#28224f',stars:true},
+ meadow:{},
+ amber:{landmark:'amber-landmark-2',framing:.19},
+ glacier:{},
+ magma:{sky:'#6a3044'},
+ prism:{sky:'#19193c',stars:true},
+ crown:{sky:'#28224f',stars:true,landmark:'crown-landmark-2',framing:.67},
 };
 const BOSSES=Object.keys(BATTLE_FIELDS).map(id=>({id,...outdoorBossFor(id)}));
 const RANGED=new Set(['archer','gunner','mage','cleric']);
-const MELEE_SPOTS=[[633,369],[653,513],[594,434]];
-const RANGED_SPOTS=[[301,395],[404,505],[219,491]];
-const BOSS_AT={x:865,y:424};
-const IMPACT={x:BOSS_AT.x-34,y:BOSS_AT.y-83};
+const MELEE_SPOTS=[[631,410],[638,525],[687,464]];
+const RANGED_SPOTS=[[333,424],[391,514],[235,501]];
+const BOSS_AT={x:835,y:475};
+const IMPACT={x:BOSS_AT.x-30,y:BOSS_AT.y-66*BOSS_SCALE};
 const LOOT=[['weapon',3],['armor',2],['helmet',4],['ring',5]];
 const OUTSIDE_FIELD={x:Infinity,y:Infinity};
 const battleFields=new WeakMap();
@@ -103,29 +106,34 @@ function placeCompanions(party){
 }
 
 function paintBattleField(canvas,view,id){
- const map=WORLD_MAPS[id],{zoom,sky,stars}=BATTLE_FIELDS[id];
+ const map=WORLD_MAPS[id],{sky,stars,landmark,framing}=BATTLE_FIELDS[id];
+ const home=map.boss.position;
+ const scenery=map.landmarks.find(mark=>mark.id===landmark)?.position;
+ const x=scenery?home.x+(scenery.x-home.x)*framing:home.x;
+ const y=scenery?home.y+(scenery.y-home.y)*framing:home.y;
  const art=canvas.ownerDocument.createElement('canvas');
  art.width=canvas.width;art.height=canvas.height;
  const c=art.getContext('2d');
- const {x,y}=map.boss.position;
  c.setTransform(view.s,0,0,view.s,view.x,view.y);
  c.translate(BOSS_AT.x,BOSS_AT.y);
- c.scale(zoom,zoom);
+ c.scale(FIELD_ZOOM,FIELD_ZOOM);
  c.translate(-x,-y);
  drawLuminaField(c,map,1.35);
  const m=c.getTransform();
  const props=luminaFieldProps(map,-m.e/m.a,(art.width-m.e)/m.a,-m.f/m.d,(art.height-m.f)/m.d);
  for(const prop of props)drawLuminaFieldProp(c,map,prop,1.35,OUTSIDE_FIELD);
  c.resetTransform();
- const haze=c.createLinearGradient(0,0,0,art.height*.47);
- haze.addColorStop(0,sky);
- haze.addColorStop(.27,sky+'db');
- haze.addColorStop(1,sky+'00');
- c.fillStyle=haze;c.fillRect(0,0,art.width,art.height*.47);
+ if(sky){
+  const height=art.height*.17;
+  const haze=c.createLinearGradient(0,0,0,height);
+  haze.addColorStop(0,sky+'89');
+  haze.addColorStop(1,sky+'00');
+  c.fillStyle=haze;c.fillRect(0,0,art.width,height);
+ }
  if(stars){
   for(let i=0;i<48;i++){
-   const px=(i*173+41)%art.width,py=(i*89+23)%Math.round(art.height*.27);
-   c.globalAlpha=.32+.63*(1-py/(art.height*.27));
+   const px=(i*173+41)%art.width,py=(i*89+23)%Math.round(art.height*.17);
+   c.globalAlpha=.32+.63*(1-py/(art.height*.17));
    c.fillStyle=i%7?'#d3e1ff':'#fff0bf';
    c.fillRect(px,py,i%7?2:3,i%7?2:3);
   }
@@ -135,7 +143,7 @@ function paintBattleField(canvas,view,id){
 
 function newBoss(index){
  const info=BOSSES[index%BOSSES.length];
- return {index,field:info.id,name:info.name,artStage:info.artStage,hp:1,shown:1,flash:0,enter:0,dead:0,windup:-1,next:4.5};
+ return {index,field:info.id,name:info.name,artStage:info.artStage,moves:info.moves,moveIndex:0,attack:null,hp:1,shown:1,flash:0,enter:0,dead:0,windup:-1,next:4.5};
 }
 
 export function animateLobby(canvas,hero={}){
@@ -153,7 +161,7 @@ export function animateLobby(canvas,hero={}){
  paintClassCards(canvas.ownerDocument);
  const own=hero.job&&hero.job!=='novice'?hero.job:'knight';
  const others=PARTY_POOL.filter(j=>j!==own);
- const party=Array.from({length:4},(_,i)=>({x:535,y:458,k:i?1.14:1.35,job:i?others[(i*2)%others.length]:own,me:!i,
+ const party=Array.from({length:4},(_,i)=>({x:530,y:481,k:i?COMPANION_SCALE:PLAYER_SCALE,job:i?others[(i*2)%others.length]:own,me:!i,
   look:i?null:{...(hero.look?{appearance:hero.appearance||'a',look:hero.look}:castLook(own)),armor:hero.armorLook??-1,helmet:hero.showEquippedHelmet===false?-1:hero.helmetTier??-1,tier:hero.weaponTier??0},
   cd:.6+i*.45,swing:0,hop:0}));
  placeCompanions(party);
@@ -181,7 +189,7 @@ export function animateLobby(canvas,hero={}){
   if(boss.dead||boss.enter<1)return;
   boss.hp=Math.max(0,boss.hp-amount);boss.flash=.12;
   const n=Math.round(amount*(18000+boss.index*9000)*(.9+Math.random()*.2));
-  numbers.push({x:BOSS_AT.x-115+(Math.random()-.5)*48,y:BOSS_AT.y-123-Math.random()*54,n,crit,mine,life:0});
+  numbers.push({x:IMPACT.x-79+(Math.random()-.5)*42,y:IMPACT.y-46-Math.random()*51,n,crit,mine,life:0});
   if(mine)myHits++;
   if(boss.hp<=0)killBoss();
  };
@@ -189,7 +197,13 @@ export function animateLobby(canvas,hero={}){
   member.swing=.3;
   const crit=mine||Math.random()<.18,amount=(mine?.06:.022)*(crit?1.8:1);
   const job=member.job,sx=member.x+member.k*20,sy=member.y-member.k*32;
-  if(job==='cleric'&&!mine){fx.push({kind:'heal',life:0,max:.9});party.forEach(m=>numbers.push({x:m.x+m.k*34,y:m.y-m.k*104,heal:true,n:120+Math.floor(Math.random()*90),life:0}));}
+  if(job==='cleric'&&!mine){
+   fx.push({kind:'heal',life:0,max:.9});
+   for(const m of party){
+    const heal=120+Math.floor(Math.random()*90);
+    if(!m.me)numbers.push({x:m.x+m.k*43,y:m.y-m.k*86,heal:true,n:heal,life:0});
+   }
+  }
   if(RANGED.has(job))fx.push({kind:job==='mage'?'fireball':job==='cleric'?'holy':job==='gunner'?'bullet':'arrow',x:sx,y:sy,life:0,max:job==='gunner'?.22:.42,crit,amount,mine});
   else{member.dash=.32;fx.push({kind:'slash',life:-.12,max:.32,crit,amount,mine,job});}
  };
@@ -200,9 +214,9 @@ export function animateLobby(canvas,hero={}){
    if(canvas.isConnected&&doc.body.dataset.screen==='intro')fieldArt(nextField);
   },650);
   for(let i=0;i<34;i++){const a=Math.random()*TAU,s=150+Math.random()*320;fx.push({kind:'spark',x:IMPACT.x,y:IMPACT.y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-160,life:0,max:.9+Math.random()*.5});}
-  LOOT.forEach(([kind,tier],i)=>loot.push({kind,tier,x:IMPACT.x,y:IMPACT.y,tx:BOSS_AT.x-205+i*72+(Math.random()-.5)*30,ty:BOSS_AT.y+30+(i%2)*28,life:0}));
-  for(let i=0;i<10;i++)loot.push({coin:true,x:IMPACT.x,y:IMPACT.y,tx:BOSS_AT.x-220+Math.random()*335,ty:BOSS_AT.y+10+Math.random()*70,life:0});
-  numbers.push({x:narrow?590:BOSS_AT.x,y:BOSS_AT.y-203,text:`ล้ม${boss.name}!`,big:true,life:0});
+  LOOT.forEach(([kind,tier],i)=>loot.push({kind,tier,x:IMPACT.x,y:IMPACT.y,tx:BOSS_AT.x-157+i*65+(Math.random()-.5)*24,ty:BOSS_AT.y+11+(i%2)*24,life:0}));
+  for(let i=0;i<10;i++)loot.push({coin:true,x:IMPACT.x,y:IMPACT.y,tx:BOSS_AT.x-182+Math.random()*297,ty:BOSS_AT.y+7+Math.random()*54,life:0});
+  numbers.push({x:narrow?583:750,y:BOSS_AT.y-213,text:`ล้ม${boss.name}!`,big:true,life:0});
   if(myHits>0&&win){win.querySelector('b').textContent=boss.name;win.hidden=false;}
  }
  const onTap=event=>{
@@ -220,18 +234,24 @@ export function animateLobby(canvas,hero={}){
   c.save();c.globalAlpha=k;c.translate(BOSS_AT.x,BOSS_AT.y+drop);
   if(boss.flash>0){const s=1+boss.flash*.6;c.scale(s,2-s);}
   c.translate(-BOSS_AT.x,-BOSS_AT.y);
-  drawToonMonster(c,{id:7,x:BOSS_AT.x,y:BOSS_AT.y,type:'boss',r:34,stage:boss.artStage,artStage:boss.artStage,
-   hp:1,max:1,flash:0,slow:0,artScale:1.45,rage:boss.windup>=0},t,{x:300,y:440});
+  const enemy={id:7,x:BOSS_AT.x,y:BOSS_AT.y,type:'boss',r:34,stage:boss.artStage,artStage:boss.artStage,
+   outdoorBoss:outdoorBossClaim(boss.field),hp:1,max:1,flash:boss.flash,slow:0,artScale:BOSS_SCALE,
+   walkFacing:-1,warn:boss.windup>=0?{kind:boss.moves[boss.moveIndex],t:.8-boss.windup,duration:.8}:null,
+   artAttack:boss.attack};
+  if(!drawOutdoorBoss(c,enemy,t)){
+   enemy.flash=0;enemy.rage=boss.windup>=0;
+   drawToonMonster(c,enemy,t,{x:300,y:440});
+  }
   c.restore();
  };
  const drawHero=m=>{
   const lunge=m.dash>0?Math.sin((1-m.dash/.32)*Math.PI):0;
-  const dx=(BOSS_AT.x-106-m.x)*lunge,dy=(BOSS_AT.y-10-m.y)*lunge;
+  const dx=(BOSS_AT.x-87-m.x)*lunge,dy=(BOSS_AT.y-16-m.y)*lunge;
   c.save();c.translate(m.x+dx,m.y+dy-m.hop*12);c.scale(m.k,m.k);
   drawToonHero(c,0,0,{job:m.job,time:t+m.x,attacking:m.swing>0,direction:'se',...(m.look||castLook(m.job))});
   c.restore();
   if(m.me){c.save();c.font='800 22px "Chakra Petch",sans-serif';c.textAlign='center';c.lineWidth=5;c.strokeStyle='#1d2a33';
-   const label=tapped?'คุณ':'คุณ ▼',ly=m.y+dy-m.hop*12-m.k*128-Math.abs(Math.sin(t*3))*(tapped?0:6);c.strokeText(label,m.x+dx,ly);c.fillStyle='#ffe28a';c.fillText(label,m.x+dx,ly);c.restore();}
+   const label=tapped?'คุณ':'คุณ ▼',ly=m.y+dy-m.hop*12-m.k*117-Math.abs(Math.sin(t*3))*(tapped?0:6);c.strokeText(label,m.x+dx,ly);c.fillStyle='#ffe28a';c.fillText(label,m.x+dx,ly);c.restore();}
  };
  const effectSprites=new Map();
  const effectSprite=(key,width,height,paint)=>{
@@ -267,7 +287,7 @@ export function animateLobby(canvas,hero={}){
   if(f.kind==='heal'){c.save();c.globalAlpha=(1-k)*.8;c.strokeStyle='#8dffb0';c.lineWidth=6;
    for(const m of party){c.beginPath();c.ellipse(m.x,m.y,40+k*30,12+k*8,0,0,TAU);c.stroke();}c.restore();return;}
   if(f.kind==='spark'){c.save();c.globalAlpha=1-k;c.fillStyle=f.max>1.2?'#ffe48a':'#ffffff';c.beginPath();c.arc(f.x,f.y,5*(1-k)+2,0,TAU);c.fill();c.restore();return;}
-  if(f.kind==='quake'){c.save();c.globalAlpha=(1-k)*.9;c.strokeStyle='#ff6b5a';c.lineWidth=8;c.beginPath();c.ellipse(480,436,85+k*215,32+k*68,0,0,TAU);c.stroke();c.restore();}
+  if(f.kind==='quake'){c.save();c.globalAlpha=(1-k)*.9;c.strokeStyle='#ff6b5a';c.lineWidth=8;c.beginPath();c.ellipse(480,476,72+k*174,24+k*55,0,0,TAU);c.stroke();c.restore();}
  };
  const icons=new Map();
  const icon=(kind,tier)=>{const key=kind+tier;if(!icons.has(key)){const cv=canvas.ownerDocument.createElement('canvas');cv.width=cv.height=64;drawItemIcon(cv.getContext('2d'),{kind,tier,job:own},64);icons.set(key,cv);}return icons.get(key);};
@@ -320,7 +340,7 @@ export function animateLobby(canvas,hero={}){
   else if(boss.enter>=1){
    boss.next-=dt;
    if(boss.next<=0&&boss.windup<0){boss.windup=0;}
-   if(boss.windup>=0){boss.windup+=dt;if(boss.windup>.8){boss.windup=-1;boss.next=4+Math.random()*2;shake=.35;fx.push({kind:'quake',life:0,max:.7});party.forEach(m=>m.hop=1);}}
+   if(boss.windup>=0){boss.windup+=dt;if(boss.windup>.8){boss.attack={kind:boss.moves[boss.moveIndex],at:t};boss.moveIndex=(boss.moveIndex+1)%boss.moves.length;boss.windup=-1;boss.next=4+Math.random()*2;shake=.35;fx.push({kind:'quake',life:0,max:.7});party.forEach(m=>m.hop=1);}}
   }
   for(const m of party){
    m.swing=Math.max(0,m.swing-dt);m.dash=Math.max(0,(m.dash||0)-dt);m.hop=Math.max(0,m.hop-dt*3);
@@ -340,7 +360,7 @@ export function animateLobby(canvas,hero={}){
   drawField();
   c.setTransform(view.s,0,0,view.s,view.x,view.y);
   if(shake>0)c.translate((Math.random()-.5)*shake*26,(Math.random()-.5)*shake*20);
-  if(boss.windup>=0){c.save();c.globalAlpha=.25+.35*Math.abs(Math.sin(t*12));c.fillStyle='#ff4a3a';c.beginPath();c.ellipse(480,436,214,72,0,0,TAU);c.fill();c.restore();}
+  if(boss.windup>=0){c.save();c.globalAlpha=.25+.35*Math.abs(Math.sin(t*12));c.fillStyle='#ff4a3a';c.beginPath();c.ellipse(480,476,188,64,0,0,TAU);c.fill();c.restore();}
   const actors=[...party.map(m=>({y:m.y,draw:()=>drawHero(m)})),{y:BOSS_AT.y,draw:drawBoss}].sort((a,b)=>a.y-b.y);
   for(const f of fx)if(f.kind==='heal'||f.kind==='quake')drawFx(f);
   for(const a of actors)a.draw();

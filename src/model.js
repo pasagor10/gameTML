@@ -681,6 +681,7 @@ bossAttack(e,p){
   else if(kind==='nova'||kind==='summon')e.warn={kind,x:e.x,y:e.y,r:kind==='nova'?80:60,t:.9};
   else e.warn={x:p.x,y:p.y,t:1.1,kind,r:rage?115:95,ox:e.x,oy:e.y};
   e.warn.t*=e.warnTime||1;
+  if(e.outdoorBoss)e.warn.duration=e.warn.t; // Snapshot for the artwork windup.
 }
 // Summon the stage guardian now instead of waiting for the kill quota. From farm mode this
 // starts the next uncleared stage with its guardian straight away.
@@ -1708,6 +1709,8 @@ update(dt,input={x:0,y:0},autoCombat=true){
   }
   if(e.type==='elite'&&!e.openingGuardian&&e.cd<=0){e.cd=4;e.warn={x:p.x,y:p.y,t:1.1,kind:'slam',ox:e.x,oy:e.y};}
   if(e.warn){if(e.warn.follow){e.warn.x=e.x;e.warn.y=e.y;}e.warn.t-=dt;if(e.warn.t<=0){const w=e.warn;
+  // Transient cue for the release pose after the warning clears.
+  if(e.outdoorBoss)e.artAttack={kind:w.kind,at:this.t};
   if(w.kind==='shot3'){const ang=Math.atan2(w.y-e.y,w.x-e.x);for(const k of [-.28,0,.28])this.shots.push({x:e.x,y:e.y,vx:Math.cos(ang+k)*160,vy:Math.sin(ang+k)*160,life:3,friendly:false});e.warn=null;continue;}
   if(w.kind==='boom'){this.cue('slam');this.effects.push({kind:'explosion',x:e.x,y:e.y,r:w.r,lv:2,style:'fire',hostile:true,life:.45,max:.45});if(Math.hypot(p.x-e.x,p.y-e.y)<w.r)this.damage(24,'bomber');e.warn=null;this.hit(e,e.hp+1,false,'neutral');continue;}
   if(w.kind==='nova'){this.cue('roar');const n=e.rage?18:12;for(let i=0;i<n;i++){const a=i/n*Math.PI*2+this.t;this.shots.push({x:e.x,y:e.y-20,vx:Math.cos(a)*165,vy:Math.sin(a)*165,life:3.2,friendly:false,boss:true});}this.effects.push({kind:'slam',x:e.x,y:e.y,r:80,life:.4,max:.4});e.warn=null;continue;}
