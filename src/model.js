@@ -709,7 +709,7 @@ outdoorBossMarker(){
   if(!boss)return null;
   const gate=outdoorGates(region).find(g=>g.level);
   const layoutBoss=outdoorLayout(region)?.boss;
-  const point=layoutBoss?{id:'outdoor-boss-revisit',...layoutBoss.position,label:'ท้าบอสประจำแผนที่'}:region==='crown'?CROWN_BOSS_MARK:gate?{id:'outdoor-boss-revisit',x:gate.x*.98,y:gate.y*.72,label:'ท้าบอสประจำแผนที่'}:null;
+  const point=region==='crown'?CROWN_BOSS_MARK:layoutBoss?{id:'outdoor-boss-revisit',...layoutBoss.position,label:'ท้าบอสประจำแผนที่'}:gate?{id:'outdoor-boss-revisit',x:gate.x*.98,y:gate.y*.72,label:'ท้าบอสประจำแผนที่'}:null;
   if(!point)return null;
   const defeated=Boolean(this.fieldClaims[outdoorBossClaim(region)]);
   const fighting=this.enemies.some(e=>e.outdoorBoss&&e.hp>0);

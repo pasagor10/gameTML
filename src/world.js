@@ -422,7 +422,7 @@ export const WORLD_MAPS = Object.fromEntries(maps.map(map=>[map.id,map]));
 export const LUMINA_FIELDS = WORLD_REGIONS[0].fields.map(id=>WORLD_MAPS[id]);
 export const luminaField = id=>Object.hasOwn(WORLD_MAPS,id)?WORLD_MAPS[id]:undefined;
 // Frontier layouts are adopted one region at a time for in-game review.
-const playableRegions=new Set(['lumina','fern-ridge','frost-range','ash-marches']);
+const playableRegions=new Set(['lumina','fern-ridge','frost-range','ash-marches','star-reaches']);
 export const outdoorLayout=id=>{
   const map=luminaField(id);
   return map&&id!=='town'&&playableRegions.has(map.regionId)?map:undefined;

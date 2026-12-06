@@ -4,14 +4,14 @@ import {ARENA_POLYGON,MEADOW_POLYGON,isInArena} from '../src/arena.js';
 import {FRONTIER_ENTRY,FRONTIER_RETURN,frontierVendor} from '../src/frontier.js';
 import {Run} from '../src/model.js';
 import {FIELD_POINTS} from '../src/field-points.js';
-import {FOREST_POOL,MEADOW_BRIDGE,MEADOW_STREAM,onLuminaWater} from '../src/lumina-terrain.js';
+import {fieldPools,FOREST_POOL,MEADOW_BRIDGE,MEADOW_STREAM,onLuminaWater} from '../src/lumina-terrain.js';
 import {outdoorGates} from '../src/twilight.js';
 import {townWalkable} from '../src/safe-town.js';
 import {OUTDOOR_REGIONS,outdoorRegion} from '../src/twilight.js';
 import {LUMINA_FIELDS,luminaField,outdoorLayout,WORLD_LINKS,WORLD_MAPS,WORLD_REGIONS} from '../src/world.js';
 
 const maps=Object.values(WORLD_MAPS);
-const newMaps=['camp-fern','fern','amber','mist','camp-snow','snow','glacier','thunder','camp-cinder','cinder','magma','ruins'];
+const newMaps=['camp-fern','fern','amber','mist','camp-snow','snow','glacier','thunder','camp-cinder','cinder','magma','ruins','camp-lotus','lotus','prism','crown'];
 const hunts=maps.filter(map=>map.kind==='hunt');
 const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const key=({x,y})=>`${x},${y}`;
@@ -242,7 +242,22 @@ function checkRegionalGates(regionId){
 
 test('Frost Range gates and shortcuts connect in both directions',()=>checkRegionalGates('frost-range'));
 
-test('Ash Marches gates and shortcuts connect in both directions with Camp Lotus on the old arena',()=>{
-  assert.equal(outdoorLayout('camp-lotus'),undefined);
-  checkRegionalGates('ash-marches');
+test('Ash Marches gates and shortcuts connect in both directions',()=>checkRegionalGates('ash-marches'));
+
+test('Star Reaches gates connect in both directions through Ruins and the Crown shortcut',()=>{
+  checkRegionalGates('star-reaches');
+  assert.deepEqual(outdoorGates('crown').map(gate=>gate.to),['prism','camp-lotus']);
+});
+
+
+test('Star Reaches lotus ponds block movement while their road network stays clear',()=>{
+  const run=new Run(()=>.5);
+  for(const id of ['camp-lotus','lotus']){
+    assert.ok(fieldPools(id).length>=3,id);
+    run.enterOutdoor(id);
+    for(const pond of fieldPools(id)){
+      assert.ok(onLuminaWater(id,pond,16),id);
+      assert.ok(!onLuminaWater(id,run.constrainField(pond),15),id);
+    }
+  }
 });

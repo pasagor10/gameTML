@@ -1,3 +1,5 @@
+import {WORLD_MAPS} from './world.js';
+
 // Art stages select existing boss silhouettes independently from the combat stage.
 const guardians={
  meadow:['ราชินีหนามทุ่งเขียว',1,'slam','dash'],
@@ -14,10 +16,10 @@ const guardians={
  ruins:['จักรพรรดิแห่งนครเถ้าร้าง',41,'nova','summon'],
  lotus:['จ้าวบึงบัวจันทรา',91,'nova','summon'],
  prism:['ไททันผลึกดารา',111,'meteor','slam'],
- crown:['มังกรยอดฟ้าคริสตัล',141,'dash','meteor'],
+ crown:[WORLD_MAPS.crown.boss.name,141,'dash','meteor'],
 };
 export const outdoorBossClaim=id=>`outdoor-boss:${id}`;
-export const CROWN_BOSS_MARK={id:'outdoor-boss-crown',x:175,y:-405,label:'ท้าทายมังกรยอดฟ้า'};
+export const CROWN_BOSS_MARK={id:'outdoor-boss-crown',...WORLD_MAPS.crown.boss.position,label:'ท้าทายมังกรยอดฟ้า'};
 export function outdoorBossFor(id){
  const row=guardians[id];
  if(row){

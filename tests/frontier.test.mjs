@@ -7,6 +7,7 @@ import {isInArena} from '../src/arena.js';
 import {FRONTIER_REGIONS, frontierVendor} from '../src/frontier.js';
 import {outdoorGates,outdoorRegion} from '../src/twilight.js';
 import {supplyPrice} from '../src/shop.js';
+import {WORLD_MAPS} from '../src/world.js';
 import {REQ_LEVEL} from '../src/weapons.js';
 
 test('linked outdoor route continues from Bone Valley to the level 150 region and back',()=>{
@@ -183,7 +184,9 @@ test('each frontier map has a distinct route and its landmarks stay inside the a
 
 test('the summit guardian can be challenged once and victory survives reload',()=>{
  const run=new Run(()=>.5,{job:'knight'});
+ assert.deepEqual({x:CROWN_BOSS_MARK.x,y:CROWN_BOSS_MARK.y},WORLD_MAPS.crown.boss.position);
  run.enterOutdoor('crown',CROWN_BOSS_MARK);
+ assert.equal(run.outdoorBossMarker().name,'มังกรยอดฟ้า');
  assert.equal(run.interactField().id,CROWN_BOSS_MARK.id);
  assert.equal(run.interactField(),null);
  const boss=run.enemies.find(e=>e.outdoorBoss);
@@ -282,10 +285,10 @@ test('the camp and Mist shortcut opens after the hero has visited both destinati
 });
 
 
-test('party arrivals and guardian fights use the new Frost Range and Ash Marches sites',()=>{
+test('party arrivals and guardian fights use the new Frost Range, Ash Marches and Star Reaches sites',()=>{
  const run=new Run(()=>.5,{job:'mage'});
  run.level=120;
- for(const id of ['snow','glacier','thunder','cinder','magma','ruins']){
+ for(const id of ['snow','glacier','thunder','cinder','magma','ruins','lotus','prism','crown']){
   run.discoverOutdoor(id);
   assert.ok(run.enterOutdoor(id),id);
   const marker=run.outdoorBossMarker();
@@ -298,8 +301,8 @@ test('party arrivals and guardian fights use the new Frost Range and Ash Marches
 });
 
 
-test('AUTO finds and attacks a resident from the spawn in Frost Range and Ash Marches',()=>{
- for(const id of ['snow','glacier','thunder','cinder','magma','ruins']){
+test('AUTO finds and attacks a resident from the spawn in Frost Range, Ash Marches and Star Reaches',()=>{
+ for(const id of ['snow','glacier','thunder','cinder','magma','ruins','lotus','prism','crown']){
   const run=new Run(()=>.42,{job:'mage'});
   const region=outdoorRegion(id);
   run.level=region.stage+9;

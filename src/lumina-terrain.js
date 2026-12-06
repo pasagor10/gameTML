@@ -37,11 +37,13 @@ for(let i=0;i<6;i+=3){
       y:o**3*a.y+3*o**2*t*b.y+3*o*t*t*c.y+t**3*d.y});
   }
 }
-const pools=new Map([...LUMINA_FIELDS,luminaField('mist')].map(map=>{
-  const sites=map.id==='mist'?[
-    {x:-735,y:370,rx:415,ry:248},{x:1920,y:-230,rx:297,ry:161},
-    {x:-850,y:-1470,rx:415,ry:219},{x:260,y:-745,rx:400,ry:245},
-  ]:fieldScenes(map).flatMap(scene=>scenePieces(scene))
+const regionalPools={
+  mist:[[-735,370,415,248],[1920,-230,297,161],[-850,-1470,415,219],[260,-745,400,245]],
+  'camp-lotus':[[-600,250,175,85],[50,400,175,85],[-550,-950,175,85]],
+  lotus:[[-2000,1300,305,141],[-800,1300,305,141],[750,-350,305,141],[1550,-150,275,134]],
+};
+const pools=new Map([...LUMINA_FIELDS,...Object.keys(regionalPools).map(luminaField)].map(map=>{
+  const sites=regionalPools[map.id]?.map(([x,y,rx,ry])=>({x,y,rx,ry}))??fieldScenes(map).flatMap(scene=>scenePieces(scene))
     .filter(prop=>prop.kind==='pool')
     .map(({x,y,k})=>({x,y,rx:91*k,ry:43*k}));
   const clear=sites.filter(pond=>isInArena(pond,pond.rx+18,map.polygon)&&map.roads.every(road=>
