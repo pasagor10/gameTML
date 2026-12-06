@@ -147,7 +147,7 @@ body.lobby-scrolled[data-screen=intro] #install-app { opacity: 0; pointer-events
     radial-gradient(ellipse 20% 10% at 78% 16%, #ffffffbb, #fff0), radial-gradient(ellipse 12% 6% at 70% 20%, #ffffff99, #fff0),
     linear-gradient(180deg, #5fb6ef 0, #9fd8f5 55%, #d9f1f7 100%);
 }
-#game .survivor-lobby .battle-stage canvas { display: block; width: 100%; height: auto; aspect-ratio: 2 / 1; cursor: crosshair; touch-action: manipulation; }
+#game .survivor-lobby .battle-stage canvas { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: manipulation; }
 #game .survivor-lobby .battle-hint {
   position: absolute; right: 18px; bottom: 16px; pointer-events: none;
   padding: 10px 20px; border-radius: 999px; background: #1b1022d9; color: #ffe28a; border: 2px solid #ffd77a;
@@ -252,7 +252,6 @@ body.lobby-scrolled[data-screen=intro] #install-app { opacity: 0; pointer-events
   #game .survivor-lobby .lobby-final { margin: 44px 0 28px; padding: 40px 16px 44px; border-radius: 22px; }
   #game .survivor-lobby .lobby-section-head p { font-size: 14px; }
   #game .survivor-lobby .battle-stage { margin: 0 -14px; border-radius: 0; border-left: 0; border-right: 0; }
-  #game .survivor-lobby .battle-stage canvas { aspect-ratio: 5 / 4; }
   #game .survivor-lobby .battle-hint { font-size: 15px; bottom: 12px; }
   #game .survivor-lobby .battle-win { bottom: 8px; padding: 10px; gap: 4px; }
   #game .survivor-lobby .battle-win span { display: none; }
