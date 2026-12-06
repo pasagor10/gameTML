@@ -58,7 +58,14 @@
 
 /* Leave room for the floating "add to home screen" pill so it never covers the menu. */
 body:has(#install-app:not([hidden])) #game .survivor-lobby .lobby-heading { padding-right: 190px; }
-@media (max-width: 600px) { body:has(#install-app:not([hidden])) #game .survivor-lobby .lobby-heading { padding-right: 150px; } }
+/* Off the first screen the install pill steps aside so it never covers the battle or the cards. */
+body.lobby-scrolled[data-screen=intro] #install-app { opacity: 0; pointer-events: none; }
+#install-app { transition: opacity .25s; }
+@media (max-width: 600px) {
+  body:has(#install-app:not([hidden])) #game .survivor-lobby .lobby-heading { padding-right: 58px; }
+  body[data-screen=intro] #install-app { width: 46px; height: 46px; padding: 0; justify-content: center; border-radius: 12px; font-size: 0; gap: 0; }
+  body[data-screen=intro] #install-app img { width: 28px; height: 28px; }
+}
 
 /* Left column: pitch and roster */
 #game .survivor-lobby .lobby-body {
@@ -200,15 +207,17 @@ body:has(#install-app:not([hidden])) #game .survivor-lobby .lobby-heading { padd
       url('/assets/brand/tilmo-crystal-key-art.webp') 58% 0 / auto 150% no-repeat;
   }
   #game .survivor-lobby .lobby-wordmark { font-size: 22px; }
-  #game .survivor-lobby .lobby-wordmark img { width: 34px; height: 34px; }
+  #game .survivor-lobby .lobby-wordmark img { width: 38px; height: 38px; }
+  #game .survivor-lobby .lobby-wordmark small { font-size: 10px; letter-spacing: .08em; }
+  #game .survivor-lobby .lobby-menu summary { width: 46px; height: 46px; }
   #game .survivor-lobby .lobby-online { font-size: 11px; padding: 4px 9px; }
   #game .survivor-lobby .lobby-body { justify-content: flex-start; gap: 12px; padding-top: calc(50dvh - 140px); width: 100%; min-height: 0; }
   #game .survivor-lobby .lobby-kicker { font-size: 10px; padding: 3px 9px; }
   #game .survivor-lobby .lobby-pitch h1 { font-size: clamp(30px, 9vw, 40px); margin-top: 6px; }
   #game .survivor-lobby .lobby-tagline { font-size: 14px; margin-top: 6px; }
-  #game .survivor-lobby .lobby-features { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 10px -14px 0; padding: 0 14px; }
-  #game .survivor-lobby .lobby-features li { flex: none; font-size: 12px; padding: 4px 9px; }
-  #game .survivor-lobby .lobby-features b { font-size: 14px; }
+  #game .survivor-lobby .lobby-features { gap: 5px; margin-top: 10px; }
+  #game .survivor-lobby .lobby-features li { font-size: 11.5px; padding: 4px 8px; }
+  #game .survivor-lobby .lobby-features b { font-size: 13px; }
   #game .survivor-lobby .roster-panel { padding: 12px; border-radius: 14px; }
   #game .survivor-lobby .character-slots { max-height: 132px; }
   #game .survivor-lobby .lobby-play .primary { padding: 14px 16px; font-size: 18px; }
@@ -219,7 +228,7 @@ body:has(#install-app:not([hidden])) #game .survivor-lobby .lobby-heading { padd
   #game .survivor-lobby :is(.lobby-battle, .lobby-classes, .lobby-world, .lobby-final) { padding-top: 48px; }
   #game .survivor-lobby .lobby-section-head p { font-size: 14px; }
   #game .survivor-lobby .battle-stage { margin: 0 -14px; border-radius: 0; border-left: 0; border-right: 0; }
-  #game .survivor-lobby .battle-stage canvas { aspect-ratio: 3 / 2; object-fit: cover; object-position: 60% 50%; }
+  #game .survivor-lobby .battle-stage canvas { aspect-ratio: 5 / 4; }
   #game .survivor-lobby .battle-hint { font-size: 15px; bottom: 12px; }
   #game .survivor-lobby .battle-win { bottom: 8px; padding: 10px; gap: 4px; }
   #game .survivor-lobby .battle-win span { display: none; }
@@ -227,6 +236,9 @@ body:has(#install-app:not([hidden])) #game .survivor-lobby .lobby-heading { padd
   #game .survivor-lobby .class-grid, #game .survivor-lobby .world-strip {
     display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 -14px; padding: 4px 14px 10px;
   }
-  #game .survivor-lobby .class-card { flex: 0 0 42%; scroll-snap-align: start; }
+  #game .survivor-lobby .class-card { flex: 0 0 30%; scroll-snap-align: start; padding: 8px 4px 10px; border-radius: 14px; }
+  #game .survivor-lobby .class-card b { font-size: 15px; }
+  #game .survivor-lobby .class-card span { font-size: 11px; }
+  #game .survivor-lobby .world-strip li { min-height: 190px; }
   #game .survivor-lobby .world-strip li { flex: 0 0 70%; scroll-snap-align: start; }
 }

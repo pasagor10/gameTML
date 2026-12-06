@@ -91,7 +91,15 @@ function newBoss(index){
 }
 
 export function animateLobby(canvas,hero={}){
- const c=canvas.getContext('2d'),stage=canvas.closest('.battle-stage');
+ const stage=canvas.closest('.battle-stage');
+ // Phones get a taller canvas that crops the island's empty edges, so heroes and boss stay large.
+ const narrow=(stage?.clientWidth||globalThis.innerWidth||W)<600;
+ canvas.width=narrow?800:W;canvas.height=narrow?640:H;
+ const view=narrow?{s:800/920,x:-130*800/920,y:66}:{s:1,x:0,y:0};
+ const c=canvas.getContext('2d');
+ const doc=canvas.ownerDocument,scroller=canvas.closest('#overlay');
+ const onScroll=()=>doc.body.classList.toggle('lobby-scrolled',(scroller?.scrollTop||0)>60);
+ scroller?.addEventListener('scroll',onScroll,{passive:true});onScroll();
  const hint=stage?.querySelector('.battle-hint'),win=stage?.querySelector('.battle-win');
  const still=globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  paintClassCards(canvas.ownerDocument);
@@ -101,7 +109,7 @@ export function animateLobby(canvas,hero={}){
   look:i?{appearance:i%2?'b':'a'}:{appearance:hero.appearance||'a',look:hero.look,armor:hero.armorLook??-1,helmet:hero.showEquippedHelmet===false?-1:hero.helmetTier??-1,tier:hero.weaponTier??0},
   cd:.6+i*.45,swing:0,hop:0}));
  const fx=[],numbers=[],loot=[];
- let boss=newBoss(0),t=0,shake=0,combo=0,comboAt=-9,tapped=false,myHits=0,kills=0,swap=0;
+ let boss={...newBoss(0),enter:1},t=0,shake=0,combo=0,comboAt=-9,tapped=false,myHits=0,kills=0,swap=0;
  const hitBoss=(amount,crit,from,mine)=>{
   if(boss.dead||boss.enter<1)return;
   boss.hp=Math.max(0,boss.hp-amount);boss.flash=.12;
@@ -123,7 +131,7 @@ export function animateLobby(canvas,hero={}){
   for(let i=0;i<34;i++){const a=Math.random()*TAU,s=150+Math.random()*320;fx.push({kind:'spark',x:BOSS_AT.x,y:BOSS_AT.y-90,vx:Math.cos(a)*s,vy:Math.sin(a)*s-160,life:0,max:.9+Math.random()*.5});}
   LOOT.forEach(([kind,tier],i)=>loot.push({kind,tier,x:BOSS_AT.x,y:BOSS_AT.y-80,tx:BOSS_AT.x-200+i*95+(Math.random()-.5)*30,ty:BOSS_AT.y+30+(i%2)*28,life:0}));
   for(let i=0;i<10;i++)loot.push({coin:true,x:BOSS_AT.x,y:BOSS_AT.y-80,tx:BOSS_AT.x-230+Math.random()*420,ty:BOSS_AT.y+10+Math.random()*70,life:0});
-  numbers.push({x:BOSS_AT.x,y:BOSS_AT.y-240,text:`ล้ม${boss.name}!`,big:true,life:0});
+  numbers.push({x:narrow?590:BOSS_AT.x,y:BOSS_AT.y-240,text:`ล้ม${boss.name}!`,big:true,life:0});
   if(myHits>0&&win){win.querySelector('b').textContent=boss.name;win.hidden=false;}
  }
  const onTap=event=>{
@@ -191,15 +199,15 @@ export function animateLobby(canvas,hero={}){
   c.strokeText(text,n.x,y);c.fillStyle=n.big?'#ffe28a':n.heal?'#8dffb0':n.mine?'#ffcf4a':n.crit?'#ffe9a8':'#ffffff';c.fillText(text,n.x,y);c.restore();
  };
  const drawUi=()=>{
-  const w=520,x=(W-w)/2,y=34;
-  c.save();c.fillStyle='#0d1a22d9';c.beginPath();c.roundRect(x-14,y-10,w+28,66,16);c.fill();
+  const w=narrow?720:520,x=narrow?40:(W-w)/2,y=narrow?22:34;
+  c.save();c.setTransform(1,0,0,1,0,0);c.fillStyle='#0d1a22d9';c.beginPath();c.roundRect(x-14,y-10,w+28,66,16);c.fill();
   c.font='800 22px "Chakra Petch",sans-serif';c.fillStyle='#ffe6a0';c.textAlign='left';c.fillText('👑 '+boss.name,x,y+18);
   c.textAlign='right';c.fillStyle='#cfe9e3';c.font='700 18px "Chakra Petch",sans-serif';c.fillText(`บอสประจำแผนที่ · ล้มแล้ว ${kills}`,x+w,y+18);
   c.fillStyle='#2a1a22';c.beginPath();c.roundRect(x,y+28,w,16,8);c.fill();
   c.fillStyle='#ffb08a';c.beginPath();c.roundRect(x,y+28,w*boss.shown,16,8);c.fill();
   c.fillStyle='#ff5a4a';c.beginPath();c.roundRect(x,y+28,w*boss.hp,16,8);c.fill();
   if(combo>1&&t-comboAt<1.4){c.textAlign='left';c.font='900 40px "Chakra Petch",sans-serif';c.lineWidth=7;c.strokeStyle='#22122c';
-   const a=Math.max(0,1-(t-comboAt)/1.4);c.globalAlpha=a;c.strokeText(`คอมโบ x${combo}`,60,140);c.fillStyle='#ffcf4a';c.fillText(`คอมโบ x${combo}`,60,140);}
+   const a=Math.max(0,1-(t-comboAt)/1.4);c.globalAlpha=a;c.strokeText(`คอมโบ x${combo}`,160,140);c.fillStyle='#ffcf4a';c.fillText(`คอมโบ x${combo}`,160,140);}
   c.restore();
  };
  const step=dt=>{
@@ -228,7 +236,7 @@ export function animateLobby(canvas,hero={}){
   for(const l of loot)l.life+=dt;for(let i=loot.length-1;i>=0;i--)if(loot[i].life>3.6)loot.splice(i,1);
  };
  const draw=()=>{
-  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,W,H);
+  c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,canvas.width,canvas.height);c.setTransform(view.s,0,0,view.s,view.x,view.y);
   if(shake>0)c.translate((Math.random()-.5)*shake*26,(Math.random()-.5)*shake*20);
   island(c,t);
   if(boss.windup>=0){c.save();c.globalAlpha=.25+.35*Math.abs(Math.sin(t*12));c.fillStyle='#ff4a3a';c.beginPath();c.ellipse(330,440,260,90,0,0,TAU);c.fill();c.restore();}
@@ -250,7 +258,7 @@ export function animateLobby(canvas,hero={}){
   step(dt);draw();
  };
  draw();id=requestAnimationFrame(loop);
- return ()=>{stopped=true;cancelAnimationFrame(id);canvas.removeEventListener('pointerdown',onTap);};
+ return ()=>{stopped=true;cancelAnimationFrame(id);canvas.removeEventListener('pointerdown',onTap);scroller?.removeEventListener('scroll',onScroll);doc.body.classList.remove('lobby-scrolled');};
 }
 
 // Class cards under the battle: each card paints its class in the real in-game art.
